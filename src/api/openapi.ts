@@ -147,6 +147,76 @@ export interface paths {
         patch: operations["updateApplicationMember"];
         trace?: never;
     };
+    "/api/v1/applications/{slug}/notification-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List notification channels of an application */
+        get: operations["listNotificationChannels"];
+        put?: never;
+        /** Create a Feishu group bot notification channel */
+        post: operations["createNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{slug}/notification-channels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a notification channel */
+        delete: operations["deleteNotificationChannel"];
+        options?: never;
+        head?: never;
+        /** Update a notification channel. Empty webhookUrl or secret keeps the stored value. */
+        patch: operations["updateNotificationChannel"];
+        trace?: never;
+    };
+    "/api/v1/applications/{slug}/notification-channels/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the most recent deliveries of a channel */
+        get: operations["listNotificationDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{slug}/notification-channels/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a sample message to the channel synchronously, mentioning the current user */
+        post: operations["testNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications/{slug}/release-health-policies": {
         parameters: {
             query?: never;
@@ -3229,6 +3299,116 @@ export interface components {
             pagination: components["schemas"]["Pagination"];
             summary: components["schemas"]["ModuleSummary"];
         };
+        NotificationChannel: {
+            /**
+             * Format: date-time
+             * @description Creation time.
+             */
+            createdAt: string;
+            /** @description Disabled channels receive nothing. */
+            enabled: boolean;
+            /** @description Subscribed events. */
+            events: ("release.health_unhealthy" | "release.auto_deactivated")[];
+            /** @description Whether a signing secret is stored. */
+            hasSecret: boolean;
+            /** @description Channel id. */
+            id: string;
+            /** @description Display name. */
+            name: string;
+            /**
+             * @description Channel type.
+             * @enum {string}
+             */
+            type: "feishu_bot";
+            /**
+             * Format: date-time
+             * @description Last update time.
+             */
+            updatedAt: string;
+            /** @description Last characters of the webhook URL, enough to tell bots apart. The full URL is never returned. */
+            webhookPreview: string;
+        };
+        NotificationChannelCreateRequest: {
+            /** @description Whether the channel receives notifications. */
+            enabled: boolean;
+            /** @description Events to notify. At least one. */
+            events: ("release.health_unhealthy" | "release.auto_deactivated")[];
+            /** @description Display name, at most 64 characters. */
+            name: string;
+            /** @description Signing secret of the bot, if signature verification is enabled. Empty on update keeps the stored secret. */
+            secret?: string;
+            /**
+             * @description Channel type. Only feishu_bot is supported.
+             * @enum {string}
+             */
+            type: "feishu_bot";
+            /** @description Feishu group bot webhook, https://open.feishu.cn/open-apis/bot/v2/hook/<token>. Empty on update keeps the stored URL. */
+            webhookUrl: string;
+        };
+        NotificationChannelDetailResponse: {
+            channel: components["schemas"]["NotificationChannel"];
+        };
+        NotificationChannelUpdateRequest: {
+            /** @description Whether the channel receives notifications. */
+            enabled: boolean;
+            /** @description Events to notify. At least one. */
+            events: ("release.health_unhealthy" | "release.auto_deactivated")[];
+            /** @description Display name, at most 64 characters. */
+            name: string;
+            /** @description Signing secret of the bot, if signature verification is enabled. Empty on update keeps the stored secret. */
+            secret?: string;
+            /**
+             * @description Channel type. Only feishu_bot is supported.
+             * @enum {string}
+             */
+            type?: "feishu_bot";
+            /** @description Feishu group bot webhook, https://open.feishu.cn/open-apis/bot/v2/hook/<token>. Empty on update keeps the stored URL. */
+            webhookUrl?: string;
+        };
+        NotificationChannelsResponse: {
+            channels: components["schemas"]["NotificationChannel"][];
+        };
+        NotificationDeliveriesResponse: {
+            deliveries: components["schemas"]["NotificationDelivery"][];
+        };
+        NotificationDelivery: {
+            /**
+             * Format: int32
+             * @description Attempts so far, at most six.
+             */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description Creation time.
+             */
+            createdAt: string;
+            /**
+             * @description Subscribed event.
+             * @enum {string}
+             */
+            eventType: "release.health_unhealthy" | "release.auto_deactivated";
+            /**
+             * Format: int32
+             * @description Delivery id.
+             */
+            id: number;
+            /** @description Reason of the last failure, empty when sent. */
+            lastError: string;
+            /**
+             * Format: date-time
+             * @description Time the message was delivered, if it was.
+             */
+            sentAt?: string;
+            /**
+             * @description Delivery status. sending means claimed by a dispatcher; it returns to pending when its lease expires.
+             * @enum {string}
+             */
+            status: "pending" | "sending" | "sent" | "failed";
+        };
+        NotificationTestResponse: {
+            /** @description Whether the sample message mentioned the current user. False when the user has no Feishu identity under the channel tenant's app. */
+            mentioned: boolean;
+        };
         Pagination: {
             /**
              * Format: int32
@@ -5165,6 +5345,249 @@ export interface operations {
             };
             /** @description Server error. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listNotificationChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification channels. Webhook URLs and secrets are never returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelsResponse"];
+                };
+            };
+            /** @description Application not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        /** @description Channel payload. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationChannelCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Channel created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelDetailResponse"];
+                };
+            };
+            /** @description Invalid channel request, including a webhook URL that is not a Feishu bot URL. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Application not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Secret box is not configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Channel deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Channel not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Channel payload. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationChannelUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Channel updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelDetailResponse"];
+                };
+            };
+            /** @description Invalid channel request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Channel not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listNotificationDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent deliveries, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDeliveriesResponse"];
+                };
+            };
+            /** @description Channel not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    testNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sample message delivered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTestResponse"];
+                };
+            };
+            /** @description Only users who can update the application can test channels. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Channel not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Feishu rejected the message; message carries the reason. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

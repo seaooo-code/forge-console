@@ -1,5 +1,11 @@
 import { updateApplication } from "../api/applications-snapshot";
-import { applicationStatusCodeByLabel, applicationStatusCodes } from "../constants";
+import type { NotificationChannel, NotificationEvent } from "../api/notification-channels";
+import {
+  applicationStatusCodeByLabel,
+  applicationStatusCodes,
+  notificationEventAutoDeactivated,
+  notificationEventHealthUnhealthy,
+} from "../constants";
 import type {
   ApplicationDetail,
   ApplicationEditFormSource,
@@ -11,6 +17,7 @@ import type {
   ApplicationStatusCode,
   EnvironmentCode,
   EnvironmentFormState,
+  NotificationFormState,
 } from "../types";
 
 export function parseApplicationStatusCode(
@@ -134,4 +141,29 @@ export function formatMinuteTime(value: string) {
   }
   const pad = (part: number) => `${part}`.padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** 通道转成表单初值。新建时默认订阅两类事件并启用；Webhook 和密钥不回显，留空表示沿用。 */
+export function toNotificationFormState(
+  channel: NotificationChannel | null,
+): NotificationFormState {
+  return {
+    autoDeactivated: channel ? channel.events.includes(notificationEventAutoDeactivated) : true,
+    enabled: channel?.enabled ?? true,
+    name: channel?.name ?? "",
+    secret: "",
+    unhealthy: channel ? channel.events.includes(notificationEventHealthUnhealthy) : true,
+    webhookUrl: "",
+  };
+}
+
+export function notificationEventsFromForm(form: NotificationFormState): NotificationEvent[] {
+  const events: NotificationEvent[] = [];
+  if (form.unhealthy) {
+    events.push(notificationEventHealthUnhealthy);
+  }
+  if (form.autoDeactivated) {
+    events.push(notificationEventAutoDeactivated);
+  }
+  return events;
 }

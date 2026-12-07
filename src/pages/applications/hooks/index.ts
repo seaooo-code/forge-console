@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -38,6 +38,19 @@ import {
   updateApplicationStatus,
   upsertApplicationMember,
 } from "../api/applications-snapshot";
+import {
+  createNotificationChannel,
+  deleteNotificationChannel,
+  fetchNotificationChannels,
+  fetchNotificationDeliveries,
+  type NotificationChannel,
+  type NotificationChannelCreateInput,
+  type NotificationChannelUpdateInput,
+  notificationChannelsQueryKey,
+  notificationDeliveriesQueryKey,
+  sendTestNotification,
+  updateNotificationChannel,
+} from "../api/notification-channels";
 import { emptyApplicationListFilters } from "../constants";
 import type {
   ApplicationListFilters,
@@ -45,6 +58,7 @@ import type {
   ApplicationMemberRecord,
   ApplicationStatusCode,
   HostApplication,
+  NotificationNotice,
   ReleaseChannelFormState,
 } from "../types";
 import { upsertMemberInList } from "../utils";
@@ -503,4 +517,109 @@ export function useApplicationSigning(applicationSlug: string) {
       run(() => updateApplicationSigning(applicationSlug, require), "保存签名配置失败，请稍后重试"),
     signing: signingQuery.data,
   };
+}
+
+/**
+ * 应用的通知通道：列表、新建编辑、删除和测试发送。见 forge-server/docs/notifications.md。
+ * formTarget 为 undefined 表示抽屉关闭，null 表示新建，否则是正在编辑的通道。
+ */
+export function useApplicationNotifications(applicationSlug: string) {
+  const queryClient = useQueryClient();
+  const queryKey = notificationChannelsQueryKey(applicationSlug);
+  const channelsQuery = useQuery({
+    queryFn: () => fetchNotificationChannels(applicationSlug),
+    queryKey,
+  });
+  const [formTarget, setFormTarget] = useState<NotificationChannel | null | undefined>(undefined);
+  const [deleteTarget, setDeleteTarget] = useState<NotificationChannel | null>(null);
+  const [notice, setNotice] = useState<NotificationNotice | null>(null);
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
+
+  const saveMutation = useMutation({
+    mutationFn: (input: NotificationChannelCreateInput | NotificationChannelUpdateInput) =>
+      formTarget
+        ? updateNotificationChannel(applicationSlug, formTarget.id, input)
+        : createNotificationChannel(applicationSlug, input as NotificationChannelCreateInput),
+    onSuccess: async () => {
+      setFormTarget(undefined);
+      setNotice({ text: "通知通道已保存", tone: "success" });
+      await refresh();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (channel: NotificationChannel) =>
+      deleteNotificationChannel(applicationSlug, channel.id),
+    onError: (error: Error) => {
+      setDeleteTarget(null);
+      setNotice({ text: error.message, tone: "danger" });
+    },
+    onSuccess: async () => {
+      setDeleteTarget(null);
+      await refresh();
+    },
+  });
+
+  const testMutation = useMutation({
+    mutationFn: (channel: NotificationChannel) => sendTestNotification(applicationSlug, channel.id),
+    // 错误信息已经包含飞书给出的原因，直接展示。
+    onError: (error: Error) => setNotice({ text: error.message, tone: "danger" }),
+    onSuccess: (result) =>
+      setNotice({
+        text: result.mentioned
+          ? "测试消息已发送并 @ 了你。请到飞书群确认消息和 @ 都正常。"
+          : "测试消息已发送，但没有 @ 你：你在这个租户的飞书应用下没有身份。请到飞书群确认消息正常。",
+        tone: "success",
+      }),
+  });
+
+  return {
+    channels: channelsQuery.data ?? [],
+    closeForm: () => setFormTarget(undefined),
+    confirmDelete: () => {
+      if (deleteTarget) {
+        deleteMutation.mutate(deleteTarget);
+      }
+    },
+    deleteTarget,
+    formTarget,
+    isDeleting: deleteMutation.isPending,
+    isLoading: channelsQuery.isLoading,
+    isTesting: testMutation.isPending,
+    loadError: channelsQuery.error,
+    notice,
+    openForm: (target: NotificationChannel | null) => {
+      setNotice(null);
+      setFormTarget(target);
+    },
+    requestDelete: (channel: NotificationChannel) => {
+      setNotice(null);
+      setDeleteTarget(channel);
+    },
+    cancelDelete: () => {
+      if (!deleteMutation.isPending) {
+        setDeleteTarget(null);
+      }
+    },
+    saveChannel: (input: NotificationChannelCreateInput | NotificationChannelUpdateInput) =>
+      saveMutation.mutateAsync(input).then(() => undefined),
+    testChannel: (channel: NotificationChannel) => {
+      setNotice(null);
+      testMutation.mutate(channel);
+    },
+  };
+}
+
+/** 通道最近的投递记录，展开时才请求。投递状态随时在变，每次展开都重新拉取，不用全局的 30 秒缓存。 */
+export function useNotificationDeliveries(
+  applicationSlug: string,
+  channelId: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    enabled,
+    queryFn: () => fetchNotificationDeliveries(applicationSlug, channelId),
+    queryKey: notificationDeliveriesQueryKey(applicationSlug, channelId),
+    staleTime: 0,
+  });
 }

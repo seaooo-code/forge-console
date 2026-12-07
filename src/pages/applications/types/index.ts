@@ -146,3 +146,16 @@ export type ReleaseHealthPolicyFormState = {
   minUsers: number;
   windowMinutes: number;
 };
+
+/** 通知通道表单。编辑时 webhookUrl、secret 留空表示沿用已保存的值。 */
+export type NotificationFormState = {
+  name: string;
+  webhookUrl: string;
+  secret: string;
+  unhealthy: boolean;
+  autoDeactivated: boolean;
+  enabled: boolean;
+};
+
+/** 通知区块顶部的操作结果提示。 */
+export type NotificationNotice = { tone: "success" | "danger"; text: string };
