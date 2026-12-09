@@ -3,7 +3,7 @@ import type { CommitDetail } from "@/types/commits";
 
 import type { PaginationMeta, PaginationParams } from "./pagination";
 
-export type BuildRunStatus = "failed" | "queued" | "running" | "success";
+export type BuildRunStatus = "canceled" | "failed" | "queued" | "running" | "success";
 
 export type BuildTriggerType = APISchemas["BuildRecord"]["triggerType"];
 
@@ -63,6 +63,10 @@ export type BuildRunRecord = {
   /** forge.json 的能力声明，格式化成 "commonApi 3" 这样的文本，没有声明时为空字符串。 */
   providedCapabilities: string;
   requiredCapabilities: string;
+  /** 重试来源构建，不是重试或来源已删除时为空字符串。 */
+  retryOfBuildId: string;
+  /** 重试来源的构建号，retryOfBuildId 为空时为 0。 */
+  retryOfBuildNumber: number;
   startedAt: string;
   status: BuildRunStatus;
   triggerId: string;
@@ -74,6 +78,7 @@ export type BuildsSnapshot = {
   builds: BuildRunRecord[];
   pagination: PaginationMeta;
   summary: {
+    canceled: number;
     failed: number;
     queued: number;
     running: number;

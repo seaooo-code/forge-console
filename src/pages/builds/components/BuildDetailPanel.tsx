@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, GitBranch, Rocket, X } from "lucide-react";
+import { Ban, ExternalLink, GitBranch, Rocket, RotateCcw, X } from "lucide-react";
 import { useState } from "react";
 
 import { buildAdapterDetailQueryKey, fetchBuildAdapter } from "@/api/build-adapters";
@@ -36,15 +36,20 @@ import { BuildStatusBadge } from "./BuildStatusBadge";
 
 type BuildDetailPanelProps = {
   buildId: string;
+  canCreateBuild: boolean;
   canCreateRelease: boolean;
   /** 返回构建所在模块、环境、运行时版本下默认渠道生效中的全量发布。 */
   getActiveFullRelease: (build: BuildRunRecord) => ActiveFullReleaseTarget | undefined;
+  onCancel: (build: BuildRunRecord) => void;
   onClose: () => void;
   onOpenBuild: (buildId: string) => void;
   onOpenBuildAdapter: (adapterId: string) => void;
   onOpenEnvironment: (environmentId: string) => void;
   onOpenStorage: (storageId: string) => void;
   onRelease: (build: BuildRunRecord) => void;
+  onRetry: (build: BuildRunRecord) => void;
+  /** 正在提交重试的构建 id，对应按钮禁用。 */
+  retryingBuildId: string;
 };
 
 type BuildTab = "overview" | "logs" | "artifacts";
@@ -93,19 +98,22 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 
 function BuildDetailContent({
   build,
+  canCreateBuild,
   canCreateRelease,
   getActiveFullRelease,
+  onCancel,
   onClose,
   onOpenBuild,
   onOpenBuildAdapter,
   onOpenEnvironment,
   onOpenStorage,
   onRelease,
+  onRetry,
+  retryingBuildId,
 }: BuildDetailPanelProps & { build: BuildRecordDetail }) {
   const isLive = isLiveBuildStatus(build.status);
-  const [tab, setTab] = useState<BuildTab>(
-    isLive || build.status === "failed" ? "logs" : "overview",
-  );
+  const isRetryable = build.status === "failed" || build.status === "canceled";
+  const [tab, setTab] = useState<BuildTab>(isLive || isRetryable ? "logs" : "overview");
   const { data: moduleSnapshot } = useQuery({
     enabled: Boolean(build.moduleId && build.moduleId !== "-"),
     queryFn: () => fetchModuleDetailSnapshot(build.moduleId),
@@ -171,6 +179,24 @@ function BuildDetailContent({
               发布
             </Button>
           ) : null}
+          {canCreateBuild && isLive ? (
+            <Button size="sm" type="button" variant="outline" onClick={() => onCancel(build)}>
+              <Ban />
+              取消构建
+            </Button>
+          ) : null}
+          {canCreateBuild && isRetryable ? (
+            <Button
+              size="sm"
+              type="button"
+              disabled={retryingBuildId === build.id}
+              title="同模块、同环境、同分支重新构建，使用分支最新提交"
+              onClick={() => onRetry(build)}
+            >
+              <RotateCcw />
+              重试
+            </Button>
+          ) : null}
           {build.artifactUrl !== "-" ? (
             <Button asChild size="sm" type="button" variant="outline">
               <a href={build.artifactUrl} rel="noreferrer" target="_blank">
@@ -191,9 +217,11 @@ function BuildDetailContent({
 
         <TabsContent value="overview" className="mt-5 flex flex-col gap-6">
           {build.errorMessage ? (
-            <Alert variant="danger">
+            <Alert variant={build.status === "canceled" ? "warning" : "danger"}>
               <div>
-                <div className="font-medium">构建失败原因</div>
+                <div className="font-medium">
+                  {build.status === "canceled" ? "构建已取消" : "构建失败原因"}
+                </div>
                 <div className="mt-1 whitespace-pre-wrap leading-6">{build.errorMessage}</div>
               </div>
             </Alert>
@@ -255,6 +283,16 @@ function BuildDetailContent({
                   label: "触发方式",
                   value: buildTriggerLabels[build.triggerType],
                 },
+                build.retryOfBuildId
+                  ? {
+                      hint: "同模块、同环境、同分支，使用分支最新提交",
+                      label: "重试自",
+                      value: link(
+                        `#${build.retryOfBuildNumber || build.retryOfBuildId.slice(-8)}`,
+                        () => onOpenBuild(build.retryOfBuildId),
+                      ),
+                    }
+                  : null,
                 {
                   hint:
                     build.triggerType === "webhook" && build.createdBy
@@ -265,7 +303,10 @@ function BuildDetailContent({
                 },
                 { label: "平台", value: <BuildPlatformBadges platforms={build.platforms} /> },
                 {
-                  hint: build.status === "queued" ? "等待分配" : undefined,
+                  hint:
+                    build.status === "queued"
+                      ? "等待分配；同模块、同环境、同分支的构建按顺序执行"
+                      : undefined,
                   label: "执行节点",
                   mono: true,
                   value: build.workerId,

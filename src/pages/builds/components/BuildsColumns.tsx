@@ -1,27 +1,32 @@
 import type { ColDef, ICellRendererParams } from "ag-grid-community";
-import { GitBranch, Rocket, Undo2 } from "lucide-react";
+import { Ban, GitBranch, Rocket, RotateCcw, Undo2 } from "lucide-react";
 import { CommitInline } from "@/components/common/CommitInfo";
 import { Button } from "@/components/ui/button";
 import { buildTriggerLabels } from "../constants";
 import type { BuildReleaseState, BuildRunRecord, BuildRunStatus } from "../types";
+import { isLiveBuildStatus } from "../utils";
 import { BuildCreator, BuildPlatformBadges } from "./BuildMeta";
 import { BuildStatusBadge } from "./BuildStatusBadge";
 
 /** 详情面板打开时只保留这些列，其余信息在面板里看。 */
 const compactColumns = new Set(["number", "module", "version", "status", "createdAt"]);
 
-export function buildBuildsColumnDefs({
-  canCreateRelease,
-  compact = false,
-  getReleaseState,
-  onPublish,
-}: {
+type BuildActionsProps = {
+  canCreateBuild: boolean;
   canCreateRelease: boolean;
-  compact?: boolean;
   /** 构建在默认渠道下的线上状态，决定操作列展示标签还是发布按钮。 */
   getReleaseState: (build: BuildRunRecord) => BuildReleaseState;
+  onCancel: (build: BuildRunRecord) => void;
   onPublish: (build: BuildRunRecord) => void;
-}): ColDef<BuildRunRecord>[] {
+  onRetry: (build: BuildRunRecord) => void;
+  /** 正在提交重试的构建 id，对应按钮禁用。 */
+  retryingBuildId: string;
+};
+
+export function buildBuildsColumnDefs({
+  compact = false,
+  ...actions
+}: BuildActionsProps & { compact?: boolean }): ColDef<BuildRunRecord>[] {
   const columns: ColDef<BuildRunRecord>[] = [
     {
       cellRenderer: BuildNumberCell,
@@ -108,12 +113,7 @@ export function buildBuildsColumnDefs({
     },
     {
       cellRenderer: (params: ICellRendererParams<BuildRunRecord>) => (
-        <ActionsCell
-          canCreateRelease={canCreateRelease}
-          data={params.data}
-          getReleaseState={getReleaseState}
-          onPublish={onPublish}
-        />
+        <ActionsCell {...actions} data={params.data} />
       ),
       colId: "actions",
       headerName: "操作",
@@ -216,18 +216,60 @@ function StatusCell({ value }: ICellRendererParams<BuildRunRecord, BuildRunStatu
 }
 
 function ActionsCell({
+  canCreateBuild,
   canCreateRelease,
   data,
   getReleaseState,
+  onCancel,
   onPublish,
-}: {
-  canCreateRelease: boolean;
-  data?: BuildRunRecord;
-  getReleaseState: (build: BuildRunRecord) => BuildReleaseState;
-  onPublish: (build: BuildRunRecord) => void;
-}) {
+  onRetry,
+  retryingBuildId,
+}: BuildActionsProps & { data?: BuildRunRecord }) {
   if (!data) {
     return null;
+  }
+
+  if (isLiveBuildStatus(data.status)) {
+    return (
+      <div className="flex h-full items-center" data-build-row-action="true">
+        <Button
+          variant="outline"
+          type="button"
+          size="sm"
+          className="h-7.5 gap-1.5"
+          disabled={!canCreateBuild}
+          onClick={(event) => {
+            event.stopPropagation();
+            onCancel(data);
+          }}
+        >
+          <Ban className="size-3.5" />
+          取消
+        </Button>
+      </div>
+    );
+  }
+
+  if (data.status === "failed" || data.status === "canceled") {
+    return (
+      <div className="flex h-full items-center" data-build-row-action="true">
+        <Button
+          variant="outline"
+          type="button"
+          size="sm"
+          className="h-7.5 gap-1.5"
+          disabled={!canCreateBuild || retryingBuildId === data.id}
+          title="同模块、同环境、同分支重新构建，使用分支最新提交"
+          onClick={(event) => {
+            event.stopPropagation();
+            onRetry(data);
+          }}
+        >
+          <RotateCcw className="size-3.5" />
+          重试
+        </Button>
+      </div>
+    );
   }
 
   // 当前全量不再提供发布入口；要发到其他渠道，在构建详情里发布。

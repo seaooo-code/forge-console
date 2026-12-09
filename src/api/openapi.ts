@@ -682,6 +682,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/builds/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a pending or running build */
+        post: operations["cancelBuildRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/builds/{id}/logs": {
         parameters: {
             query?: never;
@@ -693,6 +710,23 @@ export interface paths {
         get: operations["listBuildLogs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/builds/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry a failed or canceled build */
+        post: operations["retryBuildRecord"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2465,7 +2499,7 @@ export interface components {
             environment: string;
             /** @description Environment display name used in artifact object keys. */
             environmentName: string;
-            /** @description Build failure message. */
+            /** @description Build failure message. For canceled builds, who canceled it. */
             errorMessage?: string;
             /**
              * Format: int32
@@ -2518,6 +2552,13 @@ export interface components {
             requiredCapabilities: {
                 [key: string]: number;
             };
+            /** @description Build this one retries. Empty when it is not a retry or the source build was deleted. */
+            retryOfBuildId: string;
+            /**
+             * Format: int64
+             * @description Number of the build this one retries. 0 when retryOfBuildId is empty.
+             */
+            retryOfBuildNumber: number;
             /** @description runtimeVersion from forge.json. Empty until the build succeeds. */
             runtimeVersion: string;
             /** @description Key id of the signing key that signed this build's file list; empty when the build is not signed. */
@@ -2528,10 +2569,10 @@ export interface components {
              */
             startedAt?: string;
             /**
-             * @description Build status.
+             * @description Build status. Builds of the same module, environment and branch run one at a time; later ones stay pending until earlier ones finish.
              * @enum {string}
              */
-            status: "pending" | "running" | "succeeded" | "failed";
+            status: "pending" | "running" | "succeeded" | "failed" | "canceled";
             /** @description Storage configuration id bound to the environment at queue time. */
             storageConfigurationId: string;
             /** @description Storage configuration display name. */
@@ -2568,6 +2609,11 @@ export interface components {
             build: components["schemas"]["BuildRecord"];
         };
         BuildRecordSummary: {
+            /**
+             * Format: int32
+             * @description Canceled build count.
+             */
+            canceled: number;
             /**
              * Format: int32
              * @description Failed build count.
@@ -2866,7 +2912,7 @@ export interface components {
              * @description Dashboard build status.
              * @enum {string}
              */
-            status: "failed" | "queued" | "running" | "success";
+            status: "canceled" | "failed" | "queued" | "running" | "success";
         };
         DashboardBuildTrendPoint: {
             /**
@@ -7418,7 +7464,7 @@ export interface operations {
                 /** @description Linked application id filter. */
                 applicationId?: string;
                 /** @description Build status filter. */
-                status?: "pending" | "running" | "succeeded" | "failed";
+                status?: "pending" | "running" | "succeeded" | "failed" | "canceled";
                 /** @description Module id filter. */
                 moduleId?: string;
                 /** @description Environment code filter. */
@@ -7567,6 +7613,65 @@ export interface operations {
             };
         };
     };
+    cancelBuildRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Build record UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Build canceled. A running build is stopped by its worker within about 10 seconds; gitlab_ci builds also cancel the GitLab pipeline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildRecordDetailResponse"];
+                };
+            };
+            /** @description Current user cannot create builds for this module. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Build record not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "build not cancelable": the build already finished. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listBuildLogs: {
         parameters: {
             query?: {
@@ -7602,6 +7707,74 @@ export interface operations {
             };
             /** @description Build record not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    retryBuildRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Build record UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description New manual build of the same module, environment and branch at the branch's latest commit, with retryOfBuildId set. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildRecordDetailResponse"];
+                };
+            };
+            /** @description Invalid build request, or the module's build adapter is disabled. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Current user cannot create builds for this module. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Build record not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "build not retryable": only failed or canceled builds can be retried. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

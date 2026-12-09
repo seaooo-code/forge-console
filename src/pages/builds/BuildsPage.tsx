@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 
 import { buildsSnapshotQueryKey, createBuild } from "@/api/builds";
 import { createBuildRelease } from "@/api/releases";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ConsoleClearableFilterSelect } from "@/components/common/ConsoleControls";
 import {
   Canvas,
@@ -28,7 +29,7 @@ import { BuildDetailPanel } from "./components/BuildDetailPanel";
 import { BuildReleaseDialog } from "./components/BuildReleaseDialog";
 import { buildBuildsColumnDefs } from "./components/BuildsColumns";
 import { buildStatusSummaryItems, buildTriggerFilterOptions } from "./constants";
-import { useBuildsPageData } from "./hooks";
+import { useBuildActions, useBuildsPageData } from "./hooks";
 import type { BuildListFilters, BuildRunRecord } from "./types";
 import { buildReleaseTargetKey, getBuildReleaseState } from "./utils";
 
@@ -127,10 +128,27 @@ export function BuildsPage({
     setReleaseBuild(null);
     setReleaseError("");
   }, []);
+  const buildActions = useBuildActions({
+    onCanceled: useCallback((build: BuildRunRecord) => {
+      setNotice({ buildId: build.id, text: `构建 #${build.number} 已取消` });
+    }, []),
+    onRetried: useCallback(
+      (source: BuildRunRecord, created: { id: string; number: number }) => {
+        setNotice({
+          buildId: created.id,
+          text: `已重试构建 #${source.number}，新构建 #${created.number}`,
+        });
+        onSelectBuild(created.id);
+      },
+      [onSelectBuild],
+    ),
+  });
+  const { requestCancel, retry, retryingBuildId } = buildActions;
   const hasPanel = Boolean(selectedBuildId);
   const columnDefs = useMemo(
     () =>
       buildBuildsColumnDefs({
+        canCreateBuild,
         canCreateRelease,
         compact: hasPanel,
         getReleaseState: (build) =>
@@ -141,14 +159,21 @@ export function BuildsPage({
             ),
             activeGrayPercentageByBuildId.get(build.id),
           ),
+        onCancel: requestCancel,
         onPublish: openReleaseDialog,
+        onRetry: (build) => void retry(build),
+        retryingBuildId,
       }),
     [
       activeFullReleaseByTarget,
       activeGrayPercentageByBuildId,
+      canCreateBuild,
       canCreateRelease,
       hasPanel,
       openReleaseDialog,
+      requestCancel,
+      retry,
+      retryingBuildId,
     ],
   );
   const summaryItems = buildStatusSummaryItems.map((item) => ({
@@ -255,6 +280,10 @@ export function BuildsPage({
             </Alert>
           ) : null}
 
+          {buildActions.actionError ? (
+            <Alert variant="danger">{buildActions.actionError}</Alert>
+          ) : null}
+
           {error && !snapshot ? (
             <ErrorMessage error={error} onRetry={() => void refetch()} />
           ) : !snapshot ? (
@@ -290,22 +319,41 @@ export function BuildsPage({
         <SidePanel label="构建详情">
           <BuildDetailPanel
             buildId={selectedBuildId}
+            canCreateBuild={canCreateBuild}
             canCreateRelease={canCreateRelease}
             getActiveFullRelease={(build) =>
               activeFullReleaseByTarget.get(
                 buildReleaseTargetKey(build.moduleId, build.environment, build.runtimeVersion, ""),
               )
             }
+            onCancel={requestCancel}
             onClose={() => onSelectBuild(null)}
             onOpenBuild={onSelectBuild}
             onOpenBuildAdapter={onOpenBuildAdapter}
             onOpenEnvironment={onOpenEnvironment}
             onOpenStorage={onOpenStorage}
             onRelease={openReleaseDialog}
+            onRetry={(build) => void retry(build)}
+            retryingBuildId={retryingBuildId}
           />
         </SidePanel>
       ) : null}
 
+      <ConfirmDialog
+        confirmLabel="取消构建"
+        cancelLabel="不取消"
+        description={
+          buildActions.cancelTarget?.status === "running"
+            ? "构建会在约 10 秒内停止，GitLab CI 构建会同时取消 pipeline。取消后可以重试。"
+            : "构建还没开始执行，取消后不会再执行。取消后可以重试。"
+        }
+        isOpen={Boolean(buildActions.cancelTarget)}
+        isPending={buildActions.isCanceling}
+        onCancel={buildActions.closeCancel}
+        onConfirm={() => void buildActions.confirmCancel()}
+        title={`取消构建 #${buildActions.cancelTarget?.number ?? ""}`}
+        tone="danger"
+      />
       <BuildCreateDialog
         environmentOptions={environmentOptions}
         isEnvironmentsFetching={isEnvironmentsFetching}

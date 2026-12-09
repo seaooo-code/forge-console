@@ -1,6 +1,7 @@
 import type { BuildPlatform, BuildRecordDetail, BuildRunStatus, BuildTriggerType } from "../types";
 
 export const buildStatusClass: Record<BuildRunStatus, string> = {
+  canceled: "bg-muted text-muted-foreground",
   failed: "bg-destructive-soft text-destructive",
   queued: "bg-warning/14 text-warning-foreground dark:text-warning",
   running: "bg-info-soft text-info",
@@ -14,9 +15,11 @@ export const buildStatusSummaryItems = [
   { filter: "pending", key: "queued", label: "排队中", tone: "warning" },
   { filter: "succeeded", key: "success", label: "成功", tone: "success" },
   { filter: "failed", key: "failed", label: "失败", tone: "destructive" },
+  { filter: "canceled", key: "canceled", label: "已取消", tone: "default" },
 ] as const;
 
 export const buildStatusLabels: Record<BuildRunStatus, string> = {
+  canceled: "已取消",
   failed: "失败",
   queued: "排队中",
   running: "构建中",

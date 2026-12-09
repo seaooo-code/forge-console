@@ -62,6 +62,7 @@ export async function fetchBuildsSnapshot(
     builds: payload.builds.map(normalizeBuildRecord),
     pagination: payload.pagination,
     summary: {
+      canceled: payload.summary.canceled,
       failed: payload.summary.failed,
       queued: payload.summary.pending,
       running: payload.summary.running,
@@ -114,8 +115,31 @@ export async function createBuild(input: BuildCreateInput): Promise<BuildCreateR
   };
 }
 
+/** 取消排队中或执行中的构建；执行中的构建由 worker 在约 10 秒内停下，GitLab CI 构建会同时取消 pipeline。 */
+export async function cancelBuild(buildId: string): Promise<void> {
+  await fetchJSON<BuildDetailAPIResponse>(`/api/v1/builds/${encodeURIComponent(buildId)}/cancel`, {
+    method: "POST",
+  });
+}
+
+/** 重试失败或已取消的构建：同模块、同环境、同分支新建一次构建，取分支最新提交。 */
+export async function retryBuild(buildId: string): Promise<BuildCreateResult> {
+  const payload = await fetchJSON<BuildDetailAPIResponse>(
+    `/api/v1/builds/${encodeURIComponent(buildId)}/retry`,
+    { method: "POST" },
+  );
+
+  return {
+    createdAt: formatRecordNumber(payload.build.createdAt),
+    id: payload.build.id,
+    number: payload.build.number,
+  };
+}
+
 const buildAPIErrorMessages: Record<string, string> = {
   "build adapter is disabled": "模块使用的构建适配器已停用，无法发起新构建",
+  "build not cancelable": "构建已结束，不能取消",
+  "build not retryable": "只有失败或已取消的构建可以重试",
   "build record not found": "构建记录不存在",
   "build service unavailable": "构建服务暂不可用",
   "environment not found": "环境不存在",
@@ -176,6 +200,8 @@ export function normalizeBuildRecord(record: BuildRecordAPIRecord): BuildRunReco
     requiredCapabilities: Object.entries(record.requiredCapabilities ?? {})
       .map(([name, level]) => `${name} ≥ ${level}`)
       .join("，"),
+    retryOfBuildId: record.retryOfBuildId,
+    retryOfBuildNumber: record.retryOfBuildNumber,
     startedAt: formatTime(record.startedAt || record.queuedAt || record.createdAt),
     status: buildStatusMap[record.status],
     triggerId: record.triggerId || "-",
@@ -185,6 +211,7 @@ export function normalizeBuildRecord(record: BuildRecordAPIRecord): BuildRunReco
 }
 
 const buildStatusMap: Record<BuildRecordAPIStatus, BuildRunStatus> = {
+  canceled: "canceled",
   failed: "failed",
   pending: "queued",
   running: "running",

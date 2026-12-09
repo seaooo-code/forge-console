@@ -1,20 +1,33 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   buildsAllQueryKey,
+  buildsRootQueryKey,
   buildsSnapshotQueryKey,
+  cancelBuild,
   fetchAllBuildsSnapshot,
   fetchBuildsSnapshot,
+  retryBuild,
 } from "@/api/builds";
 import { fetchAllModulesSnapshot, modulesAllQueryKey } from "@/api/modules";
 import { usePagination } from "@/hooks/use-pagination";
 import { environmentsSnapshotQueryKey, fetchEnvironmentsSnapshot } from "@/pages/environments";
 import { fetchAllReleaseRecordsSnapshot, releaseRecordsAllQueryKey } from "@/pages/release-records";
 
-import { buildLogsQueryKey, fetchBuildLogsAfter } from "../api/builds-snapshot";
+import {
+  buildDetailQueryKey,
+  buildLogsQueryKey,
+  fetchBuildLogsAfter,
+} from "../api/builds-snapshot";
 import { buildLogsRefetchIntervalMs } from "../constants";
-import type { ActiveFullReleaseTarget, BuildListFilters, BuildLogState } from "../types";
+import type {
+  ActiveFullReleaseTarget,
+  BuildCreateResult,
+  BuildListFilters,
+  BuildLogState,
+  BuildRunRecord,
+} from "../types";
 import { buildReleaseTargetKey } from "../utils";
 
 export function useBuildsPageData(filters: BuildListFilters) {
@@ -160,4 +173,86 @@ export function useBuildLogs(buildId: string) {
     refetchOnWindowFocus: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
+}
+
+/**
+ * 构建的取消和重试。取消先弹确认框；成功后刷新构建列表和对应构建的详情。
+ * onCanceled、onRetried 用来给页面写提示，重试成功时一般顺便打开新构建。
+ */
+export function useBuildActions({
+  onCanceled,
+  onRetried,
+}: {
+  onCanceled: (build: BuildRunRecord) => void;
+  onRetried: (source: BuildRunRecord, created: BuildCreateResult) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [cancelTarget, setCancelTarget] = useState<BuildRunRecord | null>(null);
+  const [isCanceling, setIsCanceling] = useState(false);
+  const [retryingBuildId, setRetryingBuildId] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  const refresh = useCallback(
+    async (buildIds: string[]) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: buildsRootQueryKey }),
+        ...buildIds.map((buildId) =>
+          queryClient.invalidateQueries({ queryKey: buildDetailQueryKey(buildId) }),
+        ),
+      ]);
+    },
+    [queryClient],
+  );
+
+  const requestCancel = useCallback((build: BuildRunRecord) => {
+    setActionError("");
+    setCancelTarget(build);
+  }, []);
+
+  const confirmCancel = useCallback(async () => {
+    if (!cancelTarget) {
+      return;
+    }
+    setIsCanceling(true);
+    try {
+      await cancelBuild(cancelTarget.id);
+      onCanceled(cancelTarget);
+      setCancelTarget(null);
+      await refresh([cancelTarget.id]);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "取消构建失败，请稍后重试");
+      setCancelTarget(null);
+    } finally {
+      setIsCanceling(false);
+    }
+  }, [cancelTarget, onCanceled, refresh]);
+
+  const retry = useCallback(
+    async (build: BuildRunRecord) => {
+      setActionError("");
+      setRetryingBuildId(build.id);
+      try {
+        const created = await retryBuild(build.id);
+        onRetried(build, created);
+        await refresh([build.id, created.id]);
+      } catch (error) {
+        setActionError(error instanceof Error ? error.message : "重试构建失败，请稍后重试");
+      } finally {
+        setRetryingBuildId("");
+      }
+    },
+    [onRetried, refresh],
+  );
+
+  return {
+    actionError,
+    cancelTarget,
+    clearActionError: () => setActionError(""),
+    closeCancel: () => setCancelTarget(null),
+    confirmCancel,
+    isCanceling,
+    requestCancel,
+    retry,
+    retryingBuildId,
+  };
 }
