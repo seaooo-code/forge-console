@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { releaseRecordsSnapshotQueryKey } from "@/pages/release-records";
 import { useApplicationScopeStore } from "@/store/use-application-scope-store";
 import { useAuthStore } from "@/store/use-auth-store";
+import { toBuildReleaseInput } from "@/utils";
 
 import { BuildCreateDialog } from "./components/BuildCreateDialog";
 import { BuildDetailPanel } from "./components/BuildDetailPanel";
@@ -415,12 +416,9 @@ export function BuildsPage({
           setNotice(null);
 
           try {
-            const releaseCreatedAt = await createBuildRelease({
-              buildRecordId: releaseBuild.id,
-              channel: form.channel,
-              grayPercentage: form.grayPercentage,
-              releaseType: form.releaseType,
-            });
+            const releaseCreatedAt = await createBuildRelease(
+              toBuildReleaseInput(releaseBuild.id, form),
+            );
             setNotice({ text: `构建 #${releaseBuild.number} 的发布已生效：${releaseCreatedAt}` });
             closeReleaseDialog();
             await queryClient.invalidateQueries({ queryKey: buildsSnapshotQueryKey() });

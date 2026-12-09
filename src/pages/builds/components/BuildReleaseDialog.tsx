@@ -7,6 +7,7 @@ import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/com
 import { MainlineReleaseNotice } from "@/components/common/MainlineReleaseNotice";
 import { ReleaseChannelField } from "@/components/common/ReleaseChannelField";
 import { ReleaseCommitDiff } from "@/components/common/ReleaseCommitDiff";
+import { ReleaseRolloutFields } from "@/components/common/ReleaseRolloutFields";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ReleaseRuntimeVersionNotice } from "@/pages/release-records";
+import { defaultReleaseRolloutForm } from "@/utils";
 
 import type {
   ActiveFullReleaseTarget,
@@ -55,12 +57,14 @@ export function BuildReleaseDialog({
     watch,
   } = useForm<BuildReleaseFormState>({
     defaultValues: {
+      ...defaultReleaseRolloutForm,
       channel: "",
       grayPercentage: 0,
       releaseType: "full",
     },
   });
   const releaseType = watch("releaseType");
+  const rolloutEnabled = releaseType === "gray" && watch("rolloutEnabled");
   const activeFullRelease = getActiveFullRelease(watch("channel"));
   const isDuplicateFullRelease =
     releaseType === "full" && Boolean(build && activeFullRelease?.buildId === build.id);
@@ -79,6 +83,7 @@ export function BuildReleaseDialog({
     }
 
     reset({
+      ...defaultReleaseRolloutForm,
       channel: "",
       grayPercentage: 0,
       releaseType: "full",
@@ -158,6 +163,15 @@ export function BuildReleaseDialog({
           </Field>
 
           {releaseType === "gray" ? (
+            <ReleaseRolloutFields
+              control={control}
+              enabled={rolloutEnabled}
+              errors={errors}
+              idPrefix="build-release"
+            />
+          ) : null}
+
+          {releaseType === "gray" && !rolloutEnabled ? (
             <Field label="初始比例" inputId="build-release-gray-percentage">
               <Controller
                 control={control}

@@ -11,6 +11,7 @@ import type {
   ReleaseRecordsFilters,
   ReleaseRecordsRequest,
   ReleaseRecordsSnapshot,
+  ReleaseRolloutAction,
 } from "../types";
 
 export const releaseRecordDetailQueryKey = (releaseId: string) =>
@@ -195,6 +196,18 @@ export async function rollbackRelease(
   return normalizeReleaseRecord(payload.release);
 }
 
+/** 放量计划的人工操作：立即进入下一步、暂停、恢复，见 forge-server/docs/release-rollouts.md 第 5 节。 */
+export async function updateReleaseRollout(
+  releaseId: string,
+  action: ReleaseRolloutAction,
+): Promise<ReleaseRecordDetail> {
+  const payload = await fetchJSON<APISchemas["ReleaseRecordDetailResponse"]>(
+    `/api/v1/releases/${encodeURIComponent(releaseId)}/rollout/${action}`,
+    { method: "POST" },
+  );
+  return normalizeReleaseRecord(payload.release);
+}
+
 export async function fetchReleaseEvents(releaseId: string): Promise<ReleaseEvent[]> {
   const payload = await fetchJSON<APISchemas["ReleaseEventsResponse"]>(
     `/api/v1/releases/${encodeURIComponent(releaseId)}/events`,
@@ -294,6 +307,7 @@ function normalizeReleaseRecord(record: ReleaseRecordAPIRecord): ReleasePointerR
     runtimeVersion: record.runtimeVersion || "",
     status: record.status,
     healthStatus: record.healthStatus ?? "",
+    rollout: record.rollout ?? null,
     updatedAt: formatShortRecordTime(record.updatedAt),
     updatedAtFull: formatRecordNumber(record.updatedAt),
     updatedAtRaw: record.updatedAt,

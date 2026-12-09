@@ -28,6 +28,7 @@ export async function createBuildRelease(input: BuildReleaseInput): Promise<stri
       grayPercentage: input.releaseType === "gray" ? input.grayPercentage : 0,
       grayStrategy: input.releaseType === "gray" ? "percentage" : "",
       releaseType: input.releaseType,
+      rollout: input.releaseType === "gray" ? input.rollout : undefined,
     }),
     method: "POST",
   });
@@ -40,6 +41,10 @@ const releaseAPIErrorMessages: Record<string, string> = {
   forbidden: "当前账号无权限执行此操作",
   "internal server error": "服务端内部错误，请稍后重试",
   "invalid release request": "发布参数无效，请确认构建状态、发布类型和灰度配置",
+  "invalid release rollout":
+    "放量计划无效：比例要从小到大、在 1 到 99 之间，2 到 10 步，每步观察 5 到 1440 分钟",
+  "release rollout conflict": "放量计划当前状态不允许这个操作，或灰度已经失效，请刷新后重试",
+  "release rollout not found": "这条发布没有放量计划",
   "release already active": "该构建已是当前发布目标的生效版本，没有新的路由变化",
   "release build unsigned": "应用要求只发布已签名的构建，这个构建没有签名，请重新构建后再发布",
   "release channel not found": "发布渠道不存在，可能已被删除，请刷新后重试",

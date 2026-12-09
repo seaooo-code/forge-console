@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Circle, Rocket, ShieldCheck } from "lucide-react";
+import { releaseRolloutReasonLabels } from "../constants";
 
 import type { ReleaseEvent, ReleaseRecordsSnapshot } from "../types";
 
@@ -66,7 +67,15 @@ export function describeReleaseEvent(event: ReleaseEvent) {
         : `发布为${target}`;
     }
     case "gray_percentage_updated":
-      return `灰度比例 ${String(detail.from)}% → ${String(detail.to)}%`;
+      return `${detail.rollout ? "分阶段放量：" : ""}灰度比例 ${String(detail.from)}% → ${String(detail.to)}%`;
+    case "rollout_waiting":
+      return `分阶段放量停在当前比例：${releaseRolloutReasonLabels[String(detail.reason)] ?? String(detail.reason)}`;
+    case "rollout_completed":
+      return "分阶段放量已走完计划，等待人工转全量";
+    case "rollout_paused":
+      return detail.reason === "manual" ? "手动调整了比例，分阶段放量已暂停" : "暂停分阶段放量";
+    case "rollout_resumed":
+      return "恢复分阶段放量";
     case "promoted_to_full":
       return `从 ${String(detail.fromPercentage)}% 灰度转为全量`;
     case "replaced":

@@ -19,8 +19,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/use-auth-store";
-
+import { toBuildReleaseInput } from "@/utils";
 import { releaseRecordsSnapshotQueryKey } from "./api/release-records-snapshot";
+
 import { CreateReleaseDialog } from "./components/CreateReleaseDialog";
 import { ReleaseDetailPanel } from "./components/ReleaseDetailPanel";
 import { buildReleaseRecordsColumnDefs } from "./components/ReleaseRecordsTable";
@@ -236,12 +237,9 @@ export function ReleaseRecordsPage({
           setReleaseSuccess("");
 
           try {
-            const releaseCreatedAt = await createBuildRelease({
-              buildRecordId: form.buildRecordId,
-              channel: form.channel,
-              grayPercentage: form.grayPercentage,
-              releaseType: form.releaseType,
-            });
+            const releaseCreatedAt = await createBuildRelease(
+              toBuildReleaseInput(form.buildRecordId, form),
+            );
             setReleaseSuccess(`发布已生效：${releaseCreatedAt}`);
             setIsCreateReleaseDialogOpen(false);
             await queryClient.invalidateQueries({ queryKey: releaseRecordsSnapshotQueryKey });

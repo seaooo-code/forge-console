@@ -1,4 +1,14 @@
-import { ExternalLink, GitBranch, Package, PowerOff, Undo2, X } from "lucide-react";
+import {
+  ExternalLink,
+  FastForward,
+  GitBranch,
+  Package,
+  Pause,
+  Play,
+  PowerOff,
+  Undo2,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
@@ -9,9 +19,20 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-import { getReleaseRecordTargetLabel, releaseHealthStatusMeta } from "../constants";
+import {
+  getReleaseRecordTargetLabel,
+  releaseHealthStatusMeta,
+  releaseRolloutReasonLabels,
+  releaseRolloutStatusMeta,
+} from "../constants";
 import { useReleaseRecordDetail } from "../hooks";
-import type { ReleaseEvent, ReleaseHealth, ReleasePullStats, ReleaseRecordDetail } from "../types";
+import type {
+  ReleaseEvent,
+  ReleaseHealth,
+  ReleasePullStats,
+  ReleaseRecordDetail,
+  ReleaseRolloutAction,
+} from "../types";
 import { describeReleaseEvent, formatPercent } from "../utils";
 import { ReleaseStatusBadge, ReleaseTypeBadge } from "./ReleaseBadges";
 
@@ -49,6 +70,7 @@ export function ReleaseDetailPanel({
     pullStatsError,
     release,
     rollbackMutation,
+    rolloutMutation,
     setGrayPercentageError,
     setGrayPercentageMessage,
   } = useReleaseRecordDetail(releaseId);
@@ -173,6 +195,16 @@ export function ReleaseDetailPanel({
             <div className="mt-1 whitespace-pre-wrap leading-6">{release.description}</div>
           </div>
         </Alert>
+      ) : null}
+
+      {release.rollout ? (
+        <ReleaseRolloutSection
+          canEdit={canCreateRelease && release.status === "active"}
+          error={rolloutMutation.error?.message ?? ""}
+          isPending={rolloutMutation.isPending}
+          onAction={(action) => rolloutMutation.mutate(action)}
+          release={release}
+        />
       ) : null}
 
       {isPercentage ? (
@@ -333,6 +365,124 @@ export function ReleaseDetailPanel({
         title="把比例灰度转为全量？"
       />
     </div>
+  );
+}
+
+function ReleaseRolloutSection({
+  canEdit,
+  error,
+  isPending,
+  onAction,
+  release,
+}: {
+  canEdit: boolean;
+  error: string;
+  isPending: boolean;
+  onAction: (action: ReleaseRolloutAction) => void;
+  release: ReleaseRecordDetail;
+}) {
+  const rollout = release.rollout;
+  if (!rollout) {
+    return null;
+  }
+  const meta = releaseRolloutStatusMeta[rollout.status];
+  const isLastStep = rollout.currentStep >= rollout.steps.length - 1;
+  const isLive = rollout.status === "running" || rollout.status === "waiting";
+  const canAdvance = canEdit && (isLive || rollout.status === "paused") && !isLastStep;
+  const nextStepAt = new Date(rollout.nextStepAt);
+  const toneClass = {
+    info: "bg-info-soft text-info",
+    muted: "bg-muted text-muted-foreground",
+    success: "bg-success/12 text-success",
+    warning: "bg-warning/14 text-warning-foreground dark:text-warning",
+  }[meta.tone];
+
+  let description = "";
+  if (rollout.status === "running") {
+    description = `观察到 ${nextStepAt.toLocaleString("zh-CN", { hour12: false })}，届时发布健康判定确认健康就进入下一步`;
+  } else if (rollout.status === "waiting") {
+    description = `${releaseRolloutReasonLabels[rollout.reason] ?? rollout.reason}。每分钟重新检查，也可以手动进入下一步`;
+  } else if (rollout.status === "paused") {
+    description = rollout.reason
+      ? (releaseRolloutReasonLabels[rollout.reason] ?? rollout.reason)
+      : "已暂停，灰度停在当前比例";
+  } else if (rollout.status === "completed") {
+    description = "已走到最后一步。确认没问题后，在下方把比例调到 100% 转为全量";
+  } else {
+    description = "灰度已不再生效，计划结束";
+  }
+
+  return (
+    <section className="rounded-xl bg-card p-5 shadow-edge">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="m-0 font-medium text-muted-foreground text-xs">分阶段放量</h3>
+        <span className={`rounded-md px-2 py-0.5 font-medium text-xs ${toneClass}`}>
+          {meta.label}
+        </span>
+      </div>
+      <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+        {rollout.steps.map((step, index) => (
+          <li className="flex items-center gap-1.5" key={step}>
+            {index > 0 ? <span className="text-faint text-xs">→</span> : null}
+            <span
+              className={
+                index === rollout.currentStep
+                  ? "rounded-md bg-route-percentage-soft px-2 py-0.5 font-semibold text-route-percentage text-sm tabular-nums"
+                  : index < rollout.currentStep
+                    ? "px-1 text-muted-foreground text-sm tabular-nums"
+                    : "px-1 text-faint text-sm tabular-nums"
+              }
+            >
+              {step}%
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="m-0 mt-3 text-muted-foreground text-xs leading-5">
+        {description}。每步至少观察 {rollout.intervalMinutes} 分钟。
+      </p>
+      {error ? <p className="m-0 mt-2 text-destructive text-xs">{error}</p> : null}
+      {canEdit && (canAdvance || isLive || rollout.status === "paused") ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {canAdvance ? (
+            <Button
+              disabled={isPending}
+              onClick={() => onAction("advance")}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <FastForward />
+              进入下一步（{rollout.steps[rollout.currentStep + 1]}%）
+            </Button>
+          ) : null}
+          {isLive ? (
+            <Button
+              disabled={isPending}
+              onClick={() => onAction("pause")}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <Pause />
+              暂停
+            </Button>
+          ) : null}
+          {rollout.status === "paused" ? (
+            <Button
+              disabled={isPending}
+              onClick={() => onAction("resume")}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <Play />
+              恢复
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 

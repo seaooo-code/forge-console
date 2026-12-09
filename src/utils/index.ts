@@ -1,4 +1,5 @@
 import type { CommitDetail } from "@/types/commits";
+import type { BuildReleaseFormState, BuildReleaseInput } from "@/types/releases";
 
 /** 是否包含换行等控制字符；构建适配器参数值和默认值都不允许，与后端校验一致。 */
 export function hasControlCharacter(value: string) {
@@ -50,3 +51,67 @@ export function isMainlineBranch(branch: string, defaultBranch: string) {
     /^release[/-]/.test(name)
   );
 }
+
+/** 放量计划的取值范围，与 forge-server 的 domain.ValidateReleaseRollout 一致。 */
+export const releaseRolloutLimits = {
+  maxIntervalMinutes: 1440,
+  maxSteps: 10,
+  minIntervalMinutes: 5,
+  minSteps: 2,
+} as const;
+
+/** 解析逗号或空格分隔的放量比例；格式不对、不递增或超出 1 到 99 时返回错误说明。 */
+export function parseReleaseRolloutSteps(text: string): { error: string } | { steps: number[] } {
+  const parts = text.split(/[\s,，]+/).filter(Boolean);
+  const steps = parts.map(Number);
+  if (parts.length === 0 || steps.some((step) => !Number.isInteger(step))) {
+    return { error: "请填写整数比例，用逗号分隔，例如 1, 10, 50" };
+  }
+  if (
+    steps.length < releaseRolloutLimits.minSteps ||
+    steps.length > releaseRolloutLimits.maxSteps
+  ) {
+    return {
+      error: `放量计划需要 ${releaseRolloutLimits.minSteps} 到 ${releaseRolloutLimits.maxSteps} 步`,
+    };
+  }
+  if (steps.some((step) => step < 1 || step > 99)) {
+    return { error: "每一步的比例要在 1 到 99 之间，转全量由人确认" };
+  }
+  if (steps.some((step, index) => index > 0 && step <= steps[index - 1])) {
+    return { error: "比例要从小到大递增" };
+  }
+  return { steps };
+}
+
+/** 把发布表单转成创建发布的请求：开启放量时，灰度初始比例取计划的第一步。 */
+export function toBuildReleaseInput(
+  buildRecordId: string,
+  form: BuildReleaseFormState,
+): BuildReleaseInput {
+  const input: BuildReleaseInput = {
+    buildRecordId,
+    channel: form.channel,
+    grayPercentage: form.grayPercentage,
+    releaseType: form.releaseType,
+  };
+  if (form.releaseType !== "gray" || !form.rolloutEnabled) {
+    return input;
+  }
+  const parsed = parseReleaseRolloutSteps(form.rolloutSteps);
+  if ("error" in parsed) {
+    return input;
+  }
+  return {
+    ...input,
+    grayPercentage: parsed.steps[0],
+    rollout: { intervalMinutes: form.rolloutIntervalMinutes, steps: parsed.steps },
+  };
+}
+
+/** 发布表单里放量字段的默认值。 */
+export const defaultReleaseRolloutForm = {
+  rolloutEnabled: false,
+  rolloutIntervalMinutes: 30,
+  rolloutSteps: "1, 10, 50",
+} as const;

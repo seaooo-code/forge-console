@@ -28,8 +28,9 @@ import {
   releaseRecordsSnapshotQueryKeyWithFilters,
   rollbackRelease,
   updateReleaseGrayPercentage,
+  updateReleaseRollout,
 } from "../api/release-records-snapshot";
-import type { ReleaseRecordsFilters } from "../types";
+import type { ReleaseRecordsFilters, ReleaseRolloutAction } from "../types";
 
 const emptyReleaseRecordsFilters: ReleaseRecordsFilters = {
   applicationId: "",
@@ -214,6 +215,13 @@ export function useReleaseRecordDetail(releaseId: string) {
     queryFn: () => fetchModuleDetailSnapshot(releaseModuleId ?? ""),
     queryKey: moduleDetailQueryKey(releaseModuleId),
   });
+  const rolloutMutation = useMutation({
+    mutationFn: (action: ReleaseRolloutAction) => updateReleaseRollout(releaseId, action),
+    onSuccess: async (updatedRelease) => {
+      queryClient.setQueryData(releaseRecordDetailQueryKey(releaseId), updatedRelease);
+      await invalidateRelease();
+    },
+  });
   const grayPercentageMutation = useMutation({
     mutationFn: (grayPercentage: number) => updateReleaseGrayPercentage(releaseId, grayPercentage),
     onError: (mutationError) => {
@@ -240,6 +248,7 @@ export function useReleaseRecordDetail(releaseId: string) {
   }, [release?.grayPercentage, release?.grayStrategy, release?.releaseType]);
 
   return {
+    rolloutMutation,
     deactivateMutation,
     error,
     events,

@@ -1289,6 +1289,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/releases/{id}/rollout/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advance staged rollout to the next step now */
+        post: operations["advanceReleaseRollout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/releases/{id}/rollout/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause staged rollout */
+        post: operations["pauseReleaseRollout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/releases/{id}/rollout/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume staged rollout */
+        post: operations["resumeReleaseRollout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup/status": {
         parameters: {
             query?: never;
@@ -3599,6 +3650,7 @@ export interface components {
              * @enum {string}
              */
             releaseType: "full" | "gray";
+            rollout?: components["schemas"]["ReleaseRolloutRequest"];
         };
         ReleaseDeactivateRequest: {
             /** @description Optional reason, at most 200 characters. Recorded in the release events. */
@@ -3613,7 +3665,7 @@ export interface components {
             actor: components["schemas"]["UserRef"] | null;
             /** @description RFC3339 time. */
             createdAt: string;
-            /** @description Kind-specific detail. created: releaseType, buildRecordId, runtimeVersion, channel, grayPercentage (gray), rollbackFromReleaseId (rollback). gray_percentage_updated: from, to. promoted_to_full: fromPercentage. replaced: byReleaseId. deactivated: reason, plus auto, failureRate, launchedUsers, failedUsers, maxFailureRate, minDelta, windowMinutes and baselineFailureRate when stopped by health judgment. health_unhealthy: failureRate, launchedUsers, failedUsers, maxFailureRate, minDelta, windowMinutes, baselineFailureRate. */
+            /** @description Kind-specific detail. created: releaseType, buildRecordId, runtimeVersion, channel, grayPercentage (gray), rollbackFromReleaseId (rollback). gray_percentage_updated: from, to. promoted_to_full: fromPercentage. replaced: byReleaseId. deactivated: reason, plus auto, failureRate, launchedUsers, failedUsers, maxFailureRate, minDelta, windowMinutes and baselineFailureRate when stopped by health judgment. health_unhealthy: failureRate, launchedUsers, failedUsers, maxFailureRate, minDelta, windowMinutes, baselineFailureRate. gray_percentage_updated by a staged rollout also has rollout: true and step. rollout_waiting: reason, step. rollout_completed: steps. rollout_paused: step, or reason manual when someone changed the percentage. rollout_resumed: step. */
             detail: {
                 [key: string]: unknown;
             };
@@ -3626,7 +3678,7 @@ export interface components {
              * @description Event kind.
              * @enum {string}
              */
-            kind: "created" | "gray_percentage_updated" | "promoted_to_full" | "replaced" | "deactivated" | "health_unhealthy";
+            kind: "created" | "gray_percentage_updated" | "promoted_to_full" | "replaced" | "deactivated" | "health_unhealthy" | "rollout_waiting" | "rollout_completed" | "rollout_paused" | "rollout_resumed";
         };
         ReleaseEventsResponse: {
             events: components["schemas"]["ReleaseEvent"][];
@@ -3782,6 +3834,8 @@ export interface components {
              * @enum {string}
              */
             releaseType: "full" | "gray";
+            /** @description Staged rollout plan of a percentage gray release; null when the release has none. See docs/release-rollouts.md. */
+            rollout: components["schemas"]["ReleaseRollout"] | null;
             /** @description runtimeVersion of the release route. A release only replaces releases of the same runtimeVersion. */
             runtimeVersion: string;
             /**
@@ -3794,6 +3848,9 @@ export interface components {
              * @description Release update time.
              */
             updatedAt: string;
+        };
+        ReleaseRecordDetailResponse: {
+            release: components["schemas"]["ReleaseRecord"];
         };
         ReleaseRecordSummary: {
             /**
@@ -3818,6 +3875,48 @@ export interface components {
         ReleaseRollbackRequest: {
             /** @description Optional description of the new full release, at most 200 characters. */
             description?: string;
+        };
+        ReleaseRollout: {
+            /**
+             * Format: int32
+             * @description Index in steps of the current percentage, from 0.
+             */
+            currentStep: number;
+            /**
+             * Format: int32
+             * @description Minimum minutes to observe each step.
+             */
+            intervalMinutes: number;
+            /**
+             * Format: date-time
+             * @description When the current step's observation ends.
+             */
+            nextStepAt: string;
+            /**
+             * @description Why the plan is waiting or paused; empty otherwise.
+             * @enum {string}
+             */
+            reason: "" | "policy_disabled" | "no_reports" | "insufficient_data" | "unhealthy" | "manual";
+            /**
+             * @description running: observing the current step until nextStepAt. waiting: due but health is not confirmed, rechecked every minute. paused: paused by a user or by a manual percentage change. completed: at the last step, waiting for a manual promotion to full. ended: the gray release is no longer active.
+             * @enum {string}
+             */
+            status: "running" | "waiting" | "paused" | "completed" | "ended";
+            steps: number[];
+            /**
+             * Format: date-time
+             * @description Last change of the plan.
+             */
+            updatedAt: string;
+        };
+        /** @description Staged rollout plan for a percentage gray release: 2 to 10 strictly increasing percentages from 1 to 99, the first equal to grayPercentage. Each step advances only when release health is healthy; the plan stops at the last step and promoting to full is manual. */
+        ReleaseRolloutRequest: {
+            /**
+             * Format: int32
+             * @description Minimum minutes to observe each step, 5 to 1440.
+             */
+            intervalMinutes: number;
+            steps: number[];
         };
         ReleaseRoute: {
             /** @description Application display name. */
@@ -10605,6 +10704,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleaseConflictErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    advanceReleaseRollout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Release UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Moved to the next step without checking health and restarted the timer. Allowed when running, waiting or paused and not at the last step. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRecordDetailResponse"];
+                };
+            };
+            /** @description Release id is not a UUID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Current user cannot change gray releases of this application (release:create). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "release rollout not found": the release has no rollout plan. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "release rollout conflict": the plan's status does not allow this, or the gray release is no longer active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    pauseReleaseRollout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Release UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paused; the gray stays at the current percentage. Allowed when running or waiting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRecordDetailResponse"];
+                };
+            };
+            /** @description Release id is not a UUID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Current user cannot change gray releases of this application (release:create). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "release rollout not found": the release has no rollout plan. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "release rollout conflict": the plan's status does not allow this, or the gray release is no longer active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resumeReleaseRollout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Release UUID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumed as running; if nextStepAt has passed it is checked within a minute. Allowed when paused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRecordDetailResponse"];
+                };
+            };
+            /** @description Release id is not a UUID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Current user cannot change gray releases of this application (release:create). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "release rollout not found": the release has no rollout plan. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "release rollout conflict": the plan's status does not allow this, or the gray release is no longer active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Server error. */

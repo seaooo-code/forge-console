@@ -55,6 +55,8 @@ export type ReleasePointerRecord = {
   status: ReleaseRecordStatus;
   /** 最近一次健康判定的结果，策略没开、没判定过时为空字符串。 */
   healthStatus: APISchemas["ReleaseRecord"]["healthStatus"];
+  /** 比例灰度的分阶段放量计划，没有计划时为 null。 */
+  rollout: ReleaseRollout | null;
   updatedAt: string;
   updatedAtFull: string;
   updatedAtRaw: string;
@@ -72,6 +74,10 @@ export type ReleaseEvent = {
 };
 
 export type ReleaseHealth = APISchemas["ReleaseHealthResponse"];
+
+export type ReleaseRollout = APISchemas["ReleaseRollout"];
+
+export type ReleaseRolloutAction = "advance" | "pause" | "resume";
 
 export type ReleasePullStats = {
   /** 按日期倒序，只包含有请求的日期。 */

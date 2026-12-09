@@ -8,6 +8,7 @@ import { Field } from "@/components/common/Field";
 import { MainlineReleaseNotice } from "@/components/common/MainlineReleaseNotice";
 import { ReleaseChannelField } from "@/components/common/ReleaseChannelField";
 import { ReleaseCommitDiff } from "@/components/common/ReleaseCommitDiff";
+import { ReleaseRolloutFields } from "@/components/common/ReleaseRolloutFields";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import type { BuildRunRecord } from "@/types/builds";
 import type { BuildReleaseFormState, BuildReleaseType } from "@/types/releases";
+import { defaultReleaseRolloutForm } from "@/utils";
 
 import {
   fetchAllReleaseRecordsSnapshot,
@@ -60,6 +62,7 @@ export function CreateReleaseDialog({
     watch,
   } = useForm<CreateReleaseFormState>({
     defaultValues: {
+      ...defaultReleaseRolloutForm,
       buildRecordId: "",
       channel: "",
       grayPercentage: 0,
@@ -68,6 +71,7 @@ export function CreateReleaseDialog({
   });
   const buildRecordId = watch("buildRecordId");
   const releaseType = watch("releaseType");
+  const rolloutEnabled = releaseType === "gray" && watch("rolloutEnabled");
   const channel = watch("channel");
   const selectedBuild = buildOptions.find((build) => build.id === buildRecordId);
   // 选中构建所在模块和环境里生效中的发布，用来展示和线上全量相差的提交。
@@ -94,6 +98,7 @@ export function CreateReleaseDialog({
     }
 
     reset({
+      ...defaultReleaseRolloutForm,
       buildRecordId: "",
       channel: "",
       grayPercentage: 0,
@@ -243,6 +248,15 @@ export function CreateReleaseDialog({
           </Field>
 
           {releaseType === "gray" ? (
+            <ReleaseRolloutFields
+              control={control}
+              enabled={rolloutEnabled}
+              errors={errors}
+              idPrefix="release-create"
+            />
+          ) : null}
+
+          {releaseType === "gray" && !rolloutEnabled ? (
             <Field
               label="初始比例"
               htmlFor="release-create-gray-percentage"
