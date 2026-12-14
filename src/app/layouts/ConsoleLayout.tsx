@@ -13,7 +13,7 @@ import type { NavItem } from "./types";
 
 /** 这些页面自己排布多块画布（列表 + 详情面板），外框不再包一层画布。 */
 const isFullBleedPath = (path: string) =>
-  path === "/" || /^\/(builds|release-records)(\/|$)/.test(path);
+  path === "/" || /^\/(builds|release-records|audit-logs)(\/|$)/.test(path);
 
 export function ConsoleLayout() {
   const location = useLocation();

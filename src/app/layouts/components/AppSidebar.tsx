@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutGrid,
   Package,
+  ScrollText,
   Server,
   Smartphone,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import { UserMenu } from "./UserMenu";
 const navIcons: Record<NavIconName, LucideIcon> = {
   accessToken: KeyRound,
   app: Smartphone,
+  auditLog: ScrollText,
   build: Package,
   buildAdapter: Layers,
   codeSource: GitFork,

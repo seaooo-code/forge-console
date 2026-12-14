@@ -26,6 +26,13 @@ export const navGroups: NavGroup[] = [
         icon: "feishuTenant",
         capability: "canManageTenants",
       },
+      {
+        id: "audit-logs",
+        label: "审计日志",
+        href: "/audit-logs",
+        icon: "auditLog",
+        capability: "canViewAuditLogs",
+      },
     ],
   },
 ];

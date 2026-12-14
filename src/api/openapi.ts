@@ -441,6 +441,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List audit logs of the current tenant */
+        get: operations["listAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-logs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an audit log */
+        get: operations["getAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/feishu/authorize": {
         parameters: {
             query?: never;
@@ -2256,6 +2290,62 @@ export interface components {
             payload: string;
             /** @description Base64 Ed25519 signature of the payload bytes. */
             signature: string;
+        };
+        AuditLog: {
+            /** @description What was done, for example storage.update, release.create, auth.login, auth.switch_tenant. Unregistered write routes are recorded as "<method> <route>". */
+            action: string;
+            /** @description User name at the time of the request. */
+            actorName: string;
+            /** @description Console user who made the request. */
+            actorUserId: string;
+            /**
+             * Format: date-time
+             * @description Time of the request.
+             */
+            createdAt: string;
+            /**
+             * Format: int64
+             * @description Audit log id.
+             */
+            id: number;
+            /** @description Client IP as seen through the proxy (X-Forwarded-For). */
+            ip: string;
+            /** @description HTTP method. */
+            method: string;
+            /** @description Path parameters of the request, for example {"id": "..."}. */
+            params: {
+                [key: string]: string;
+            };
+            /** @description Request path. */
+            path: string;
+            /** @description Request body as submitted, with secret fields replaced by ******. Empty strings are kept to show a secret was left unchanged. {"_truncated": true, "bytes": n} when the body exceeded 16 KiB; null when there was no JSON body. */
+            request: {
+                [key: string]: unknown;
+            } | null;
+            /** @description X-Request-Id of the request, for matching server logs. */
+            requestId: string;
+            /** @description Id, slug or code of the resource; empty when unknown, for example a failed create. */
+            resourceId: string;
+            /** @description Type of the resource, for example application, storage, release. Sub-resources of an application (members, channels, notification channels, signing, health policies) are recorded as application. */
+            resourceType: string;
+            /** @description Route template without /api/v1, for example /storage/configurations/:id. */
+            route: string;
+            /**
+             * Format: int32
+             * @description HTTP status code of the response.
+             */
+            status: number;
+            /** @description Whether status is below 400. Failed attempts, such as permission denied, are recorded too. */
+            success: boolean;
+            /** @description User agent. */
+            userAgent: string;
+        };
+        AuditLogDetailResponse: {
+            log: components["schemas"]["AuditLog"];
+        };
+        AuditLogsResponse: {
+            logs: components["schemas"]["AuditLog"][];
+            pagination: components["schemas"]["Pagination"];
         };
         AuthSessionResponse: {
             activeTenant: components["schemas"]["TenantSummary"];
@@ -4254,6 +4344,8 @@ export interface components {
             canManageTenants: boolean;
             /** @description Whether current user can manage test plans of every application. */
             canManageTestPlans: boolean;
+            /** @description Whether current user can view the audit logs of the current tenant (SuperAdmin, TenantAdmin, Auditor). */
+            canViewAuditLogs: boolean;
         };
         TenantCreateRequest: {
             /** @description Feishu app id. Only used on create; must be omitted or unchanged on update. */
@@ -6766,6 +6858,136 @@ export interface operations {
                 };
             };
             /** @description Artifact not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listAuditLogs: {
+        parameters: {
+            query?: {
+                /** @description Filter by action. */
+                action?: string;
+                /** @description Filter by resource type. */
+                resourceType?: string;
+                /** @description Filter by resource id; combine with resourceType. */
+                resourceId?: string;
+                /** @description Filter by user. */
+                actorUserId?: string;
+                /** @description success: status below 400; failure: 400 and above. */
+                result?: "" | "success" | "failure";
+                /** @description One-based page number. Defaults to 1. */
+                page?: number;
+                /** @description Rows per page, from 1 to 100. Defaults to 20. */
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest first. Retained for 365 days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogsResponse"];
+                };
+            };
+            /** @description error is "invalid audit log filter". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Only SuperAdmin, TenantAdmin and Auditor can view audit logs (audit:view). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAuditLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Audit log id. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogDetailResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Only SuperAdmin, TenantAdmin and Auditor can view audit logs (audit:view). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "audit log not found"; logs of other tenants are not found either. */
             404: {
                 headers: {
                     [name: string]: unknown;

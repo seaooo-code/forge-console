@@ -18,6 +18,7 @@ export type NavGroup = {
 export type NavIconName =
   | "accessToken"
   | "app"
+  | "auditLog"
   | "build"
   | "buildAdapter"
   | "codeSource"

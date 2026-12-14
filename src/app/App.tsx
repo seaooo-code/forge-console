@@ -52,6 +52,10 @@ const EnvironmentsPage = lazy(async () => ({
   default: (await import("@/pages/environments")).EnvironmentsPage,
 }));
 
+const AuditLogsPage = lazy(async () => ({
+  default: (await import("@/pages/audit-logs")).AuditLogsPage,
+}));
+
 const TenantsPage = lazy(async () => ({
   default: (await import("@/pages/tenants")).TenantsPage,
 }));
@@ -197,6 +201,8 @@ function ConsoleRoutes() {
         <Route path="tenants/new" element={<TenantsRoute />} />
         <Route path="tenants/:tenantId/edit" element={<TenantsRoute />} />
         <Route path="access-tokens" element={<AccessTokensPage />} />
+        <Route path="audit-logs" element={<AuditLogsRoute />} />
+        <Route path="audit-logs/:logId" element={<AuditLogsRoute />} />
         <Route path="*" element={<ConsoleRouteNotFound />} />
       </Route>
     </Routes>
@@ -509,6 +515,20 @@ function EnvironmentsRoute() {
       onCreateStorage={() => navigate("/storage/new")}
       onEditEnvironment={(nextEnvironmentId: string) =>
         navigate(`/environments/${encodeURIComponent(nextEnvironmentId)}/edit`)
+      }
+    />
+  );
+}
+
+function AuditLogsRoute() {
+  const navigate = useNavigate();
+  const { logId } = useParams<{ logId: string }>();
+
+  return (
+    <AuditLogsPage
+      selectedLogId={logId}
+      onSelectLog={(nextLogId: string | null) =>
+        navigate(nextLogId ? `/audit-logs/${encodeURIComponent(nextLogId)}` : "/audit-logs")
       }
     />
   );

@@ -187,6 +187,7 @@ function toAuthSession(payload: AuthSessionResponse): AuthSession {
       canCreateBuild: Boolean(payload.capabilities?.canCreateBuild),
       canCreateRelease: Boolean(payload.capabilities?.canCreateRelease),
       canManageTenants: Boolean(payload.capabilities?.canManageTenants),
+      canViewAuditLogs: Boolean(payload.capabilities?.canViewAuditLogs),
     },
     roles: (payload.roles ?? []) as Role[],
     homeTenant: payload.homeTenant ?? emptyTenant,
