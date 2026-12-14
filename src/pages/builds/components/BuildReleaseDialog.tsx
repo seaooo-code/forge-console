@@ -8,6 +8,7 @@ import { MainlineReleaseNotice } from "@/components/common/MainlineReleaseNotice
 import { ReleaseChannelField } from "@/components/common/ReleaseChannelField";
 import { ReleaseCommitDiff } from "@/components/common/ReleaseCommitDiff";
 import { ReleaseRolloutFields } from "@/components/common/ReleaseRolloutFields";
+import { ReleaseUpdateModeField } from "@/components/common/ReleaseUpdateModeField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,6 +136,18 @@ export function BuildReleaseDialog({
               <ReleaseChannelField
                 applicationSlug={applicationSlug}
                 id="build-release-channel"
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
+
+          <Controller
+            control={control}
+            name="updateMode"
+            render={({ field }) => (
+              <ReleaseUpdateModeField
+                id="build-release-update-mode"
                 value={field.value}
                 onChange={field.onChange}
               />

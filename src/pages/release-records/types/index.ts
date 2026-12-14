@@ -57,6 +57,8 @@ export type ReleasePointerRecord = {
   healthStatus: APISchemas["ReleaseRecord"]["healthStatus"];
   /** 比例灰度的分阶段放量计划，没有计划时为 null。 */
   rollout: ReleaseRollout | null;
+  /** 客户端拿到这条发布后的生效方式。 */
+  updateMode: APISchemas["ReleaseRecord"]["updateMode"];
   updatedAt: string;
   updatedAtFull: string;
   updatedAtRaw: string;

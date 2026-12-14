@@ -2125,6 +2125,24 @@ export interface components {
         ArtifactAccessTokensResponse: {
             tokens: components["schemas"]["ArtifactAccessToken"][];
         };
+        ArtifactFilePatch: {
+            /**
+             * @description Patch format. bsdiff is standard BSDIFF40 with bzip2, compatible with the reference bspatch. Verify the patched file against the file's sha256; on any failure download the full file.
+             * @enum {string}
+             */
+            algorithm: "bsdiff";
+            /** @description SHA-256 of the base file this patch applies to. Use the patch only when the local file at the same path has exactly this digest. */
+            baseSha256: string;
+            /** @description Patch SHA-256, to verify the downloaded patch before applying it. */
+            sha256: string;
+            /**
+             * Format: int64
+             * @description Patch size in bytes.
+             */
+            sizeBytes: number;
+            /** @description Patch download URL, same rules as the file url. */
+            url: string;
+        };
         ArtifactManifestApplication: {
             /** @description Application id. */
             id: string;
@@ -2146,6 +2164,7 @@ export interface components {
             digests: {
                 [key: string]: string;
             };
+            patches: components["schemas"]["ArtifactFilePatch"][];
             /** @description File path relative to the requested platform directory (platform prefix removed). */
             path: string;
             /** @description File SHA-256 digest. Kept for compatibility; prefer digests. */
@@ -2207,6 +2226,11 @@ export interface components {
             source: "testPlan" | "percentage" | "full";
             /** @description Matched test plan when source is testPlan, otherwise null. */
             testPlan: components["schemas"]["TestPlanRef"] | null;
+            /**
+             * @description How the client applies this module once downloaded and verified. next_launch: on the next cold start; immediate: reload right away. Test plans are always immediate.
+             * @enum {string}
+             */
+            updateMode: "next_launch" | "immediate";
         };
         ArtifactManifestResponse: {
             application: components["schemas"]["ArtifactManifestApplication"];
@@ -2220,6 +2244,11 @@ export interface components {
              * @enum {string}
              */
             platform: "android" | "ios" | "harmonyos";
+            /**
+             * Format: int32
+             * @description Client protocol version, currently 1. Raised only for changes clients must understand; new fields do not raise it and clients must ignore unknown fields. See docs/client-protocol.md.
+             */
+            protocolVersion: number;
             /** @description Requested runtimeVersion. */
             runtimeVersion: string;
             /** @description Requested client user id, empty when not provided. */
@@ -3162,6 +3191,11 @@ export interface components {
         Environment: {
             /** @description Whether test plans in this environment take effect in client manifest resolution. Defaults to false. */
             allowTestPlans: boolean;
+            /**
+             * @description Update mode of new releases that do not specify one. See docs/client-protocol.md.
+             * @enum {string}
+             */
+            defaultUpdateMode: "next_launch" | "immediate";
             /** @description Environment description. */
             description: string;
             /** @description Environment id. */
@@ -3193,6 +3227,11 @@ export interface components {
             allowTestPlans?: boolean;
             /** @description Environment id. */
             code: string;
+            /**
+             * @description Update mode of new releases that do not specify one. Defaults to next_launch.
+             * @enum {string}
+             */
+            defaultUpdateMode?: "" | "next_launch" | "immediate";
             /** @description Environment description. */
             description?: string;
             /** @description Environment display name. */
@@ -3218,6 +3257,11 @@ export interface components {
             allowTestPlans?: boolean;
             /** @description Environment id. */
             code: string;
+            /**
+             * @description Update mode of new releases that do not specify one. Defaults to next_launch.
+             * @enum {string}
+             */
+            defaultUpdateMode?: "" | "next_launch" | "immediate";
             /** @description Environment description. */
             description?: string;
             /** @description Environment display name. */
@@ -3296,9 +3340,15 @@ export interface components {
             releaseId?: string;
         };
         LaunchReportRequest: {
+            /** @description Native app version, same as in the manifest request. */
+            appVersion?: string;
             /** @description Release channel the client reported when pulling the manifest; empty for the default channel. */
             channel?: string;
+            /** @description Client device id, same as in the manifest request. */
+            deviceId?: string;
             events: components["schemas"]["LaunchReportEvent"][];
+            /** @description OS version, same as in the manifest request. */
+            osVersion?: string;
             /**
              * @description Client platform.
              * @enum {string}
@@ -3306,7 +3356,7 @@ export interface components {
             platform: "android" | "ios" | "harmonyos";
             /** @description Client runtimeVersion. */
             runtimeVersion: string;
-            /** @description Client user id. Users are deduplicated per 5-minute bucket; events without userId are counted but do not take part in health judgment. */
+            /** @description Client user id, same as in the manifest request. Users are deduplicated per 5-minute bucket by userId, or by deviceId when userId is empty; events with neither are counted but do not take part in health judgment. */
             userId?: string;
         };
         LaunchReportResponse: {
@@ -3741,6 +3791,11 @@ export interface components {
              */
             releaseType: "full" | "gray";
             rollout?: components["schemas"]["ReleaseRolloutRequest"];
+            /**
+             * @description How clients apply this release. Empty or omitted uses the environment's defaultUpdateMode. Rollbacks are always immediate.
+             * @enum {string}
+             */
+            updateMode?: "" | "next_launch" | "immediate";
         };
         ReleaseDeactivateRequest: {
             /** @description Optional reason, at most 200 characters. Recorded in the release events. */
@@ -3933,6 +3988,11 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "inactive";
+            /**
+             * @description How clients apply this release. See docs/client-protocol.md.
+             * @enum {string}
+             */
+            updateMode: "next_launch" | "immediate";
             /**
              * Format: date-time
              * @description Release update time.
@@ -6734,8 +6794,14 @@ export interface operations {
                 platform: "android" | "ios" | "harmonyos";
                 /** @description Client runtimeVersion. Only routes with exactly this runtimeVersion are matched. 1-64 characters of [A-Za-z0-9._-]. */
                 runtimeVersion: string;
-                /** @description Optional client user id, for example the signed-in account id. Each module resolves in order: an active test plan this user is a member of, then percentage gray bucketed by userId, then the full release. Without userId only full releases are returned. */
+                /** @description Optional client user id, for example the signed-in account id, at most 128 characters. Each module resolves in order: an active test plan this user is a member of, then percentage gray bucketed by userId (or deviceId when userId is empty), then the full release. */
                 userId?: string;
+                /** @description Optional random id generated by the client on install and persisted, at most 128 characters. Used for percentage gray bucketing when userId is empty. Without userId and deviceId only full releases are returned. See docs/client-protocol.md. */
+                deviceId?: string;
+                /** @description Optional native app version, at most 64 characters. Reserved for targeting; currently only validated. */
+                appVersion?: string;
+                /** @description Optional OS version, at most 64 characters. Reserved for targeting; currently only validated. */
+                osVersion?: string;
                 /** @description Optional release channel code baked into the client, for example beta. Each module first resolves the channel's percentage gray and full release, then falls back to the default channel. Unregistered channels resolve as the default channel. Lowercase letter first, then lowercase letters, digits and hyphens, at most 32 characters. */
                 channel?: string;
             };
@@ -6816,6 +6882,8 @@ export interface operations {
                 platform?: "android" | "ios" | "harmonyos";
                 /** @description Artifact file relative path. Relative to the artifact root, or to the platform directory when platform is present. */
                 path: string;
+                /** @description Optional base file SHA-256. When present, downloads the differential patch of this file against that base instead of the file itself. Use the url from the manifest file's patches instead of building it. */
+                patchBase?: string;
             };
             header?: never;
             path: {

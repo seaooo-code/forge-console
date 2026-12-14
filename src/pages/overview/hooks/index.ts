@@ -118,10 +118,11 @@ export function useReleaseBuild() {
     mutationFn: ({ buildId, form }: { buildId: string; form: ReleaseComposerForm }) =>
       createBuildRelease({
         buildRecordId: buildId,
-        // 概览页的快捷发布只发默认渠道，渠道发布在构建页和发布记录页选择。
+        // 概览页的快捷发布只发默认渠道、跟随环境默认生效方式，渠道和生效方式在构建页和发布记录页选择。
         channel: "",
         grayPercentage: form.grayPercentage,
         releaseType: form.kind === "full" ? "full" : "gray",
+        updateMode: "",
       }),
     onSuccess: invalidate,
   });

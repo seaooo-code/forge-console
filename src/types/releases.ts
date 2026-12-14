@@ -1,4 +1,5 @@
 import type { APISchemas } from "@/api/client";
+import type { UpdateMode } from "@/constants";
 
 export type BuildReleaseType = APISchemas["ReleaseCreateRequest"]["releaseType"];
 
@@ -19,6 +20,8 @@ export type BuildReleaseFormState = ReleaseRolloutFormState & {
   channel: string;
   grayPercentage: number;
   releaseType: BuildReleaseType;
+  /** 生效方式，空字符串表示跟随环境默认。 */
+  updateMode: UpdateMode | "";
 };
 
 export type BuildReleaseInput = {
@@ -26,6 +29,7 @@ export type BuildReleaseInput = {
   channel: string;
   grayPercentage: number;
   releaseType: BuildReleaseType;
+  updateMode: UpdateMode | "";
   /** 比例灰度的放量计划，第一步就是 grayPercentage；为空表示手动调整比例。 */
   rollout?: ReleaseRolloutInput;
 };

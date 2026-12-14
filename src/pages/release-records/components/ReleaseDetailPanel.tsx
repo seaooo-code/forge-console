@@ -18,6 +18,7 @@ import { DetailList, ErrorMessage } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { updateModeLabels } from "@/constants";
 
 import {
   getReleaseRecordTargetLabel,
@@ -255,6 +256,14 @@ export function ReleaseDetailPanel({
               hint: "只影响该运行时版本下的发布",
               label: "运行时版本",
               value: release.runtimeVersion || "-",
+            },
+            {
+              hint:
+                release.updateMode === "immediate"
+                  ? "客户端下载校验完成后立即重新加载"
+                  : "客户端后台下载，下次冷启动生效",
+              label: "生效方式",
+              value: updateModeLabels[release.updateMode],
             },
             { label: "发布时间", value: release.createdAt },
             { label: "更新时间", value: release.updatedAtFull },

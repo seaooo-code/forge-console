@@ -9,6 +9,7 @@ import { MainlineReleaseNotice } from "@/components/common/MainlineReleaseNotice
 import { ReleaseChannelField } from "@/components/common/ReleaseChannelField";
 import { ReleaseCommitDiff } from "@/components/common/ReleaseCommitDiff";
 import { ReleaseRolloutFields } from "@/components/common/ReleaseRolloutFields";
+import { ReleaseUpdateModeField } from "@/components/common/ReleaseUpdateModeField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -225,6 +226,18 @@ export function CreateReleaseDialog({
               )}
             />
           ) : null}
+
+          <Controller
+            control={control}
+            name="updateMode"
+            render={({ field }) => (
+              <ReleaseUpdateModeField
+                id="release-create-update-mode"
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
 
           <Field label="发布类型" htmlFor="release-create-type">
             <Controller

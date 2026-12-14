@@ -4,6 +4,7 @@ import { Plus, RotateCw } from "lucide-react";
 import { EmptyState } from "@/components/common/StateBlock";
 import { DetailList, ErrorMessage, ListHeader, SummaryStats } from "@/components/layout";
 import { Button } from "@/components/ui/button";
+import { updateModeLabels } from "@/constants";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/use-auth-store";
 
@@ -175,6 +176,7 @@ function EnvironmentCard({
         items={[
           { label: "存储配置", value: environment.storageConfigurationName || "未绑定" },
           { label: "提测单", value: environment.allowTestPlans ? "已开启" : "未开启" },
+          { label: "默认生效", value: updateModeLabels[environment.defaultUpdateMode] },
           { label: "更新", value: environment.updatedAt },
         ]}
       />

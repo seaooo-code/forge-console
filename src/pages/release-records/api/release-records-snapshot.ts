@@ -308,6 +308,7 @@ function normalizeReleaseRecord(record: ReleaseRecordAPIRecord): ReleasePointerR
     status: record.status,
     healthStatus: record.healthStatus ?? "",
     rollout: record.rollout ?? null,
+    updateMode: record.updateMode,
     updatedAt: formatShortRecordTime(record.updatedAt),
     updatedAtFull: formatRecordNumber(record.updatedAt),
     updatedAtRaw: record.updatedAt,

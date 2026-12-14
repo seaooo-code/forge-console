@@ -94,6 +94,7 @@ export function toBuildReleaseInput(
     channel: form.channel,
     grayPercentage: form.grayPercentage,
     releaseType: form.releaseType,
+    updateMode: form.updateMode,
   };
   if (form.releaseType !== "gray" || !form.rolloutEnabled) {
     return input;
@@ -109,8 +110,9 @@ export function toBuildReleaseInput(
   };
 }
 
-/** 发布表单里放量字段的默认值。 */
+/** 发布表单里放量和生效方式字段的默认值。 */
 export const defaultReleaseRolloutForm = {
+  updateMode: "",
   rolloutEnabled: false,
   rolloutIntervalMinutes: 30,
   rolloutSteps: "1, 10, 50",

@@ -22,6 +22,7 @@ export type EnvironmentMutationInput = APISchemas["EnvironmentCreateRequest"];
 export type EnvironmentFormState = {
   allowTestPlans: boolean;
   code: string;
+  defaultUpdateMode: RuntimeEnvironment["defaultUpdateMode"];
   description: string;
   name: string;
   status: EnvironmentStatusCode;

@@ -29,6 +29,7 @@ export async function createBuildRelease(input: BuildReleaseInput): Promise<stri
       grayStrategy: input.releaseType === "gray" ? "percentage" : "",
       releaseType: input.releaseType,
       rollout: input.releaseType === "gray" ? input.rollout : undefined,
+      updateMode: input.updateMode,
     }),
     method: "POST",
   });

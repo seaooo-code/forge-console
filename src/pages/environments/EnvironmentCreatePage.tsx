@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { updateModeOptions } from "@/constants";
 import { useAuthStore } from "@/store/use-auth-store";
 import type { StorageConfigRecord } from "@/types/storage";
 
@@ -257,6 +258,32 @@ export function EnvironmentCreatePage({
         </Card>
         <Card className="rounded-lg bg-card p-0">
           <FormSectionHeader
+            title="默认生效方式"
+            description="新建发布时默认选中的生效方式，发布时可以改。提测单固定立即生效，回滚固定立即生效"
+          />
+          <div className="px-5 pb-5">
+            <Controller
+              control={control}
+              name="defaultUpdateMode"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className="w-full" aria-label="默认生效方式">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {updateModeOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+        </Card>
+        <Card className="rounded-lg bg-card p-0">
+          <FormSectionHeader
             title="提测单"
             description="开启后，这个环境里的提测单会对客户端生效：成员账号请求时拿到提测单里的构建"
           />
@@ -334,6 +361,7 @@ function buildInitialForm(environment?: RuntimeEnvironment): EnvironmentFormStat
   return {
     allowTestPlans: environment.allowTestPlans,
     code: environment.id,
+    defaultUpdateMode: environment.defaultUpdateMode,
     description: environment.description,
     name: environment.name,
     status: environment.status,
@@ -349,6 +377,7 @@ function buildEnvironmentInput(
   return {
     allowTestPlans: form.allowTestPlans,
     code: form.code.trim(),
+    defaultUpdateMode: form.defaultUpdateMode,
     description: form.description.trim(),
     name: form.name.trim(),
     status: form.status ?? environment?.status ?? defaultForm.status,
