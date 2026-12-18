@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 
+import { fetchRoleRequests, roleRequestsQueryKey } from "@/api/roles";
 import { navGroups } from "@/app/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/use-auth-store";
 
@@ -21,15 +24,27 @@ export function ConsoleLayout() {
   const setActiveNavId = useConsoleLayoutStore((state) => state.setActiveNavId);
   const activeNav = useMemo(() => findNavItem(location.pathname), [location.pathname]);
   const fullBleed = isFullBleedPath(location.pathname);
-  const capabilities = useAuthStore((state) => state.session?.capabilities);
-  // 带 capability 的菜单只对拥有该能力的用户显示，例如飞书租户只给 SuperAdmin。
+  const hasSession = useAuthStore((state) => Boolean(state.session));
+  const { canAnywhere } = usePermission();
+  // 待我审批的角色申请数，显示在「权限申请」菜单上。
+  const { data: pendingReviews } = useQuery({
+    enabled: hasSession,
+    queryFn: () => fetchRoleRequests("review", "pending"),
+    queryKey: roleRequestsQueryKey("review", "pending"),
+    refetchInterval: 60_000,
+  });
+  // 带 permission 的菜单只对具备该权限的用户显示，例如租户只给 SuperAdmin。
   const visibleNavGroups = useMemo(
     () =>
       navGroups.map((group) => ({
         ...group,
-        items: group.items.filter((item) => !item.capability || capabilities?.[item.capability]),
+        items: group.items
+          .filter((item) => !item.permission || canAnywhere(item.permission))
+          .map((item) =>
+            item.id === "access-requests" ? { ...item, badge: pendingReviews?.length ?? 0 } : item,
+          ),
       })),
-    [capabilities],
+    [canAnywhere, pendingReviews],
   );
 
   useEffect(() => {

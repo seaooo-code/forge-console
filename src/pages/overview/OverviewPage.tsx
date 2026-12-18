@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { applicationScopeOptionsQueryKey, fetchApplicationScopeOptions } from "@/api/applications";
 import { PageErrorState } from "@/components/layout";
 import { Button } from "@/components/ui/button";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { useApplicationScopeStore } from "@/store/use-application-scope-store";
-import { useAuthStore } from "@/store/use-auth-store";
 import type { BuildRunRecord } from "@/types/builds";
 
 import { AttentionList } from "./components/AttentionList";
@@ -52,9 +52,8 @@ export function OverviewPage({
   onOpenCodeSources,
 }: OverviewPageProps) {
   const applicationId = useApplicationScopeStore((state) => state.applicationId);
-  const session = useAuthStore((state) => state.session);
-  const canCreateBuild = Boolean(session?.capabilities.canCreateBuild);
-  const canCreateRelease = Boolean(session?.capabilities.canCreateRelease);
+  const { can, canRelease } = usePermission();
+  const canCreateBuild = can("build:create", applicationId);
   const { connections, error, isLoading, model, refetch } = useOverviewData(applicationId);
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -298,7 +297,7 @@ export function OverviewPage({
               selected,
               selected.runtimeVersion === pendingRuntimeVersion,
             )}
-            canCreateRelease={canCreateRelease}
+            canCreateRelease={canRelease(applicationId, selectedEnv.protected)}
             cell={selectedCell}
             composerBuildId={composerBuildId}
             environment={selectedEnv}
@@ -367,7 +366,7 @@ function PickApplication({
   onCreateStorage: () => void;
 }) {
   const setApplicationId = useApplicationScopeStore((state) => state.setApplicationId);
-  const capabilities = useAuthStore((state) => state.session?.capabilities);
+  const { can } = usePermission();
   const { isReady, ...progress } = useSetupProgress();
   const { data: applications = [], isSuccess } = useQuery({
     queryFn: fetchApplicationScopeOptions,
@@ -385,9 +384,9 @@ function PickApplication({
       {isSuccess && applications.length === 0 ? (
         <CreateApplicationGuide
           capabilities={{
-            application: Boolean(capabilities?.canCreateApplication),
-            environment: Boolean(capabilities?.canManageEnvironments),
-            storage: Boolean(capabilities?.canManageStorage),
+            application: can("application:create"),
+            environment: can("environment:manage"),
+            storage: can("storage:manage"),
           }}
           isReady={isReady}
           onCreateApplication={onCreateApplication}

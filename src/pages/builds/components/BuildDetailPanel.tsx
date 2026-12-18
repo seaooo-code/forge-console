@@ -36,8 +36,8 @@ import { BuildStatusBadge } from "./BuildStatusBadge";
 
 type BuildDetailPanelProps = {
   buildId: string;
-  canCreateBuild: boolean;
-  canCreateRelease: boolean;
+  canCreateBuild: (build: BuildRunRecord) => boolean;
+  canCreateRelease: (build: BuildRunRecord) => boolean;
   /** 返回构建所在模块、环境、运行时版本下默认渠道生效中的全量发布。 */
   getActiveFullRelease: (build: BuildRunRecord) => ActiveFullReleaseTarget | undefined;
   onCancel: (build: BuildRunRecord) => void;
@@ -173,19 +173,19 @@ function BuildDetailContent({
           <CloseButton onClose={onClose} />
         </div>
         <div className="flex flex-wrap gap-2">
-          {canCreateRelease && build.status === "success" ? (
+          {canCreateRelease(build) && build.status === "success" ? (
             <Button size="sm" type="button" onClick={() => onRelease(build)}>
               <Rocket />
               发布
             </Button>
           ) : null}
-          {canCreateBuild && isLive ? (
+          {canCreateBuild(build) && isLive ? (
             <Button size="sm" type="button" variant="outline" onClick={() => onCancel(build)}>
               <Ban />
               取消构建
             </Button>
           ) : null}
-          {canCreateBuild && isRetryable ? (
+          {canCreateBuild(build) && isRetryable ? (
             <Button
               size="sm"
               type="button"

@@ -12,8 +12,10 @@ import { BuildStatusBadge } from "./BuildStatusBadge";
 const compactColumns = new Set(["number", "module", "version", "status", "createdAt"]);
 
 type BuildActionsProps = {
-  canCreateBuild: boolean;
-  canCreateRelease: boolean;
+  /** 能否取消、重试该构建（构建所属应用的 build:create）。 */
+  canCreateBuild: (build: BuildRunRecord) => boolean;
+  /** 能否发布该构建（受保护环境还要 release:protected）。 */
+  canCreateRelease: (build: BuildRunRecord) => boolean;
   /** 构建在默认渠道下的线上状态，决定操作列展示标签还是发布按钮。 */
   getReleaseState: (build: BuildRunRecord) => BuildReleaseState;
   onCancel: (build: BuildRunRecord) => void;
@@ -237,7 +239,7 @@ function ActionsCell({
           type="button"
           size="sm"
           className="h-7.5 gap-1.5"
-          disabled={!canCreateBuild}
+          disabled={!canCreateBuild(data)}
           onClick={(event) => {
             event.stopPropagation();
             onCancel(data);
@@ -258,7 +260,7 @@ function ActionsCell({
           type="button"
           size="sm"
           className="h-7.5 gap-1.5"
-          disabled={!canCreateBuild || retryingBuildId === data.id}
+          disabled={!canCreateBuild(data) || retryingBuildId === data.id}
           title="同模块、同环境、同分支重新构建，使用分支最新提交"
           onClick={(event) => {
             event.stopPropagation();
@@ -287,7 +289,7 @@ function ActionsCell({
     );
   }
 
-  const canPublish = canCreateRelease && data.status === "success";
+  const canPublish = canCreateRelease(data) && data.status === "success";
   return (
     <div className="flex h-full items-center gap-2" data-build-row-action="true">
       {state?.kind === "gray" ? (

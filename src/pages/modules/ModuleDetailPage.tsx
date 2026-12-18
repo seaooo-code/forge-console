@@ -9,10 +9,10 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { environmentsSnapshotQueryKey, fetchEnvironmentsSnapshot } from "@/pages/environments";
 import { fetchAllReleaseRecordsSnapshot, releaseRecordsAllQueryKey } from "@/pages/release-records";
-import { useAuthStore } from "@/store/use-auth-store";
 
 import { fetchModuleDetailSnapshot, moduleDetailQueryKey } from "./api/modules-snapshot";
 import { CodeSourceProviderIcon } from "./components/CodeSourceProviderIcon";
@@ -58,13 +58,13 @@ export function ModuleDetailPage({
     queryFn: () => fetchAllReleaseRecordsSnapshot(releaseRecordsFilters),
     queryKey: releaseRecordsAllQueryKey(releaseRecordsFilters),
   });
-  const session = useAuthStore((state) => state.session);
-  const canManageModules = Boolean(session?.capabilities.canManageModules);
-  const canCreateBuild = Boolean(session?.capabilities.canCreateBuild);
+  const { can } = usePermission();
   const [isBuildDialogOpen, setIsBuildDialogOpen] = useState(false);
   const [buildError, setBuildError] = useState("");
   const [submittedBuild, setSubmittedBuild] = useState<{ id: string; number: number } | null>(null);
   const module = snapshot?.modules[0];
+  const canManageModules = can("module:update", module?.applicationId);
+  const canCreateBuild = can("build:create", module?.applicationId);
   const releaseRecords = releaseRecordsSnapshot?.records ?? [];
   const environmentOptions = useMemo(
     () =>

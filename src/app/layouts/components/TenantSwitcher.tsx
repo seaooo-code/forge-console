@@ -26,7 +26,7 @@ export function TenantSwitcher() {
   const [isSwitching, setIsSwitching] = useState(false);
   const [error, setError] = useState("");
 
-  const canSwitchTenant = Boolean(session?.capabilities.canManageTenants);
+  const canSwitchTenant = Boolean(session?.platformAdmin);
   const { data: tenants = [] } = useQuery({
     enabled: canSwitchTenant,
     queryFn: fetchTenants,

@@ -12,7 +12,9 @@ import {
   Package,
   ScrollText,
   Server,
+  ShieldCheck,
   Smartphone,
+  UserRoundPlus,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,7 @@ import { ThemeSwitch } from "./ThemeSwitch";
 import { UserMenu } from "./UserMenu";
 
 const navIcons: Record<NavIconName, LucideIcon> = {
+  accessRequest: UserRoundPlus,
   accessToken: KeyRound,
   app: Smartphone,
   auditLog: ScrollText,
@@ -37,6 +40,7 @@ const navIcons: Record<NavIconName, LucideIcon> = {
   module: LayoutGrid,
   overview: Activity,
   releaseRecord: CircleArrowUp,
+  role: ShieldCheck,
   storage: Database,
   testPlan: ClipboardCheck,
 };
@@ -113,6 +117,11 @@ function NavLink({ active, icon: Icon, item, onClick }: NavLinkProps) {
     >
       <Icon />
       <span className="truncate">{item.label}</span>
+      {item.badge ? (
+        <span className="ml-auto rounded-full bg-primary px-1.5 font-medium text-[11px] text-primary-foreground leading-4.5">
+          {item.badge}
+        </span>
+      ) : null}
     </Button>
   );
 }

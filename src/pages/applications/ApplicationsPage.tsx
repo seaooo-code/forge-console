@@ -17,8 +17,8 @@ import {
   TablePagination,
 } from "@/components/layout";
 import { Button } from "@/components/ui/button";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/use-auth-store";
 
 import { applicationsRootQueryKey } from "./api/application-list-filters";
 import { deleteApplication, updateApplicationStatus } from "./api/applications-snapshot";
@@ -40,9 +40,8 @@ export function ApplicationsPage({
   onOpenApplication,
 }: ApplicationsPageProps) {
   const queryClient = useQueryClient();
-  const session = useAuthStore((state) => state.session);
-  const canCreateApplication = Boolean(session?.capabilities.canCreateApplication);
-  const canManageApplications = Boolean(session?.capabilities.canManageApplications);
+  const { can } = usePermission();
+  const canCreateApplication = can("application:create");
   const {
     error,
     filters,
@@ -83,13 +82,13 @@ export function ApplicationsPage({
   const columnDefs = useMemo(
     () =>
       buildApplicationColumnDefs({
-        canManageApplications,
+        can,
         onConfigureApplication,
         onRequestDeleteApplication: handleRequestDeleteApplication,
         onRequestUpdateApplicationStatus: handleRequestUpdateApplicationStatus,
       }),
     [
-      canManageApplications,
+      can,
       handleRequestDeleteApplication,
       handleRequestUpdateApplicationStatus,
       onConfigureApplication,

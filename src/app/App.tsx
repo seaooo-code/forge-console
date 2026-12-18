@@ -56,6 +56,14 @@ const AuditLogsPage = lazy(async () => ({
   default: (await import("@/pages/audit-logs")).AuditLogsPage,
 }));
 
+const RolesPage = lazy(async () => ({
+  default: (await import("@/pages/roles")).RolesPage,
+}));
+
+const AccessRequestsPage = lazy(async () => ({
+  default: (await import("@/pages/access-requests")).AccessRequestsPage,
+}));
+
 const TenantsPage = lazy(async () => ({
   default: (await import("@/pages/tenants")).TenantsPage,
 }));
@@ -201,6 +209,8 @@ function ConsoleRoutes() {
         <Route path="tenants/new" element={<TenantsRoute />} />
         <Route path="tenants/:tenantId/edit" element={<TenantsRoute />} />
         <Route path="access-tokens" element={<AccessTokensPage />} />
+        <Route path="roles" element={<RolesPage />} />
+        <Route path="access-requests" element={<AccessRequestsPage />} />
         <Route path="audit-logs" element={<AuditLogsRoute />} />
         <Route path="audit-logs/:logId" element={<AuditLogsRoute />} />
         <Route path="*" element={<ConsoleRouteNotFound />} />

@@ -5,6 +5,7 @@ import { DetailList, PageHeader } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 
 import { ApplicationChannelsSection } from "./components/ApplicationChannelsSection";
@@ -36,14 +37,9 @@ export function ApplicationDetailPage({
   onOpenApplicationModules,
   onOpenApplicationReleases,
 }: ApplicationDetailPageProps) {
-  const {
-    application,
-    detail,
-    isFetching,
-    refreshApplicationDetail,
-    setOverrideDetail,
-    updateMembers,
-  } = useApplicationDetail(applicationSlug);
+  const { application, detail, isFetching, refreshApplicationDetail, setOverrideDetail } =
+    useApplicationDetail(applicationSlug);
+  const { can } = usePermission();
   const {
     actionError,
     closeStatusDialog,
@@ -60,9 +56,9 @@ export function ApplicationDetailPage({
   }
 
   const StatusActionIcon = application.status === "已下线" ? Activity : ArchiveX;
-  const canEditApplication = detail.capabilities.canEditApplication;
-  const canManageMembers = detail.capabilities.canManageMembers;
-  const canUpdateStatus = detail.capabilities.canUpdateStatus;
+  const canEditApplication = can("application:update", detail.id);
+  const canManageMembers = can("application:member:manage", detail.id);
+  const canUpdateStatus = can("application:status", detail.id);
   const jump = (label: string, value: string, onClick: () => void) => (
     <Button className="h-7 gap-1.5 rounded-lg px-2 font-normal" onClick={onClick} variant="ghost">
       <span className="font-semibold text-foreground tabular-nums">{value}</span>
@@ -160,7 +156,9 @@ export function ApplicationDetailPage({
       <Tabs defaultValue="integration">
         <TabsList>
           <TabsTrigger value="integration">接入</TabsTrigger>
-          <TabsTrigger value="members">成员 · {detail.members.length}</TabsTrigger>
+          <TabsTrigger value="members">
+            成员 · {new Set(detail.members.map((member) => member.user.id)).size}
+          </TabsTrigger>
           <TabsTrigger value="environments">环境 · {detail.environments.length}</TabsTrigger>
           <TabsTrigger value="modules">模块 · {detail.modules.length}</TabsTrigger>
           <TabsTrigger value="channels">发布渠道</TabsTrigger>
@@ -184,11 +182,10 @@ export function ApplicationDetailPage({
 
         <TabsContent value="members" className="mt-5">
           <ApplicationMembersSection
-            applicationSlug={application.slug}
+            applicationId={detail.id}
             canManageMembers={canManageMembers}
             members={detail.members}
             refreshApplicationDetail={refreshApplicationDetail}
-            updateMembers={updateMembers}
           />
         </TabsContent>
 
@@ -203,14 +200,14 @@ export function ApplicationDetailPage({
         <TabsContent value="channels" className="mt-5">
           <ApplicationChannelsSection
             applicationSlug={application.slug}
-            canManage={detail.capabilities.canRelease}
+            canManage={canEditApplication}
           />
         </TabsContent>
 
         <TabsContent value="notifications" className="mt-5">
           <ApplicationNotificationsSection
             applicationSlug={application.slug}
-            canManage={detail.capabilities.canEditApplication}
+            canManage={canEditApplication}
           />
         </TabsContent>
 

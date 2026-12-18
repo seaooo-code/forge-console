@@ -165,6 +165,8 @@ export function normalizeBuildRecord(record: BuildRecordAPIRecord): BuildRunReco
 
   return {
     application: record.applicationName || "-",
+    applicationId: record.applicationId,
+    environmentProtected: record.environmentProtected,
     artifact: record.artifactKey || "-",
     branch: record.branch || "-",
     buildAdapterId: record.buildAdapterId?.trim() ?? "",

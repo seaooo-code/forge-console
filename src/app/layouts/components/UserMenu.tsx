@@ -19,7 +19,9 @@ export function UserMenu() {
   }
 
   const displayName = user.name ?? "";
-  const role = session.roles[0] ?? "成员";
+  const role = session.platformAdmin
+    ? "超级管理员"
+    : session.roles.map((item) => item.name).join("、") || "成员";
 
   const handleLogout = async () => {
     setOpen(false);

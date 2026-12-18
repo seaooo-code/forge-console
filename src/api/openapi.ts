@@ -111,42 +111,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/applications/{slug}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List application members */
-        get: operations["listApplicationMembers"];
-        put?: never;
-        /** Add or update application member */
-        post: operations["upsertApplicationMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/applications/{slug}/members/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove application member */
-        delete: operations["deleteApplicationMember"];
-        options?: never;
-        head?: never;
-        /** Update application member role */
-        patch: operations["updateApplicationMember"];
-        trace?: never;
-    };
     "/api/v1/applications/{slug}/notification-channels": {
         parameters: {
             query?: never;
@@ -1186,6 +1150,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the permission catalog */
+        get: operations["listPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ping": {
         parameters: {
             query?: never;
@@ -1372,6 +1353,146 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/role-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List role grants */
+        get: operations["listRoleBindings"];
+        put?: never;
+        /** Grant a role */
+        post: operations["grantRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/role-bindings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a role grant */
+        delete: operations["revokeRoleBinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/role-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List role requests */
+        get: operations["listRoleRequests"];
+        put?: never;
+        /** Request a role */
+        post: operations["createRoleRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/role-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a role request */
+        post: operations["approveRoleRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/role-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel my role request */
+        post: operations["cancelRoleRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/role-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a role request */
+        post: operations["rejectRoleRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List builtin and custom roles */
+        get: operations["listRoles"];
+        put?: never;
+        /** Create a custom role */
+        post: operations["createRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a custom role */
+        delete: operations["deleteRole"];
+        options?: never;
+        head?: never;
+        /** Update a custom role */
+        patch: operations["updateRole"];
         trace?: never;
     };
     "/api/v1/setup/status": {
@@ -1800,20 +1921,6 @@ export interface components {
              */
             status: "running" | "maintenance" | "offline";
         };
-        ApplicationCapabilities: {
-            /** @description Whether current user can create builds for this application. */
-            canCreateBuild: boolean;
-            /** @description Whether current user can edit this application. */
-            canEditApplication: boolean;
-            /** @description Whether current user can manage this application members. */
-            canManageMembers: boolean;
-            /** @description Whether current user can create and manage test plans for this application. */
-            canManageTestPlans: boolean;
-            /** @description Whether current user can create or rollback releases for this application. */
-            canRelease: boolean;
-            /** @description Whether current user can update this application status. */
-            canUpdateStatus: boolean;
-        };
         ApplicationClientIntegration: {
             endpoint: components["schemas"]["ApplicationClientIntegrationEndpoint"];
         };
@@ -1847,7 +1954,6 @@ export interface components {
             /** @description Application description. */
             description: string;
             environments: components["schemas"]["ApplicationEnvironmentRequest"][];
-            members?: components["schemas"]["ApplicationMemberRequest"][];
             /** @description Application display name. */
             name: string;
             /** @description Owner user id of the current tenant. Resolve Feishu search results with POST /api/v1/feishu/users first. */
@@ -1882,14 +1988,13 @@ export interface components {
         ApplicationDetail: {
             /** @description Application key. */
             appKey: string;
-            capabilities: components["schemas"]["ApplicationCapabilities"];
             clientIntegration: components["schemas"]["ApplicationClientIntegration"];
             /** @description Application description. */
             description: string;
             environments: components["schemas"]["ApplicationEnvironment"][];
             /** @description Application id. */
             id: string;
-            members: components["schemas"]["ApplicationMember"][];
+            members: components["schemas"]["RoleBinding"][];
             metrics: components["schemas"]["ApplicationMetric"][];
             modules: components["schemas"]["ApplicationModule"][];
             /** @description Application name. */
@@ -1930,42 +2035,6 @@ export interface components {
         ApplicationEnvironmentRequest: {
             /** @description Environment code. */
             environment: string;
-        };
-        ApplicationMember: {
-            /** @description Member avatar url. */
-            avatarUrl: string;
-            /** @description Member email. */
-            email: string;
-            /** @description Member id. */
-            id: string;
-            /** @description Member name. */
-            name: string;
-            /**
-             * @description Member role.
-             * @enum {string}
-             */
-            role: "Owner" | "Developer" | "QA" | "Release";
-            /** @description Console user id. */
-            userId: string;
-        };
-        ApplicationMemberRequest: {
-            /**
-             * @description Member role.
-             * @enum {string}
-             */
-            role: "Owner" | "Developer" | "QA" | "Release";
-            /** @description Console user id to grant application role to. */
-            userId: string;
-        };
-        ApplicationMemberRoleUpdateRequest: {
-            /**
-             * @description Member role.
-             * @enum {string}
-             */
-            role: "Owner" | "Developer" | "QA" | "Release";
-        };
-        ApplicationMembersResponse: {
-            members: components["schemas"]["ApplicationMember"][];
         };
         ApplicationMetric: {
             /** @description Metric detail. */
@@ -2055,7 +2124,6 @@ export interface components {
             /** @description Application description. */
             description: string;
             environments: components["schemas"]["ApplicationEnvironmentRequest"][];
-            members?: components["schemas"]["ApplicationMemberRequest"][];
             /** @description Application display name. */
             name: string;
             /** @description Owner user id of the current tenant. Resolve Feishu search results with POST /api/v1/feishu/users first. */
@@ -2378,10 +2446,16 @@ export interface components {
         };
         AuthSessionResponse: {
             activeTenant: components["schemas"]["TenantSummary"];
-            capabilities: components["schemas"]["TenantCapabilities"];
+            /** @description Permissions granted by application roles, keyed by application id. Tenant roles are not repeated here. */
+            applicationPermissions: {
+                [key: string]: ("application:create" | "environment:manage" | "storage:manage" | "code_source:manage" | "build_adapter:manage" | "access_token:manage" | "audit:view" | "role:manage" | "application:update" | "application:status" | "application:delete" | "application:member:manage" | "module:create" | "module:update" | "module:delete" | "build:create" | "release:create" | "release:rollback" | "release:protected" | "test_plan:manage" | "tenant:manage")[];
+            };
             homeTenant: components["schemas"]["TenantSummary"];
-            /** @description Roles of the current user. SuperAdmin applies to every tenant, the others only to the home tenant. */
-            roles: ("SuperAdmin" | "TenantAdmin" | "ReleaseAdmin" | "Auditor")[];
+            /** @description Permissions in the current tenant from tenant roles. Application permissions here apply to every application. All permissions for SuperAdmin. */
+            permissions: ("application:create" | "environment:manage" | "storage:manage" | "code_source:manage" | "build_adapter:manage" | "access_token:manage" | "audit:view" | "role:manage" | "application:update" | "application:status" | "application:delete" | "application:member:manage" | "module:create" | "module:update" | "module:delete" | "build:create" | "release:create" | "release:rollback" | "release:protected" | "test_plan:manage" | "tenant:manage")[];
+            /** @description Whether the user is SuperAdmin: every permission in every tenant, plus tenant:manage. */
+            platformAdmin: boolean;
+            roles: components["schemas"]["SessionRole"][];
             token: components["schemas"]["SessionToken"];
             user: components["schemas"]["User"];
         };
@@ -2622,6 +2696,8 @@ export interface components {
             finished: boolean;
         };
         BuildRecord: {
+            /** @description Application id, for matching session applicationPermissions. */
+            applicationId: string;
             /** @description Application display name used in artifact object keys. */
             applicationName: string;
             /** @description S3 object key root produced by the worker. */
@@ -2669,6 +2745,8 @@ export interface components {
             environment: string;
             /** @description Environment display name used in artifact object keys. */
             environmentName: string;
+            /** @description Current protected flag of the environment; releasing this build there also requires release:protected. */
+            environmentProtected: boolean;
             /** @description Build failure message. For canceled builds, who canceled it. */
             errorMessage?: string;
             /**
@@ -3202,6 +3280,8 @@ export interface components {
             id: string;
             /** @description Environment display name. */
             name: string;
+            /** @description Whether releasing, deactivating and rolling back in this environment also requires release:protected. See docs/permissions.md. */
+            protected: boolean;
             /**
              * @description Environment status.
              * @enum {string}
@@ -3236,6 +3316,8 @@ export interface components {
             description?: string;
             /** @description Environment display name. */
             name: string;
+            /** @description Whether the environment is protected. Defaults to true when omitted. */
+            protected?: boolean;
             /**
              * @description Environment status code.
              * @enum {string}
@@ -3266,6 +3348,8 @@ export interface components {
             description?: string;
             /** @description Environment display name. */
             name: string;
+            /** @description Whether the environment is protected. Defaults to true when omitted. */
+            protected?: boolean;
             /**
              * @description Environment status code.
              * @enum {string}
@@ -3663,6 +3747,27 @@ export interface components {
              */
             total: number;
         };
+        PermissionInfo: {
+            /** @description What the permission allows. */
+            description: string;
+            /** @description Display group. */
+            group: string;
+            /**
+             * @description Permission key, for example release:create.
+             * @enum {string}
+             */
+            key: "application:create" | "environment:manage" | "storage:manage" | "code_source:manage" | "build_adapter:manage" | "access_token:manage" | "audit:view" | "role:manage" | "application:update" | "application:status" | "application:delete" | "application:member:manage" | "module:create" | "module:update" | "module:delete" | "build:create" | "release:create" | "release:rollback" | "release:protected" | "test_plan:manage";
+            /** @description Display name. */
+            name: string;
+            /**
+             * @description tenant: only in tenant roles; application: in both role scopes.
+             * @enum {string}
+             */
+            scope: "tenant" | "application";
+        };
+        PermissionsResponse: {
+            permissions: components["schemas"]["PermissionInfo"][];
+        };
         PingResponse: {
             /** @description Application name. */
             app: string;
@@ -3925,6 +4030,8 @@ export interface components {
             windowStart: string;
         };
         ReleaseRecord: {
+            /** @description Application id, for matching session applicationPermissions. */
+            applicationId: string;
             /** @description Application display name. */
             applicationName?: string;
             /** @description Released artifact object key root. */
@@ -3951,6 +4058,8 @@ export interface components {
             environment: string;
             /** @description Environment display name. */
             environmentName: string;
+            /** @description Current protected flag of the environment; deactivating, rolling back or changing this release there also requires release:protected. */
+            environmentProtected: boolean;
             /** @description Expiration time of historical targeted gray releases, or empty otherwise. */
             expiresAt?: string;
             /**
@@ -4132,6 +4241,186 @@ export interface components {
             pagination: components["schemas"]["Pagination"];
             releases: components["schemas"]["ReleaseRecord"][];
             summary: components["schemas"]["ReleaseRecordSummary"];
+        };
+        Role: {
+            /**
+             * Format: int32
+             * @description Number of grants in the current tenant, including expired ones.
+             */
+            bindingCount: number;
+            /** @description Builtin roles are defined in code and read only. */
+            builtin: boolean;
+            /** @description Description. */
+            description: string;
+            /** @description Builtin role key (TenantAdmin, ReleaseAdmin, Auditor, Owner, Developer, QA, Release) or custom role id (role-...). */
+            key: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Permissions of the role, in catalog order. */
+            permissions: ("application:create" | "environment:manage" | "storage:manage" | "code_source:manage" | "build_adapter:manage" | "access_token:manage" | "audit:view" | "role:manage" | "application:update" | "application:status" | "application:delete" | "application:member:manage" | "module:create" | "module:update" | "module:delete" | "build:create" | "release:create" | "release:rollback" | "release:protected" | "test_plan:manage" | "tenant:manage")[];
+            /**
+             * @description Role scope. Application permissions in a tenant role apply to every application.
+             * @enum {string}
+             */
+            scope: "tenant" | "application";
+            /** @description Last update time of a custom role; empty for builtin roles. */
+            updatedAt: string;
+        };
+        RoleBinding: {
+            /** @description Application id; empty for tenant grants. */
+            applicationId: string;
+            /** @description Application name; empty for tenant grants. */
+            applicationName: string;
+            /** @description Application slug; empty for tenant grants. */
+            applicationSlug: string;
+            /**
+             * Format: date-time
+             * @description First grant time.
+             */
+            createdAt: string;
+            /** @description Whether the grant has expired and no longer applies. */
+            expired: boolean;
+            /** @description Expiry time (RFC3339); empty when permanent. */
+            expiresAt: string;
+            /** @description Who granted it; null for bootstrap and migrated grants. */
+            grantedBy: components["schemas"]["RoleUser"] | null;
+            /** @description Grant id. */
+            id: string;
+            /** @description Role request id when source is request. */
+            requestId: string;
+            /** @description Role key. */
+            roleKey: string;
+            /** @description Role display name. */
+            roleName: string;
+            /**
+             * @description Role scope.
+             * @enum {string}
+             */
+            roleScope: "tenant" | "application";
+            /**
+             * @description How the grant was created.
+             * @enum {string}
+             */
+            source: "direct" | "request" | "bootstrap" | "migration";
+            /**
+             * Format: date-time
+             * @description Last re-grant time.
+             */
+            updatedAt: string;
+            user: components["schemas"]["RoleUser"];
+            /** @description User email. */
+            userEmail: string;
+        };
+        RoleBindingRequest: {
+            /** @description Required for application roles; must be empty for tenant roles. */
+            applicationId?: string;
+            /**
+             * Format: int32
+             * @description 1-365 days from now; 0 or omitted means permanent. Re-granting the same role updates the expiry.
+             */
+            durationDays?: number;
+            /** @description Role key. */
+            roleKey: string;
+            /** @description User of the current tenant. Cannot be yourself. */
+            userId: string;
+        };
+        RoleBindingsResponse: {
+            bindings: components["schemas"]["RoleBinding"][];
+        };
+        RoleRequest: {
+            /** @description Application id; empty for tenant roles. */
+            applicationId: string;
+            /** @description Application name. */
+            applicationName: string;
+            /** @description Application slug. */
+            applicationSlug: string;
+            /**
+             * Format: date-time
+             * @description Submit time.
+             */
+            createdAt: string;
+            /**
+             * Format: int32
+             * @description Requested duration in days, counted from approval; 0 means permanent.
+             */
+            durationDays: number;
+            /** @description Request id. */
+            id: string;
+            /** @description Why the role is needed. */
+            reason: string;
+            requester: components["schemas"]["RoleUser"];
+            /** @description Review comment; required when rejected. */
+            reviewComment: string;
+            /** @description When it was approved, rejected or canceled (RFC3339); empty while pending. */
+            reviewedAt: string;
+            /** @description Who approved or rejected it; null while pending or when canceled. */
+            reviewer: components["schemas"]["RoleUser"] | null;
+            /** @description Role key. */
+            roleKey: string;
+            /** @description Role display name. */
+            roleName: string;
+            /**
+             * @description Role scope.
+             * @enum {string}
+             */
+            roleScope: "tenant" | "application";
+            /**
+             * @description Request status.
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected" | "canceled";
+        };
+        RoleRequestBody: {
+            /** @description At most 200 characters. */
+            description?: string;
+            /** @description Unique in the tenant, at most 32 characters, different from builtin role names. */
+            name: string;
+            /** @description At least one. Application roles accept only application permissions. */
+            permissions: ("application:create" | "environment:manage" | "storage:manage" | "code_source:manage" | "build_adapter:manage" | "access_token:manage" | "audit:view" | "role:manage" | "application:update" | "application:status" | "application:delete" | "application:member:manage" | "module:create" | "module:update" | "module:delete" | "build:create" | "release:create" | "release:rollback" | "release:protected" | "test_plan:manage" | "tenant:manage")[];
+            /**
+             * @description Required on create; ignored on update (scope cannot change).
+             * @enum {string}
+             */
+            scope?: "tenant" | "application";
+        };
+        RoleRequestCreateRequest: {
+            /** @description Required for application roles; must be empty for tenant roles. */
+            applicationId?: string;
+            /**
+             * Format: int32
+             * @description 1-365 days counted from approval; 0 or omitted means permanent.
+             */
+            durationDays?: number;
+            /** @description At most 500 characters. */
+            reason: string;
+            /** @description Role key. */
+            roleKey: string;
+        };
+        RoleRequestsResponse: {
+            requests: components["schemas"]["RoleRequest"][];
+        };
+        RoleReviewRequest: {
+            /** @description Review comment, at most 500 characters. Required when rejecting. */
+            comment?: string;
+        };
+        RoleUser: {
+            /** @description Avatar URL. */
+            avatarUrl: string;
+            /** @description User id. */
+            id: string;
+            /** @description User name. */
+            name: string;
+        };
+        RolesResponse: {
+            roles: components["schemas"]["Role"][];
+        };
+        SessionRole: {
+            /** @description Expiry time (RFC3339); omitted when permanent. */
+            expiresAt?: string;
+            /** @description Role key. */
+            key: string;
+            /** @description Role display name. */
+            name: string;
         };
         SessionToken: {
             /**
@@ -4378,34 +4667,6 @@ export interface components {
              * @description Last update time.
              */
             updatedAt: string;
-        };
-        TenantCapabilities: {
-            /** @description Whether current user can create applications. */
-            canCreateApplication: boolean;
-            /** @description Whether current user can create builds globally. */
-            canCreateBuild: boolean;
-            /** @description Whether current user can create or rollback releases globally. */
-            canCreateRelease: boolean;
-            /** @description Whether current user can manage artifact access tokens. */
-            canManageAccessTokens: boolean;
-            /** @description Whether current user can manage applications globally. */
-            canManageApplications: boolean;
-            /** @description Whether current user can create, edit, disable and enable build adapters. */
-            canManageBuildAdapters: boolean;
-            /** @description Whether current user can manage code source integrations. */
-            canManageCodeSources: boolean;
-            /** @description Whether current user can manage environments. */
-            canManageEnvironments: boolean;
-            /** @description Whether current user can manage modules globally. */
-            canManageModules: boolean;
-            /** @description Whether current user can manage storage configurations. */
-            canManageStorage: boolean;
-            /** @description Whether current user can manage tenants and switch into them (SuperAdmin only). */
-            canManageTenants: boolean;
-            /** @description Whether current user can manage test plans of every application. */
-            canManageTestPlans: boolean;
-            /** @description Whether current user can view the audit logs of the current tenant (SuperAdmin, TenantAdmin, Auditor). */
-            canViewAuditLogs: boolean;
         };
         TenantCreateRequest: {
             /** @description Feishu app id. Only used on create; must be omitted or unchanged on update. */
@@ -5402,236 +5663,6 @@ export interface operations {
                 };
             };
             /** @description Application not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listApplicationMembers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Immutable application slug. */
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Application members. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApplicationMembersResponse"];
-                };
-            };
-            /** @description Application not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    upsertApplicationMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Immutable application slug. */
-                slug: string;
-            };
-            cookie?: never;
-        };
-        /** @description Application member payload. */
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApplicationMemberRequest"];
-            };
-        };
-        responses: {
-            /** @description Application member was added or updated. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApplicationMember"];
-                };
-            };
-            /** @description Invalid member request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Current user cannot manage application members. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Application not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    deleteApplicationMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Immutable application slug. */
-                slug: string;
-                /** @description Console user id of the application member. */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Application member was removed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid member request or application last owner. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Current user cannot manage application members. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Application member or application not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Server error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    updateApplicationMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Immutable application slug. */
-                slug: string;
-                /** @description Console user id of the application member. */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        /** @description Application member role payload. */
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApplicationMemberRoleUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description Application member was updated. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApplicationMember"];
-                };
-            };
-            /** @description Invalid member request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Current user cannot manage application members. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Application member or application not found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -10458,6 +10489,35 @@ export interface operations {
             };
         };
     };
+    listPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permissions in display order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionsResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     ping: {
         parameters: {
             query?: never;
@@ -11219,6 +11279,786 @@ export interface operations {
                 };
             };
             /** @description error is "release rollout conflict": the plan's status does not allow this, or the gray release is no longer active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listRoleBindings: {
+        parameters: {
+            query?: {
+                /** @description Application grants of this application; omit for tenant grants. */
+                applicationId?: string;
+                /** @description Only grants of this user. */
+                userId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grants, oldest first, including expired ones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleBindingsResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    grantRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Grant. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description The grant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleBinding"];
+                };
+            };
+            /** @description error is "invalid role binding request" or "cannot grant role to yourself". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Tenant roles require role:manage; application roles require application:member:manage on the application. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revokeRoleBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Grant id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Same permission as granting; revoking your own grant needs none. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role binding not found". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "application must keep a permanent owner". */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listRoleRequests: {
+        parameters: {
+            query?: {
+                /** @description mine (default): my requests; review: requests the current user can approve, pending only unless status is given. */
+                view?: "" | "mine" | "review";
+                /** @description Filter by status. */
+                status?: "" | "pending" | "approved" | "rejected" | "canceled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Latest first, at most 500. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleRequestsResponse"];
+                };
+            };
+            /** @description error is "invalid role request". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createRoleRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Role request. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequestCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Submitted request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleRequest"];
+                };
+            };
+            /** @description error is "invalid role request". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role request conflict": a pending request exists, or the role is already granted permanently. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approveRoleRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role request id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Review. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Approved; the grant is written in the same transaction, expiry counted from now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleRequest"];
+                };
+            };
+            /** @description error is "invalid role request" (rejecting needs a comment) or "cannot grant role to yourself". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Same permission as granting the role. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role request not found". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role request is not pending". */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelRoleRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role request id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canceled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleRequest"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Only the requester can cancel. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role request not found". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role request is not pending". */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rejectRoleRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Role request id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Review. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleRequest"];
+                };
+            };
+            /** @description error is "invalid role request" (rejecting needs a comment) or "cannot grant role to yourself". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Same permission as granting the role. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role request not found". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role request is not pending". */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Builtin roles first, then custom roles of the current tenant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RolesResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Custom role. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created role. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Role"];
+                };
+            };
+            /** @description error is "invalid role request". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Requires role:manage. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role name already exists". */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Custom role id (role-...). */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description error is "builtin role is read only". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Requires role:manage. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role not found". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role in use": the role still has grants or pending requests. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Custom role id (role-...). */
+                key: string;
+            };
+            cookie?: never;
+        };
+        /** @description Custom role. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Updated role. New permissions apply to every holder immediately. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Role"];
+                };
+            };
+            /** @description error is "invalid role request" or "builtin role is read only". */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Console session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Requires role:manage. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role not found". */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "role name already exists". */
             409: {
                 headers: {
                     [name: string]: unknown;

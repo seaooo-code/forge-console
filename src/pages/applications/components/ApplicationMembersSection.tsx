@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { Controller } from "react-hook-form";
 
@@ -6,6 +7,7 @@ import {
   resolveAssignableUser,
   searchAssignableUsers,
 } from "@/api/feishu-user-search";
+import { fetchRoles, formatRoleExpiry, roleDurationOptions, rolesQueryKey } from "@/api/roles";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { OwnerPicker } from "@/components/common/OwnerPicker";
 import { SectionCard } from "@/components/layout";
@@ -19,41 +21,33 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/use-auth-store";
 
 import { useApplicationMembers } from "../hooks";
 import type { ApplicationMemberRecord } from "../types";
 import { memberDisplayName } from "../utils";
 
-export const applicationMemberRoleOptions: ReadonlyArray<{
-  label: string;
-  value: ApplicationMemberRecord["role"];
-}> = [
-  { label: "Owner", value: "Owner" },
-  { label: "Developer", value: "Developer" },
-  { label: "QA", value: "QA" },
-  { label: "Release", value: "Release" },
-];
-
 type ApplicationMembersSectionProps = {
-  applicationSlug: string;
+  applicationId: string;
   canManageMembers: boolean;
   members: ApplicationMemberRecord[];
   refreshApplicationDetail: () => Promise<void>;
-  updateMembers: (members: ApplicationMemberRecord[]) => void;
 };
 
 export function ApplicationMembersSection({
-  applicationSlug,
+  applicationId,
   canManageMembers,
   members,
   refreshApplicationDetail,
-  updateMembers,
 }: ApplicationMembersSectionProps) {
+  const currentUserId = useAuthStore((state) => state.session?.user.id);
+  const { data: roles = [] } = useQuery({ queryFn: fetchRoles, queryKey: rolesQueryKey });
+  const applicationRoles = roles.filter((role) => role.scope === "application");
   const {
     deleteMemberTarget,
     handleAddMember,
     handleConfirmDeleteMember,
-    handleConfirmRoleChange,
     isMutatingMember,
     memberFormControl,
     memberFormErrors,
@@ -62,31 +56,24 @@ export function ApplicationMembersSection({
     setDeleteMemberTarget,
     setMemberActionError,
     setMemberFormValue,
-    setRoleChangeTarget,
-    roleChangeTarget,
-  } = useApplicationMembers(
-    applicationSlug,
-    canManageMembers,
-    members,
-    updateMembers,
-    refreshApplicationDetail,
-  );
+  } = useApplicationMembers(applicationId, canManageMembers, refreshApplicationDetail);
+  const memberCount = new Set(members.map((member) => member.user.id)).size;
 
   return (
     <>
       <SectionCard
         title="成员权限"
-        description="维护应用成员的角色与接入权限"
+        description="成员即该应用的应用级角色。同一个人可以有多个角色，权限取并集；角色的权限在「角色与权限」里查看"
         actions={
           <Badge variant="outline" className="text-muted-foreground">
-            {members.length} 人
+            {memberCount} 人
           </Badge>
         }
       >
         <div className="space-y-3">
           {canManageMembers ? (
             <form className="space-y-2" onSubmit={handleAddMember}>
-              <div className="grid gap-2 md:grid-cols-[1fr_8.5rem_auto]">
+              <div className="grid gap-2 md:grid-cols-[1fr_9rem_7rem_auto]">
                 <Controller
                   control={memberFormControl}
                   name="memberName"
@@ -116,15 +103,36 @@ export function ApplicationMembersSection({
                 />
                 <Controller
                   control={memberFormControl}
-                  name="role"
+                  name="roleKey"
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger className="w-full" aria-label="角色">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {applicationMemberRoleOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
+                        {applicationRoles.map((role) => (
+                          <SelectItem key={role.key} value={role.key}>
+                            {role.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <Controller
+                  control={memberFormControl}
+                  name="durationDays"
+                  render={({ field }) => (
+                    <Select
+                      value={String(field.value)}
+                      onValueChange={(value) => field.onChange(Number(value))}
+                    >
+                      <SelectTrigger className="w-full" aria-label="期限">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {roleDurationOptions.map((option) => (
+                          <SelectItem key={option.value} value={String(option.value)}>
                             {option.label}
                           </SelectItem>
                         ))}
@@ -138,7 +146,7 @@ export function ApplicationMembersSection({
                   loading={isMutatingMember}
                 >
                   <Plus className="size-4" />
-                  添加
+                  授予
                 </Button>
               </div>
               {memberFormErrors.memberName ? (
@@ -152,19 +160,12 @@ export function ApplicationMembersSection({
           {members.map((member) => (
             <MemberRow
               key={member.id}
-              canManage={canManageMembers}
+              canRevoke={canManageMembers || member.user.id === currentUserId}
               disabled={isMutatingMember}
               member={member}
               onDelete={(target) => {
                 setMemberActionError("");
                 setDeleteMemberTarget(target);
-              }}
-              onRoleChange={(target, role) => {
-                if (target.role === role) {
-                  return;
-                }
-                setMemberActionError("");
-                setRoleChangeTarget({ member: target, role });
               }}
             />
           ))}
@@ -172,38 +173,15 @@ export function ApplicationMembersSection({
       </SectionCard>
 
       <ConfirmDialog
-        isOpen={roleChangeTarget !== null}
-        isPending={isMutatingMember}
-        title="修改成员角色"
-        description={
-          roleChangeTarget
-            ? `确认将「${memberDisplayName(roleChangeTarget.member)}」的角色修改为 ${roleChangeTarget.role}？`
-            : ""
-        }
-        confirmLabel="修改角色"
-        onCancel={() => {
-          if (isMutatingMember) {
-            return;
-          }
-          setRoleChangeTarget(null);
-          setMemberActionError("");
-        }}
-        onConfirm={() => {
-          void handleConfirmRoleChange();
-        }}
-      >
-        {memberActionError ? <Alert variant="danger">{memberActionError}</Alert> : null}
-      </ConfirmDialog>
-      <ConfirmDialog
         isOpen={deleteMemberTarget !== null}
         isPending={isMutatingMember}
-        title="移除成员"
+        title="收回角色"
         description={
           deleteMemberTarget
-            ? `确认移除「${memberDisplayName(deleteMemberTarget)}」的应用权限？`
+            ? `确认收回「${memberDisplayName(deleteMemberTarget)}」在该应用的「${deleteMemberTarget.roleName}」角色？`
             : ""
         }
-        confirmLabel="移除成员"
+        confirmLabel="收回"
         tone="danger"
         onCancel={() => {
           if (isMutatingMember) {
@@ -223,20 +201,23 @@ export function ApplicationMembersSection({
 }
 
 function MemberRow({
-  canManage,
+  canRevoke,
   disabled,
   member,
   onDelete,
-  onRoleChange,
 }: {
-  canManage: boolean;
+  canRevoke: boolean;
   disabled: boolean;
   member: ApplicationMemberRecord;
   onDelete: (member: ApplicationMemberRecord) => void;
-  onRoleChange: (member: ApplicationMemberRecord, role: ApplicationMemberRecord["role"]) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md bg-surface-2 px-3 py-2.5">
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3 rounded-md bg-surface-2 px-3 py-2.5",
+        member.expired && "opacity-60",
+      )}
+    >
       <div className="flex min-w-0 items-center gap-2">
         <MemberAvatar member={member} />
         <div className="min-w-0">
@@ -244,53 +225,40 @@ function MemberRow({
             {memberDisplayName(member)}
           </div>
           <div className="mt-0.5 truncate text-muted-foreground text-xs">
-            {member.email || member.userId}
+            {formatRoleExpiry(member.expiresAt, member.expired)}
+            {member.grantedBy ? ` · ${member.grantedBy.name} 授予` : ""}
+            {member.source === "request" ? " · 申请通过" : ""}
           </div>
         </div>
       </div>
-      {canManage ? (
-        <div className="flex shrink-0 items-center gap-2">
-          <Select
-            value={member.role}
-            disabled={disabled}
-            onValueChange={(role) => onRoleChange(member, role as ApplicationMemberRecord["role"])}
-          >
-            <SelectTrigger className="h-8 w-30 bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {applicationMemberRoleOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <div className="flex shrink-0 items-center gap-2">
+        <Badge variant="outline" className="bg-info-soft text-info">
+          {member.roleName}
+        </Badge>
+        {canRevoke ? (
           <Button
             type="button"
             variant="outline"
             size="icon"
             className="size-8 text-destructive hover:bg-destructive-soft hover:text-destructive"
             disabled={disabled}
-            aria-label="移除成员权限"
+            aria-label="收回角色"
             onClick={() => onDelete(member)}
           >
             <Trash2 className="size-4" />
           </Button>
-        </div>
-      ) : (
-        <Badge variant="outline" className="bg-info-soft text-info">
-          {member.role}
-        </Badge>
-      )}
+        ) : null}
+      </div>
     </div>
   );
 }
 
 function MemberAvatar({ member }: { member: ApplicationMemberRecord }) {
   const name = memberDisplayName(member);
-  if (member.avatarUrl) {
-    return <img src={member.avatarUrl} alt={name} className="size-8 rounded-full object-cover" />;
+  if (member.user.avatarUrl) {
+    return (
+      <img src={member.user.avatarUrl} alt={name} className="size-8 rounded-full object-cover" />
+    );
   }
 
   return (

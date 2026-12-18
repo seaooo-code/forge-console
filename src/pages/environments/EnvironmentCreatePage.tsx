@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { updateModeOptions } from "@/constants";
-import { useAuthStore } from "@/store/use-auth-store";
+import { usePermission } from "@/hooks/use-permission";
 import type { StorageConfigRecord } from "@/types/storage";
 
 import {
@@ -57,9 +57,7 @@ export function EnvironmentCreatePage({
   onSaved,
 }: EnvironmentCreatePageProps) {
   const queryClient = useQueryClient();
-  const canManageStorage = useAuthStore((state) =>
-    Boolean(state.session?.capabilities.canManageStorage),
-  );
+  const canManageStorage = usePermission().can("storage:manage");
   const isEditMode = mode === "edit";
   const editEnvironmentId = isEditMode ? environmentId : undefined;
   const storageOptionsScope = editEnvironmentId ? editEnvironmentId : "new";
@@ -284,6 +282,36 @@ export function EnvironmentCreatePage({
         </Card>
         <Card className="rounded-lg bg-card p-0">
           <FormSectionHeader
+            title="发布权限"
+            description="生产环境保持受保护，测试环境可以取消保护，让开发、测试同学自己发布"
+          />
+          <div className="px-5 pb-5">
+            <Controller
+              control={control}
+              name="protected"
+              render={({ field }) => (
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="environment-protected"
+                    checked={field.value}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                  />
+                  <label
+                    htmlFor="environment-protected"
+                    className="cursor-pointer text-sm leading-5"
+                  >
+                    <span className="text-foreground">受保护环境</span>
+                    <span className="mt-0.5 block text-muted-foreground text-xs">
+                      {protectedHint}
+                    </span>
+                  </label>
+                </div>
+              )}
+            />
+          </div>
+        </Card>
+        <Card className="rounded-lg bg-card p-0">
+          <FormSectionHeader
             title="提测单"
             description="开启后，这个环境里的提测单会对客户端生效：成员账号请求时拿到提测单里的构建"
           />
@@ -350,6 +378,9 @@ async function updateExistingEnvironment(
 }
 
 // 写成一个字符串，避免 JSX 换行在中文句子之间插入空格。
+const protectedHint =
+  "开启后，在这个环境发布、停用、回滚、调整灰度还需要「受保护环境」权限（负责人、发布、发布管理员）。开发、测试只能在未保护的环境发布。";
+
 const allowTestPlansHint =
   "默认关闭。提测单按客户端上报的 userId 匹配，它决定的是给谁下发哪个包，不是访问控制。";
 
@@ -360,6 +391,7 @@ function buildInitialForm(environment?: RuntimeEnvironment): EnvironmentFormStat
 
   return {
     allowTestPlans: environment.allowTestPlans,
+    protected: environment.protected,
     code: environment.id,
     defaultUpdateMode: environment.defaultUpdateMode,
     description: environment.description,
@@ -376,6 +408,7 @@ function buildEnvironmentInput(
 ): EnvironmentMutationInput {
   return {
     allowTestPlans: form.allowTestPlans,
+    protected: form.protected,
     code: form.code.trim(),
     defaultUpdateMode: form.defaultUpdateMode,
     description: form.description.trim(),

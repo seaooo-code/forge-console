@@ -17,8 +17,8 @@ import {
 } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/use-auth-store";
 import { toBuildReleaseInput } from "@/utils";
 import { releaseRecordsSnapshotQueryKey } from "./api/release-records-snapshot";
 
@@ -51,8 +51,7 @@ export function ReleaseRecordsPage({
   selectedReleaseId,
 }: ReleaseRecordsPageProps) {
   const queryClient = useQueryClient();
-  const session = useAuthStore((state) => state.session);
-  const canCreateRelease = Boolean(session?.capabilities.canCreateRelease);
+  const canCreateRelease = usePermission().canAnywhere("release:create");
   const { clampPage, filters, page, pageSize, setPage, setPageSize, updateFilters } =
     useReleaseRecordsFilters();
   const {
@@ -211,7 +210,6 @@ export function ReleaseRecordsPage({
         <SidePanel label="发布详情">
           <ReleaseDetailPanel
             key={selectedReleaseId}
-            canCreateRelease={canCreateRelease}
             releaseId={selectedReleaseId}
             onClose={() => onSelectRelease(null)}
             onOpenApplication={onOpenApplication}

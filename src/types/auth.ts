@@ -5,17 +5,25 @@ export type AuthUser = APISchemas["User"];
 
 export type AuthTokenMeta = APISchemas["SessionToken"];
 
-export type Role = "SuperAdmin" | "TenantAdmin" | "ReleaseAdmin" | "Auditor";
+/** 权限键，清单见后端 docs/permissions.md。 */
+export type Permission = APISchemas["AuthSessionResponse"]["permissions"][number];
 
-export type GlobalCapabilities = APISchemas["TenantCapabilities"];
+/** 会话里展示的一条租户级授权。 */
+export type SessionRole = APISchemas["SessionRole"];
 
 /** 登录页可选的租户，只有 ID 和名称。 */
 export type LoginTenant = APISchemas["TenantSummary"];
 
 export type AuthSession = {
   authorizedAt: string;
-  capabilities: GlobalCapabilities;
-  roles: Role[];
+  /** SuperAdmin：任意租户内拥有全部权限。 */
+  platformAdmin: boolean;
+  /** 当前租户内的租户级授权。 */
+  roles: SessionRole[];
+  /** 租户级角色带来的权限，其中的应用权限对所有应用生效。 */
+  permissions: Permission[];
+  /** 应用级角色带来的权限，按应用 ID 分组。 */
+  applicationPermissions: Record<string, Permission[]>;
   /** 用户所属租户。 */
   homeTenant: LoginTenant;
   /** 当前所在租户。只有 SuperAdmin 切换后和 homeTenant 不同。 */

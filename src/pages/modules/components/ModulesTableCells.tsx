@@ -2,12 +2,14 @@ import type { ColDef, ICellRendererParams } from "ag-grid-community";
 import { Box, GitFork, Package, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { Permission } from "@/types/auth";
 
 import { kindClass } from "../constants";
 import type { ModuleRecord } from "../types";
 
 type ModuleActionsCellParams = {
-  canManageModules: boolean;
+  /** 按应用判断权限，见 usePermission。 */
+  can: (permission: Permission, applicationId?: string) => boolean;
   onDeleteModule: (module: ModuleRecord) => void;
   onEditModule: (moduleId: string) => void;
 };
@@ -15,7 +17,7 @@ type ModuleActionsCellParams = {
 type BuildModuleColumnsParams = ModuleActionsCellParams;
 
 export function buildModuleColumns({
-  canManageModules,
+  can,
   onDeleteModule,
   onEditModule,
 }: BuildModuleColumnsParams): ColDef<ModuleRecord>[] {
@@ -58,7 +60,7 @@ export function buildModuleColumns({
     {
       cellRenderer: ActionsCell,
       cellRendererParams: {
-        canManageModules,
+        can,
         onDeleteModule,
         onEditModule,
       },
@@ -144,7 +146,7 @@ function CommonModuleCell({ data }: ICellRendererParams<ModuleRecord>) {
 }
 
 function ActionsCell({
-  canManageModules,
+  can,
   data,
   onDeleteModule,
   onEditModule,
@@ -161,7 +163,7 @@ function ActionsCell({
       <Button
         variant="link"
         type="button"
-        disabled={!canManageModules}
+        disabled={!can("module:update", data.applicationId)}
         className="h-auto gap-1 p-0 text-primary text-xs hover:text-primary/80 disabled:text-muted-foreground"
         onClick={(event) => {
           event.stopPropagation();
@@ -174,7 +176,7 @@ function ActionsCell({
       <Button
         variant="link"
         type="button"
-        disabled={!canManageModules}
+        disabled={!can("module:delete", data.applicationId)}
         className="h-auto gap-1 p-0 text-destructive text-xs hover:text-destructive/80 disabled:text-muted-foreground"
         onClick={(event) => {
           event.stopPropagation();

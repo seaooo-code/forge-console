@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useAuthStore } from "@/store/use-auth-store";
+import { usePermission } from "@/hooks/use-permission";
 
 import {
   BuildAdapterAPIError,
@@ -55,9 +55,7 @@ const conflictMessage = "适配器已被他人修改，请刷新";
 
 export function BuildAdapterEditPage({ adapterId, onBack, onCreated }: BuildAdapterEditPageProps) {
   const queryClient = useQueryClient();
-  const canManage = Boolean(
-    useAuthStore((state) => state.session?.capabilities.canManageBuildAdapters),
-  );
+  const canManage = usePermission().can("build_adapter:manage");
   const isEditMode = Boolean(adapterId);
   const readOnly = !canManage;
   const detailQuery = useQuery({

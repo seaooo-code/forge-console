@@ -275,6 +275,8 @@ function getReleaseRecordsAPIErrorMessage(path: string, status: number, payload?
 function normalizeReleaseRecord(record: ReleaseRecordAPIRecord): ReleasePointerRecord {
   return {
     application: record.applicationName || "-",
+    applicationId: record.applicationId,
+    environmentProtected: record.environmentProtected,
     artifact: record.artifactKey || record.artifactUrl || "-",
     artifactKey: record.artifactKey || "-",
     artifactUrl: record.artifactUrl || "",

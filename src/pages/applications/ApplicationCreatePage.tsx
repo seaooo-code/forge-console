@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAuthStore } from "@/store/use-auth-store";
+import { usePermission } from "@/hooks/use-permission";
 import { applicationEditQueryKey, applicationsRootQueryKey } from "./api/application-list-filters";
 import { createApplication, fetchApplicationDetailSnapshot } from "./api/applications-snapshot";
 import {
@@ -49,9 +49,7 @@ export function ApplicationCreatePage({
   onSaved,
 }: ApplicationCreatePageProps) {
   const queryClient = useQueryClient();
-  const canManageEnvironments = useAuthStore((state) =>
-    Boolean(state.session?.capabilities.canManageEnvironments),
-  );
+  const canManageEnvironments = usePermission().can("environment:manage");
   const isEditMode = mode === "edit";
   const editApplicationSlug = isEditMode ? applicationSlug : undefined;
   const { data: applicationSnapshot, isFetching: isApplicationFetching } = useQuery({

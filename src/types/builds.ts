@@ -26,6 +26,10 @@ export type BuildListRequest = BuildListFilters & PaginationParams;
 
 export type BuildRunRecord = {
   application: string;
+  /** 所属应用 ID，用于按应用判断权限。 */
+  applicationId: string;
+  /** 所在环境是否受保护：发布还需要 release:protected。 */
+  environmentProtected: boolean;
   artifact: string;
   branch: string;
   /** 适配器构建使用的适配器 id，Dockerfile 构建为空字符串。 */

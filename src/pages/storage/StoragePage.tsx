@@ -23,8 +23,8 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { usePagination } from "@/hooks/use-pagination";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/use-auth-store";
 import type { StorageConfigRecord, StorageStatus } from "@/types/storage";
 
 import { storagePageQueryKey, storageSnapshotQueryKey } from "./api/storage-query-keys";
@@ -47,8 +47,7 @@ export function StoragePage({
   onEditStorage,
 }: StoragePageProps) {
   const queryClient = useQueryClient();
-  const session = useAuthStore((state) => state.session);
-  const canManageStorage = Boolean(session?.capabilities.canManageStorage);
+  const canManageStorage = usePermission().can("storage:manage");
   const { clampPage, page, pageSize, setPage, setPageSize } = usePagination();
   const {
     data: snapshot,

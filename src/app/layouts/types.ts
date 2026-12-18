@@ -1,12 +1,14 @@
-import type { GlobalCapabilities } from "@/types/auth";
+import type { Permission } from "@/types/auth";
 
 export type NavItem = {
   id: string;
   label: string;
   href: string;
   icon: NavIconName;
-  /** 只对拥有该全局能力的用户显示。 */
-  capability?: keyof GlobalCapabilities;
+  /** 只对在租户范围或任一应用具备该权限的用户显示。 */
+  permission?: Permission;
+  /** 右侧角标，例如待我审批的申请数，0 不显示。 */
+  badge?: number;
 };
 
 export type NavGroup = {
@@ -24,8 +26,10 @@ export type NavIconName =
   | "codeSource"
   | "environment"
   | "feishuTenant"
+  | "accessRequest"
   | "module"
   | "overview"
   | "releaseRecord"
+  | "role"
   | "storage"
   | "testPlan";

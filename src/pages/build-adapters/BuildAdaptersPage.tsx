@@ -6,8 +6,8 @@ import { EmptyState, ErrorState } from "@/components/common/StateBlock";
 import { DataTable, ListHeader, SummaryStats } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/use-auth-store";
 
 import {
   BuildAdapterAPIError,
@@ -31,9 +31,7 @@ export function BuildAdaptersPage({
   onOpenBuildAdapter,
 }: BuildAdaptersPageProps) {
   const queryClient = useQueryClient();
-  const canManage = Boolean(
-    useAuthStore((state) => state.session?.capabilities.canManageBuildAdapters),
-  );
+  const canManage = usePermission().can("build_adapter:manage");
   const [statusFilter, setStatusFilter] = useState<BuildAdapterStatusFilter>("");
   const adaptersQuery = useQuery({
     placeholderData: keepPreviousData,

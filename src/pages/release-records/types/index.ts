@@ -21,6 +21,10 @@ export type ReleaseRecordsFilters = {
 export type ReleaseRecordsRequest = ReleaseRecordsFilters & PaginationParams;
 
 export type ReleasePointerRecord = {
+  /** 所属应用 ID，用于按应用判断权限。 */
+  applicationId: string;
+  /** 所在环境是否受保护：停用、回滚、调整灰度还需要 release:protected。 */
+  environmentProtected: boolean;
   artifact: string;
   artifactKey: string;
   artifactUrl: string;

@@ -5,8 +5,8 @@ import { EmptyState } from "@/components/common/StateBlock";
 import { DetailList, ErrorMessage, ListHeader, SummaryStats } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { updateModeLabels } from "@/constants";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/use-auth-store";
 
 import { environmentsSnapshotQueryKey } from "./api/environment-query-keys";
 import { fetchEnvironmentsSnapshot } from "./api/environments-snapshot";
@@ -31,8 +31,7 @@ export function EnvironmentsPage({
   onCreateStorage,
   onEditEnvironment,
 }: EnvironmentsPageProps) {
-  const session = useAuthStore((state) => state.session);
-  const canManageEnvironments = Boolean(session?.capabilities.canManageEnvironments);
+  const canManageEnvironments = usePermission().can("environment:manage");
   const {
     data: snapshot,
     error,
@@ -175,6 +174,7 @@ function EnvironmentCard({
       <DetailList
         items={[
           { label: "存储配置", value: environment.storageConfigurationName || "未绑定" },
+          { label: "发布保护", value: environment.protected ? "受保护" : "未保护" },
           { label: "提测单", value: environment.allowTestPlans ? "已开启" : "未开启" },
           { label: "默认生效", value: updateModeLabels[environment.defaultUpdateMode] },
           { label: "更新", value: environment.updatedAt },

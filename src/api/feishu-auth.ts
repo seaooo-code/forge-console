@@ -1,5 +1,5 @@
 import { apiBaseUrl } from "@/api/client";
-import type { AuthSession, AuthSessionResponse, LoginTenant, Role } from "@/types/auth";
+import type { AuthSession, AuthSessionResponse, LoginTenant } from "@/types/auth";
 
 const authRedirectStorageKey = "forge-console.auth-redirect-path";
 const lastTenantStorageKey = "forge-console.last-feishu-tenant";
@@ -174,22 +174,10 @@ function toAuthSession(payload: AuthSessionResponse): AuthSession {
   const emptyTenant = { id: "", name: "" };
   return {
     authorizedAt: new Date().toISOString(),
-    capabilities: {
-      canCreateApplication: Boolean(payload.capabilities?.canCreateApplication),
-      canManageAccessTokens: Boolean(payload.capabilities?.canManageAccessTokens),
-      canManageApplications: Boolean(payload.capabilities?.canManageApplications),
-      canManageBuildAdapters: Boolean(payload.capabilities?.canManageBuildAdapters),
-      canManageCodeSources: Boolean(payload.capabilities?.canManageCodeSources),
-      canManageEnvironments: Boolean(payload.capabilities?.canManageEnvironments),
-      canManageModules: Boolean(payload.capabilities?.canManageModules),
-      canManageStorage: Boolean(payload.capabilities?.canManageStorage),
-      canManageTestPlans: Boolean(payload.capabilities?.canManageTestPlans),
-      canCreateBuild: Boolean(payload.capabilities?.canCreateBuild),
-      canCreateRelease: Boolean(payload.capabilities?.canCreateRelease),
-      canManageTenants: Boolean(payload.capabilities?.canManageTenants),
-      canViewAuditLogs: Boolean(payload.capabilities?.canViewAuditLogs),
-    },
-    roles: (payload.roles ?? []) as Role[],
+    platformAdmin: Boolean(payload.platformAdmin),
+    permissions: payload.permissions ?? [],
+    applicationPermissions: payload.applicationPermissions ?? {},
+    roles: payload.roles ?? [],
     homeTenant: payload.homeTenant ?? emptyTenant,
     activeTenant: payload.activeTenant ?? emptyTenant,
     token: payload.token,

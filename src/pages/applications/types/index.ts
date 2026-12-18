@@ -24,9 +24,8 @@ export type ApplicationEnvironmentRecord = Omit<APISchemas["ApplicationEnvironme
 
 export type ApplicationModuleRecord = APISchemas["ApplicationModule"];
 
-export type ApplicationMemberRecord = APISchemas["ApplicationMember"];
-
-export type ApplicationCapabilities = APISchemas["ApplicationCapabilities"];
+/** 应用成员就是该应用的应用级授权，见后端 docs/permissions.md。 */
+export type ApplicationMemberRecord = APISchemas["RoleBinding"];
 
 export type ClientIntegrationField = APISchemas["ApplicationClientIntegrationField"];
 
@@ -61,8 +60,6 @@ export type ApplicationListFilters = {
 export type ApplicationListRequest = ApplicationListFilters & PaginationParams;
 
 export type ApplicationEnvironmentInput = APISchemas["ApplicationEnvironmentRequest"];
-
-export type ApplicationMemberInput = APISchemas["ApplicationMemberRequest"];
 
 export type ApplicationOption = APISchemas["ApplicationOption"];
 
@@ -127,8 +124,10 @@ export type CheckOptionProps = {
 
 export type ApplicationMemberFormState = {
   memberName: string;
-  role: ApplicationMemberRecord["role"];
+  roleKey: string;
   userId: string;
+  /** 0 表示永久。 */
+  durationDays: number;
 };
 
 export type ReleaseChannelFormState = {

@@ -2,6 +2,7 @@ import type { EnvironmentCardTone, EnvironmentFormState, RuntimeEnvironment } fr
 
 export const defaultForm: EnvironmentFormState = {
   allowTestPlans: false,
+  protected: true,
   code: "",
   defaultUpdateMode: "next_launch",
   description: "",

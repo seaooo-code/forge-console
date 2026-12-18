@@ -118,19 +118,7 @@ export async function updateExistingApplication(
 }
 
 export function memberDisplayName(member: ApplicationMemberRecord) {
-  return member.name || member.email || member.userId || member.id;
-}
-
-export function upsertMemberInList(
-  members: ApplicationMemberRecord[],
-  nextMember: ApplicationMemberRecord,
-) {
-  const existingIndex = members.findIndex((member) => member.userId === nextMember.userId);
-  if (existingIndex < 0) {
-    return [...members, nextMember];
-  }
-
-  return members.map((member, index) => (index === existingIndex ? nextMember : member));
+  return member.user.name || member.userEmail || member.user.id;
 }
 
 /** 把 RFC3339 时间格式化为本地时间的 YYYY-MM-DD HH:mm，空值或无法解析时返回 "-"。 */

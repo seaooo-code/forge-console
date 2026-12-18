@@ -9,8 +9,8 @@ import { EmptyState } from "@/components/common/StateBlock";
 import { ErrorMessage, ListHeader, SummaryStats } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/use-auth-store";
 
 import {
   accessTokensSnapshotQueryKey,
@@ -27,8 +27,7 @@ import { type AccessTokenFormState, buildCreateInput, defaultAccessTokenForm } f
 
 export function AccessTokensPage() {
   const queryClient = useQueryClient();
-  const session = useAuthStore((state) => state.session);
-  const canManageAccessTokens = Boolean(session?.capabilities.canManageAccessTokens);
+  const canManageAccessTokens = usePermission().can("access_token:manage");
   const {
     data: snapshot,
     error,

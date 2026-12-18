@@ -21,6 +21,8 @@ export type EnvironmentMutationInput = APISchemas["EnvironmentCreateRequest"];
 
 export type EnvironmentFormState = {
   allowTestPlans: boolean;
+  /** 受保护环境：发布、回滚还需要 release:protected。 */
+  protected: boolean;
   code: string;
   defaultUpdateMode: RuntimeEnvironment["defaultUpdateMode"];
   description: string;

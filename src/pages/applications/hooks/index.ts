@@ -10,7 +10,9 @@ import {
   releaseChannelsQueryKey,
   updateReleaseChannel,
 } from "@/api/release-channels";
+import { grantRole, revokeRoleBinding } from "@/api/roles";
 import { usePagination } from "@/hooks/use-pagination";
+import { useRefreshSession } from "@/hooks/use-refresh-session";
 
 import {
   applicationDeleteCheckQueryKey,
@@ -29,14 +31,11 @@ import {
 } from "../api/application-signing";
 import {
   type ApplicationDetailAPIResponse,
-  deleteApplicationMember,
   fetchApplicationDeleteCheck,
   fetchApplicationDetailSnapshot,
   fetchApplicationOptions,
   fetchApplicationsSnapshot,
-  updateApplicationMemberRole,
   updateApplicationStatus,
-  upsertApplicationMember,
 } from "../api/applications-snapshot";
 import {
   createNotificationChannel,
@@ -61,7 +60,6 @@ import type {
   NotificationNotice,
   ReleaseChannelFormState,
 } from "../types";
-import { upsertMemberInList } from "../utils";
 
 export function useApplicationOptions() {
   return useQuery({
@@ -163,22 +161,6 @@ export function useApplicationDetail(applicationSlug: string) {
     snapshot?.applications.find((item) => item.slug === applicationSlug);
   const detail = overrideDetail?.detail ?? snapshot?.details[applicationSlug];
 
-  const updateMembers = useCallback(
-    (members: ApplicationMemberRecord[]) => {
-      if (!(application && detail)) {
-        return;
-      }
-      setOverrideDetail({
-        application,
-        detail: {
-          ...detail,
-          members,
-        },
-      });
-    },
-    [application, detail],
-  );
-
   const refreshApplicationDetail = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: applicationDetailQueryKey(applicationSlug) }),
@@ -192,7 +174,6 @@ export function useApplicationDetail(applicationSlug: string) {
     isFetching,
     refreshApplicationDetail,
     setOverrideDetail,
-    updateMembers,
   };
 }
 
@@ -256,22 +237,24 @@ export function useApplicationStatusToggle(
   };
 }
 
+/** 应用成员：授予、收回该应用的应用级角色。同一个人可以有多个角色，权限取并集。 */
 export function useApplicationMembers(
-  applicationSlug: string,
+  applicationId: string,
   canManageMembers: boolean,
-  members: ApplicationMemberRecord[],
-  updateMembers: (members: ApplicationMemberRecord[]) => void,
   refreshApplicationDetail: () => Promise<void>,
 ) {
+  const refreshSession = useRefreshSession();
   const [memberActionError, setMemberActionError] = useState("");
   const [isMutatingMember, setIsMutatingMember] = useState(false);
-  const [roleChangeTarget, setRoleChangeTarget] = useState<{
-    member: ApplicationMemberRecord;
-    role: ApplicationMemberRecord["role"];
-  } | null>(null);
   const [deleteMemberTarget, setDeleteMemberTarget] = useState<ApplicationMemberRecord | null>(
     null,
   );
+  const defaultMemberForm: ApplicationMemberFormState = {
+    durationDays: 0,
+    memberName: "",
+    roleKey: "Developer",
+    userId: "",
+  };
   const {
     control: memberFormControl,
     formState: { errors: memberFormErrors },
@@ -279,13 +262,7 @@ export function useApplicationMembers(
     reset: resetMemberForm,
     setValue: setMemberFormValue,
     watch: watchMemberForm,
-  } = useForm<ApplicationMemberFormState>({
-    defaultValues: {
-      memberName: "",
-      role: "Developer",
-      userId: "",
-    },
-  });
+  } = useForm<ApplicationMemberFormState>({ defaultValues: defaultMemberForm });
   const selectedMemberUserId = watchMemberForm("userId");
 
   const handleAddMember = handleSubmitMemberForm(async (form) => {
@@ -296,12 +273,13 @@ export function useApplicationMembers(
     setMemberActionError("");
 
     try {
-      const member = await upsertApplicationMember(applicationSlug, {
-        role: form.role,
+      await grantRole({
+        applicationId,
+        durationDays: form.durationDays,
+        roleKey: form.roleKey,
         userId: form.userId,
       });
-      updateMembers(upsertMemberInList(members, member));
-      resetMemberForm({ memberName: "", role: "Developer", userId: "" });
+      resetMemberForm(defaultMemberForm);
       await refreshApplicationDetail();
     } catch (error) {
       setMemberActionError(error instanceof Error ? error.message : "添加成员失败，请稍后重试");
@@ -309,29 +287,6 @@ export function useApplicationMembers(
       setIsMutatingMember(false);
     }
   });
-
-  const handleConfirmRoleChange = async () => {
-    if (!roleChangeTarget) {
-      return;
-    }
-    setIsMutatingMember(true);
-    setMemberActionError("");
-
-    try {
-      const member = await updateApplicationMemberRole(
-        applicationSlug,
-        roleChangeTarget.member.userId,
-        roleChangeTarget.role,
-      );
-      updateMembers(upsertMemberInList(members, member));
-      setRoleChangeTarget(null);
-      await refreshApplicationDetail();
-    } catch (error) {
-      setMemberActionError(error instanceof Error ? error.message : "修改成员角色失败，请稍后重试");
-    } finally {
-      setIsMutatingMember(false);
-    }
-  };
 
   const handleConfirmDeleteMember = async () => {
     if (!deleteMemberTarget) {
@@ -341,12 +296,12 @@ export function useApplicationMembers(
     setMemberActionError("");
 
     try {
-      await deleteApplicationMember(applicationSlug, deleteMemberTarget.userId);
-      updateMembers(members.filter((member) => member.userId !== deleteMemberTarget.userId));
+      await revokeRoleBinding(deleteMemberTarget.id);
       setDeleteMemberTarget(null);
-      await refreshApplicationDetail();
+      // 收回的可能是自己的角色，刷新会话让按钮状态跟上。
+      await Promise.all([refreshApplicationDetail(), refreshSession()]);
     } catch (error) {
-      setMemberActionError(error instanceof Error ? error.message : "移除成员失败，请稍后重试");
+      setMemberActionError(error instanceof Error ? error.message : "收回角色失败，请稍后重试");
     } finally {
       setIsMutatingMember(false);
     }
@@ -356,7 +311,6 @@ export function useApplicationMembers(
     deleteMemberTarget,
     handleAddMember,
     handleConfirmDeleteMember,
-    handleConfirmRoleChange,
     isMutatingMember,
     memberFormControl,
     memberFormErrors,
@@ -365,8 +319,6 @@ export function useApplicationMembers(
     setDeleteMemberTarget,
     setMemberActionError,
     setMemberFormValue,
-    setRoleChangeTarget,
-    roleChangeTarget,
   };
 }
 

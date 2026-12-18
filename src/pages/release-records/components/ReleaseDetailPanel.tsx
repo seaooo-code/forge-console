@@ -19,6 +19,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { updateModeLabels } from "@/constants";
+import { usePermission } from "@/hooks/use-permission";
 
 import {
   getReleaseRecordTargetLabel,
@@ -38,7 +39,6 @@ import { describeReleaseEvent, formatPercent } from "../utils";
 import { ReleaseStatusBadge, ReleaseTypeBadge } from "./ReleaseBadges";
 
 type ReleaseDetailPanelProps = {
-  canCreateRelease: boolean;
   onClose: () => void;
   onOpenApplication: (applicationSlug: string) => void;
   onOpenBuild: (buildId: string) => void;
@@ -48,7 +48,6 @@ type ReleaseDetailPanelProps = {
 };
 
 export function ReleaseDetailPanel({
-  canCreateRelease,
   onClose,
   onOpenApplication,
   onOpenBuild,
@@ -56,6 +55,7 @@ export function ReleaseDetailPanel({
   onOpenModule,
   releaseId,
 }: ReleaseDetailPanelProps) {
+  const { canRelease } = usePermission();
   const {
     deactivateMutation,
     error,
@@ -118,7 +118,10 @@ export function ReleaseDetailPanel({
       label
     );
 
-  const canOperate = canCreateRelease && release.status === "active";
+  const isActive = release.status === "active";
+  const canOperate =
+    isActive && canRelease(release.applicationId, release.environmentProtected, "release:rollback");
+  const canEdit = isActive && canRelease(release.applicationId, release.environmentProtected);
   const isFull = release.releaseType === "full";
 
   const updatePercentage = (grayPercentage: number) => {
@@ -200,7 +203,7 @@ export function ReleaseDetailPanel({
 
       {release.rollout ? (
         <ReleaseRolloutSection
-          canEdit={canCreateRelease && release.status === "active"}
+          canEdit={canEdit}
           error={rolloutMutation.error?.message ?? ""}
           isPending={rolloutMutation.isPending}
           onAction={(action) => rolloutMutation.mutate(action)}
@@ -210,7 +213,7 @@ export function ReleaseDetailPanel({
 
       {isPercentage ? (
         <GrayPercentageEditor
-          canEdit={canCreateRelease && release.status === "active"}
+          canEdit={canEdit}
           error={grayPercentageError}
           isPending={grayPercentageMutation.isPending}
           message={grayPercentageMessage}

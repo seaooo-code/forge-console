@@ -19,10 +19,10 @@ import {
 } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { releaseRecordsSnapshotQueryKey } from "@/pages/release-records";
 import { useApplicationScopeStore } from "@/store/use-application-scope-store";
-import { useAuthStore } from "@/store/use-auth-store";
 import { toBuildReleaseInput } from "@/utils";
 
 import { BuildCreateDialog } from "./components/BuildCreateDialog";
@@ -64,9 +64,16 @@ export function BuildsPage({
   const storedApplicationId = useApplicationScopeStore((state) => state.applicationId);
   const setStoredApplicationId = useApplicationScopeStore((state) => state.setApplicationId);
   const initialApplicationId = searchParams.get("applicationId")?.trim() || storedApplicationId;
-  const session = useAuthStore((state) => state.session);
-  const canCreateBuild = Boolean(session?.capabilities.canCreateBuild);
-  const canCreateRelease = Boolean(session?.capabilities.canCreateRelease);
+  const { can, canAnywhere, canRelease } = usePermission();
+  const canCreateAnyBuild = canAnywhere("build:create");
+  const canCreateBuild = useCallback(
+    (build: BuildRunRecord) => can("build:create", build.applicationId),
+    [can],
+  );
+  const canCreateRelease = useCallback(
+    (build: BuildRunRecord) => canRelease(build.applicationId, build.environmentProtected),
+    [canRelease],
+  );
   const [filters, setFilters] = useState<BuildListFilters>({
     ...emptyBuildListFilters,
     applicationId: initialApplicationId,
@@ -214,7 +221,7 @@ export function BuildsPage({
                 </Button>
                 <Button
                   type="button"
-                  disabled={!canCreateBuild}
+                  disabled={!canCreateAnyBuild}
                   onClick={() => {
                     setBuildError("");
                     setIsCreateBuildDialogOpen(true);

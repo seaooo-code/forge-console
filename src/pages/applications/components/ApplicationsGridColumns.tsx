@@ -3,6 +3,7 @@ import { Activity, ArchiveX, Smartphone, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { Permission } from "@/types/auth";
 
 import { applicationStatusClass } from "../constants";
 import type { HostApplication } from "../types";
@@ -79,18 +80,20 @@ function OwnerAvatar({ name, src }: { name: string; src: string }) {
 }
 
 function ActionsCell({
-  canManage,
+  can,
   data,
   onConfigureApplication,
   onDeleteApplication,
   onUpdateApplicationStatus,
 }: ICellRendererParams<HostApplication> & {
-  canManage?: boolean;
+  can?: (permission: Permission, applicationId?: string) => boolean;
   onConfigureApplication?: (applicationSlug: string) => void;
   onDeleteApplication?: (application: HostApplication) => void;
   onUpdateApplicationStatus?: (application: HostApplication) => void;
 }) {
   const isOffline = data?.status === "已下线";
+  const canUpdateStatus = Boolean(data && can?.("application:status", data.id));
+  const canDelete = Boolean(data && can?.("application:delete", data.id));
   const StatusActionIcon = isOffline ? Activity : ArchiveX;
 
   return (
@@ -113,7 +116,7 @@ function ActionsCell({
       <Button
         variant="link"
         type="button"
-        disabled={!canManage}
+        disabled={!canUpdateStatus}
         className={cn(
           "h-auto gap-1 p-0 text-xs disabled:text-muted-foreground",
           isOffline
@@ -132,7 +135,7 @@ function ActionsCell({
       <Button
         variant="link"
         type="button"
-        disabled={!canManage}
+        disabled={!canDelete}
         className="h-auto gap-1 p-0 text-destructive text-xs hover:text-destructive/80 disabled:text-muted-foreground"
         onClick={() => {
           if (data) {
@@ -148,14 +151,15 @@ function ActionsCell({
 }
 
 export type BuildApplicationColumnDefsOptions = {
-  canManageApplications: boolean;
+  /** 按应用判断权限，见 usePermission。 */
+  can: (permission: Permission, applicationId?: string) => boolean;
   onConfigureApplication: (applicationSlug: string) => void;
   onRequestDeleteApplication: (application: HostApplication) => void;
   onRequestUpdateApplicationStatus: (application: HostApplication) => void;
 };
 
 export function buildApplicationColumnDefs({
-  canManageApplications,
+  can,
   onConfigureApplication,
   onRequestDeleteApplication,
   onRequestUpdateApplicationStatus,
@@ -209,7 +213,7 @@ export function buildApplicationColumnDefs({
     {
       cellRenderer: ActionsCell,
       cellRendererParams: {
-        canManage: canManageApplications,
+        can,
         onConfigureApplication,
         onDeleteApplication: onRequestDeleteApplication,
         onUpdateApplicationStatus: onRequestUpdateApplicationStatus,

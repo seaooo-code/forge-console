@@ -16,10 +16,10 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { usePagination } from "@/hooks/use-pagination";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { applicationsRootQueryKey } from "@/pages/applications";
 import { useApplicationScopeStore } from "@/store/use-application-scope-store";
-import { useAuthStore } from "@/store/use-auth-store";
 
 import {
   deleteModule,
@@ -42,8 +42,8 @@ export function ModulesPage({ onCreateModule, onEditModule, onOpenModule }: Modu
   const storedApplicationId = useApplicationScopeStore((state) => state.applicationId);
   const setStoredApplicationId = useApplicationScopeStore((state) => state.setApplicationId);
   const initialApplicationId = searchParams.get("applicationId")?.trim() || storedApplicationId;
-  const session = useAuthStore((state) => state.session);
-  const canManageModules = Boolean(session?.capabilities.canManageModules);
+  const { can, canAnywhere } = usePermission();
+  const canCreateModule = canAnywhere("module:create");
   const [filters, setFilters] = useState<ModuleListFilters>({
     applicationId: initialApplicationId,
     keyword: "",
@@ -87,11 +87,11 @@ export function ModulesPage({ onCreateModule, onEditModule, onOpenModule }: Modu
   const columnDefs = useMemo(
     () =>
       buildModuleColumns({
-        canManageModules,
+        can,
         onDeleteModule: setDeleteTarget,
         onEditModule,
       }),
-    [canManageModules, onEditModule],
+    [can, onEditModule],
   );
 
   const modules = snapshot?.modules ?? [];
@@ -138,7 +138,7 @@ export function ModulesPage({ onCreateModule, onEditModule, onOpenModule }: Modu
             >
               <RefreshCw className={cn(isFetching && "animate-spin")} />
             </Button>
-            <Button disabled={!canManageModules} onClick={onCreateModule}>
+            <Button disabled={!canCreateModule} onClick={onCreateModule}>
               <Plus />
               新建模块
             </Button>

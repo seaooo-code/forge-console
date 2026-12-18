@@ -6,14 +6,11 @@ import {
   applicationStatusLabelByCode,
 } from "../constants";
 import type {
-  ApplicationCapabilities,
   ApplicationDeleteCheck,
   ApplicationDetail,
   ApplicationEnvironmentRecord,
   ApplicationListFilters,
   ApplicationListRequest,
-  ApplicationMemberInput,
-  ApplicationMemberRecord,
   ApplicationMutationInput,
   ApplicationOptions,
   ApplicationsSnapshot,
@@ -39,8 +36,6 @@ export type ApplicationDetailAPIResponse = {
 type ApplicationAPIRecord = APISchemas["Application"];
 
 type ApplicationDetailRawAPIResponse = APISchemas["ApplicationDetailResponse"];
-
-type ApplicationMemberAPIResponse = APISchemas["ApplicationMember"];
 
 type ApplicationAPIErrorPayload = Partial<APISchemas["ErrorResponse"]>;
 
@@ -179,51 +174,6 @@ export async function deleteApplication(applicationSlug: string): Promise<void> 
   });
 }
 
-export async function upsertApplicationMember(
-  applicationSlug: string,
-  input: ApplicationMemberInput,
-): Promise<ApplicationMemberRecord> {
-  const payload = await fetchJSON<ApplicationMemberAPIResponse>(
-    `/api/v1/applications/${encodeURIComponent(applicationSlug)}/members`,
-    {
-      body: JSON.stringify(input),
-      method: "POST",
-    },
-  );
-  return normalizeApplicationMember(payload);
-}
-
-export async function updateApplicationMemberRole(
-  applicationSlug: string,
-  userId: string,
-  role: APISchemas["ApplicationMemberRoleUpdateRequest"]["role"],
-): Promise<ApplicationMemberRecord> {
-  const payload = await fetchJSON<ApplicationMemberAPIResponse>(
-    `/api/v1/applications/${encodeURIComponent(applicationSlug)}/members/${encodeURIComponent(
-      userId,
-    )}`,
-    {
-      body: JSON.stringify({ role } satisfies APISchemas["ApplicationMemberRoleUpdateRequest"]),
-      method: "PATCH",
-    },
-  );
-  return normalizeApplicationMember(payload);
-}
-
-export async function deleteApplicationMember(
-  applicationSlug: string,
-  userId: string,
-): Promise<void> {
-  await fetchJSON<void>(
-    `/api/v1/applications/${encodeURIComponent(applicationSlug)}/members/${encodeURIComponent(
-      userId,
-    )}`,
-    {
-      method: "DELETE",
-    },
-  );
-}
-
 function buildAPIErrorMessage(path: string, status: number, payload?: ApplicationAPIErrorPayload) {
   if (payload?.feishuMsg) {
     return payload.feishuCode
@@ -293,22 +243,7 @@ function normalizeApplication(application: ApplicationAPIRecord): HostApplicatio
 function normalizeApplicationDetail(detail: APISchemas["ApplicationDetail"]): ApplicationDetail {
   return {
     ...detail,
-    capabilities: normalizeApplicationCapabilities(detail.capabilities),
     environments: detail.environments.map(normalizeApplicationEnvironment),
-    members: detail.members.map(normalizeApplicationMember),
-  };
-}
-
-function normalizeApplicationCapabilities(
-  capabilities?: Partial<ApplicationCapabilities>,
-): ApplicationCapabilities {
-  return {
-    canCreateBuild: Boolean(capabilities?.canCreateBuild),
-    canEditApplication: Boolean(capabilities?.canEditApplication),
-    canManageMembers: Boolean(capabilities?.canManageMembers),
-    canManageTestPlans: Boolean(capabilities?.canManageTestPlans),
-    canRelease: Boolean(capabilities?.canRelease),
-    canUpdateStatus: Boolean(capabilities?.canUpdateStatus),
   };
 }
 
@@ -319,17 +254,6 @@ function normalizeApplicationEnvironment(
     ...environment,
     status: applicationEnvironmentStatusLabelByCode[environment.status],
     updatedAt: formatUpdatedAt(environment.updatedAt),
-  };
-}
-
-function normalizeApplicationMember(member: ApplicationMemberRecord): ApplicationMemberRecord {
-  return {
-    avatarUrl: member.avatarUrl || "",
-    email: member.email || "",
-    id: member.id || member.userId,
-    name: member.name || member.userId,
-    role: member.role,
-    userId: member.userId || member.id,
   };
 }
 

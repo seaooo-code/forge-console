@@ -8,7 +8,7 @@ import { ListHeader, SummaryStats } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useAuthStore } from "@/store/use-auth-store";
+import { usePermission } from "@/hooks/use-permission";
 
 import {
   CodeSourceAPIError,
@@ -41,8 +41,7 @@ import {
 
 export function CodeSourcesPage() {
   const queryClient = useQueryClient();
-  const session = useAuthStore((state) => state.session);
-  const canManage = Boolean(session?.capabilities.canManageCodeSources);
+  const canManage = usePermission().can("code_source:manage");
   const appsQuery = useQuery({
     queryFn: fetchCodeSourcesSnapshot,
     queryKey: codeSourcesSnapshotQueryKey,
