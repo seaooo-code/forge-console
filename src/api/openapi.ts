@@ -4872,10 +4872,10 @@ export interface components {
             branch: string;
             /**
              * Format: int64
-             * @description Build number within the module.
+             * @description Build number within the module; 0 while waiting for a build.
              */
             buildNumber: number;
-            /** @description Current build record UUID. */
+            /** @description Current build record UUID. Empty when a follow item is waiting for the first succeeded build of its branch; the build fields below are then empty or zero, and members keep getting the normal release of this module. */
             buildRecordId: string;
             /** @description Commit author name; empty for older builds. */
             commitAuthorName: string;

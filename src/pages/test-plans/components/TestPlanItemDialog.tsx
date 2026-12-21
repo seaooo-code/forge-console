@@ -162,9 +162,11 @@ export function TestPlanItemDialog({
           <Field
             label="构建"
             hint={
-              mode === "follow"
-                ? "该分支在这个环境下有新的成功构建时，条目自动换成新构建。"
-                : "构建固定不变，用于回归或复测某一次构建。"
+              mode === "pinned"
+                ? "构建固定不变，用于回归或复测某一次构建。"
+                : branch.trim() && !isFetchingBuilds && branchBuilds.length === 0
+                  ? "这个分支在该环境下还没有成功的构建。保存后条目显示「等待构建」，可以在详情里立即构建，构建成功后自动填上。"
+                  : "该分支在这个环境下有新的成功构建时，条目自动换成新构建。"
             }
           >
             <Controller

@@ -21,6 +21,7 @@ import {
   deleteMyTestAccount,
   fetchMyTestAccounts,
   saveMyTestAccount,
+  type TestAccountRecord,
   testAccountsQueryKey,
 } from "../api";
 import type { TestAccountFormState } from "../types";
@@ -29,6 +30,10 @@ type TestAccountsDialogProps = {
   defaultEnvironment?: string;
   isOpen: boolean;
   onClose: () => void;
+  /** 保存成功后回调，例如从提测单里打开时保存完直接加入。 */
+  onSaved?: (account: TestAccountRecord) => void;
+  /** 主按钮文案，默认「保存账号」。 */
+  submitLabel?: string;
 };
 
 const userIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
@@ -41,6 +46,8 @@ export function TestAccountsDialog({
   defaultEnvironment = "",
   isOpen,
   onClose,
+  onSaved,
+  submitLabel = "保存账号",
 }: TestAccountsDialogProps) {
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
@@ -85,10 +92,11 @@ export function TestAccountsDialog({
         userId: form.userId.trim(),
       }),
     onError: (cause) => setError(cause instanceof Error ? cause.message : "保存测试账号失败"),
-    onSuccess: (_, form) => {
+    onSuccess: (account, form) => {
       setError("");
       reset({ environment: form.environment, note: "", userId: "" });
       onChanged();
+      onSaved?.(account);
     },
   });
   const remove = useMutation({
@@ -189,7 +197,7 @@ export function TestAccountsDialog({
             完成
           </Button>
           <Button type="submit" loading={save.isPending}>
-            保存账号
+            {submitLabel}
           </Button>
         </ModalFooter>
       </form>

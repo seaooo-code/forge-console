@@ -1,5 +1,42 @@
 import type { TestPlanEventRecord } from "../api";
 import { testPlanEventLabels } from "../constants";
+import type { TestPlanMemberDraft } from "../types";
+
+const testPlanUserIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * 解析批量粘贴的成员。按换行、逗号、分号和空白切分：
+ * - 像 userId 的片段都是成员，所以「1001,1002」和每行一个都能识别；
+ * - 一行里第一个不像 userId 的片段起，到行尾是这一行最后一个成员的备注，例如「1001 测试同学 A」；
+ * - 一行以备注开头（前面没有 userId）时整行判为格式不对。
+ * 重复的 userId 只保留第一次。返回成员和格式不对的行号（从 1 开始）。
+ */
+export function parseTestPlanMembers(text: string) {
+  const members: TestPlanMemberDraft[] = [];
+  const invalidLines: number[] = [];
+  const seen = new Set<string>();
+  text.split(/\r?\n/).forEach((raw, index) => {
+    const tokens = raw.split(/[\s,，;；]+/).filter(Boolean);
+    if (tokens.length === 0) {
+      return;
+    }
+    const noteStart = tokens.findIndex((token) => !testPlanUserIdPattern.test(token));
+    const ids = noteStart === -1 ? tokens : tokens.slice(0, noteStart);
+    if (ids.length === 0) {
+      invalidLines.push(index + 1);
+      return;
+    }
+    const note = noteStart === -1 ? "" : tokens.slice(noteStart).join(" ").slice(0, 64);
+    ids.forEach((userId, position) => {
+      if (seen.has(userId)) {
+        return;
+      }
+      seen.add(userId);
+      members.push({ note: position === ids.length - 1 ? note : "", userId });
+    });
+  });
+  return { invalidLines, members };
+}
 
 export function formatDateTime(value: string) {
   if (!value) {

@@ -22,6 +22,11 @@ export type TestPlanItemFormState = {
 };
 
 export type TestPlanMemberFormState = {
+  /** 每行一个成员：userId，后面可以跟空格、逗号或制表符再写备注。 */
+  text: string;
+};
+
+export type TestPlanMemberDraft = {
   userId: string;
   note: string;
 };

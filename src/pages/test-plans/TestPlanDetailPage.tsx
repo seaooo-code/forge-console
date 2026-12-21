@@ -1,12 +1,24 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { ExternalLink, LogIn, LogOut, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import {
+  ExternalLink,
+  Hammer,
+  Link2,
+  LogIn,
+  LogOut,
+  Pencil,
+  Plus,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { createBuild } from "@/api/builds";
 import { CommitInline } from "@/components/common/CommitInfo";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { PageErrorState, PageHeader, PageSkeleton, SectionCard } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { fetchAllReleaseRecordsSnapshot, releaseRecordsAllQueryKey } from "@/pages/release-records";
 import { toCommitDetail } from "@/utils";
@@ -53,14 +65,30 @@ type DialogState =
   | { kind: "member" }
   | { kind: "settings" }
   | { kind: "close" }
-  | { kind: "accounts" }
+  /** joinAfterSave：从「添加测试账号并加入」打开时，保存账号后直接加入这张提测单。 */
+  | { kind: "accounts"; joinAfterSave?: boolean }
   | null;
+
+/** 有条目在等分支第一次构建时，详情按这个间隔刷新，构建成功后条目自动显示新构建。 */
+const pendingBuildRefetchMs = 10_000;
 
 export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPageProps) {
   const { data, error, isPending, refetch } = useQuery({
     queryFn: () => fetchTestPlanDetail(id),
     queryKey: testPlanDetailQueryKey(id),
+    refetchInterval: (query) =>
+      query.state.data?.testPlan.status === "open" &&
+      query.state.data.items.some((item) => !item.buildRecordId)
+        ? pendingBuildRefetchMs
+        : false,
   });
+  const { can } = usePermission();
+  const [buildingModuleId, setBuildingModuleId] = useState("");
+  // 本次打开页面后已经为哪些条目发起过构建（模块 ID → 构建 ID），避免重复点击排多次构建。
+  const [launchedBuilds, setLaunchedBuilds] = useState<Record<string, string>>({});
+  const [buildNotice, setBuildNotice] = useState<{ buildId: string; text: string } | null>(null);
+  const [buildError, setBuildError] = useState("");
+  const [linkCopied, setLinkCopied] = useState(false);
   const { data: myAccounts = [] } = useQuery({
     queryFn: data ? fetchMyTestAccounts : skipToken,
     queryKey: testAccountsQueryKey,
@@ -124,7 +152,41 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
   const myJoinedAccounts = myAccountsHere.filter((account) => memberIds.has(account.userId));
   const myPendingAccounts = myAccountsHere.filter((account) => !memberIds.has(account.userId));
   // 弹窗里的错误只在对应弹窗打开时显示，避免和页面顶部的错误重复。
-  const pageError = dialog ? "" : action.error;
+  const pageError = dialog ? "" : action.error || buildError;
+  const canBuild = can("build:create", plan.applicationId);
+  const joinLink = `${window.location.origin}/test-plans/${encodeURIComponent(plan.id)}`;
+
+  const copyJoinLink = async () => {
+    try {
+      await navigator.clipboard.writeText(joinLink);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setBuildError(`复制失败，请手动复制：${joinLink}`);
+    }
+  };
+
+  const buildNow = async (item: TestPlanItemRecord) => {
+    setBuildError("");
+    setBuildNotice(null);
+    setBuildingModuleId(item.moduleId);
+    try {
+      const created = await createBuild({
+        branch: item.branch,
+        environment: plan.environment,
+        moduleId: item.moduleId,
+      });
+      setLaunchedBuilds((current) => ({ ...current, [item.moduleId]: created.id }));
+      setBuildNotice({
+        buildId: created.id,
+        text: `已为 ${item.moduleName} 的 ${item.branch} 发起构建 #${created.number}，成功后条目自动填上。`,
+      });
+    } catch (cause) {
+      setBuildError(cause instanceof Error ? cause.message : "发起构建失败，请稍后重试");
+    } finally {
+      setBuildingModuleId("");
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -149,6 +211,10 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
         actions={
           isOpen ? (
             <>
+              <Button variant="outline" onClick={() => void copyJoinLink()}>
+                <Link2 className="size-4" />
+                {linkCopied ? "已复制" : "复制加入链接"}
+              </Button>
               {myJoinedAccounts.length > 0 ? (
                 <Button
                   variant="outline"
@@ -168,7 +234,7 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
                 disabled={action.isPending}
                 onClick={() => {
                   if (myPendingAccounts.length === 0) {
-                    setDialog({ kind: "accounts" });
+                    setDialog({ joinAfterSave: true, kind: "accounts" });
                     return;
                   }
                   void action.run((resolveConflicts) =>
@@ -180,7 +246,7 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
                 }}
               >
                 <LogIn className="size-4" />
-                {myPendingAccounts.length > 0 ? "用我的测试账号加入" : "添加我的测试账号"}
+                {myPendingAccounts.length > 0 ? "用我的测试账号加入" : "添加测试账号并加入"}
               </Button>
               <Button variant="outline" onClick={() => setDialog({ kind: "settings" })}>
                 <Pencil className="size-4" />
@@ -218,6 +284,29 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
             <Button variant="link" className="h-auto p-0 text-xs" onClick={action.clearNotice}>
               知道了
             </Button>
+          </div>
+        </Alert>
+      ) : null}
+      {buildNotice ? (
+        <Alert variant="info">
+          <div className="flex items-start justify-between gap-3">
+            <span>{buildNotice.text}</span>
+            <div className="flex shrink-0 gap-3">
+              <Button
+                variant="link"
+                className="h-auto p-0 text-xs"
+                onClick={() => onOpenBuild(buildNotice.buildId)}
+              >
+                查看构建
+              </Button>
+              <Button
+                variant="link"
+                className="h-auto p-0 text-xs"
+                onClick={() => setBuildNotice(null)}
+              >
+                知道了
+              </Button>
+            </div>
           </div>
         </Alert>
       ) : null}
@@ -260,24 +349,58 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
                 <span className="rounded bg-background px-1.5 py-0.5 text-muted-foreground text-xs">
                   {testPlanItemModeLabels[item.mode]}
                 </span>
-                <Button
-                  variant="link"
-                  className="h-auto p-0 text-xs"
-                  onClick={() => onOpenBuild(item.buildRecordId)}
-                >
-                  #{item.buildNumber}
-                </Button>
-                <CommitInline
-                  className="max-w-80"
-                  commit={toCommitDetail({
-                    authorName: item.commitAuthorName,
-                    committedAt: item.committedAt,
-                    repositoryWebUrl: item.repositoryWebUrl,
-                    sha: item.commitSha,
-                    title: item.commitTitle,
-                  })}
-                />
-                <span className="text-muted-foreground text-xs">{item.runtimeVersion}</span>
+                {item.buildRecordId ? (
+                  <>
+                    <Button
+                      variant="link"
+                      className="h-auto p-0 text-xs"
+                      onClick={() => onOpenBuild(item.buildRecordId)}
+                    >
+                      #{item.buildNumber}
+                    </Button>
+                    <CommitInline
+                      className="max-w-80"
+                      commit={toCommitDetail({
+                        authorName: item.commitAuthorName,
+                        committedAt: item.committedAt,
+                        repositoryWebUrl: item.repositoryWebUrl,
+                        sha: item.commitSha,
+                        title: item.commitTitle,
+                      })}
+                    />
+                    <span className="text-muted-foreground text-xs">{item.runtimeVersion}</span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="rounded bg-warning/14 px-1.5 py-0.5 text-warning-foreground text-xs dark:text-warning"
+                      title="分支在该环境还没有成功的构建，构建成功后自动填上；期间成员拿正常发布"
+                    >
+                      等待构建
+                    </span>
+                    {launchedBuilds[item.moduleId] ? (
+                      <Button
+                        variant="link"
+                        className="h-auto p-0 text-xs"
+                        onClick={() => onOpenBuild(launchedBuilds[item.moduleId])}
+                      >
+                        已发起构建
+                      </Button>
+                    ) : isOpen && canBuild ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7"
+                        loading={buildingModuleId === item.moduleId}
+                        disabled={Boolean(buildingModuleId)}
+                        onClick={() => void buildNow(item)}
+                      >
+                        <Hammer className="size-3.5" />
+                        立即构建
+                      </Button>
+                    ) : null}
+                  </>
+                )}
                 <span className="ml-auto text-faint text-xs">
                   {item.updatedBy || "自动更新"} · {formatDateTime(item.updatedAt)}
                 </span>
@@ -304,7 +427,9 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
                     </Button>
                   </div>
                 ) : null}
-                <TestPlanItemOnlineDiff item={item} online={onlineFull(item)} />
+                {item.buildRecordId ? (
+                  <TestPlanItemOnlineDiff item={item} online={onlineFull(item)} />
+                ) : null}
               </div>
             ))}
           </div>
@@ -401,13 +526,9 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
         isOpen={dialog?.kind === "member"}
         isPending={action.isPending}
         onClose={closeDialog}
-        onSubmit={(form) =>
+        onSubmit={(drafts) =>
           void action.run(
-            (resolveConflicts) =>
-              addTestPlanMembers(id, {
-                members: [{ note: form.note.trim(), userId: form.userId.trim() }],
-                resolveConflicts,
-              }),
+            (resolveConflicts) => addTestPlanMembers(id, { members: drafts, resolveConflicts }),
             closeDialog,
           )
         }
@@ -442,6 +563,22 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
         defaultEnvironment={plan.environment}
         isOpen={dialog?.kind === "accounts"}
         onClose={closeDialog}
+        onSaved={(account) => {
+          if (
+            dialog?.kind !== "accounts" ||
+            !dialog.joinAfterSave ||
+            account.environment !== plan.environment
+          ) {
+            return;
+          }
+          setDialog(null);
+          void action.run((resolveConflicts) =>
+            joinTestPlan(id, { resolveConflicts, userIds: [account.userId] }),
+          );
+        }}
+        submitLabel={
+          dialog?.kind === "accounts" && dialog.joinAfterSave ? "保存并加入" : "保存账号"
+        }
       />
       <TestPlanConflictDialog
         conflicts={action.pendingConflict?.conflicts ?? null}
