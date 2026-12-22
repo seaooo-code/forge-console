@@ -6,6 +6,7 @@ import {
   type TestPlanDetail,
   type TestPlanMemberConflict,
   type TestPlanMutationResult,
+  type TestPlanRef,
   testPlanDetailQueryKey,
   testPlansRootQueryKey,
 } from "../api";
@@ -28,6 +29,8 @@ export function useTestPlanAction(planId: string) {
   const queryClient = useQueryClient();
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState("");
+  // 分支被占用时占用它的提测单，错误提示里给出跳转。
+  const [errorPlan, setErrorPlan] = useState<TestPlanRef | null>(null);
   const [notice, setNotice] = useState("");
   const [pendingConflict, setPendingConflict] = useState<PendingConflict | null>(null);
 
@@ -48,6 +51,7 @@ export function useTestPlanAction(planId: string) {
     onDone?: () => void,
   ) => {
     setError("");
+    setErrorPlan(null);
     setIsPending(true);
     try {
       finish(await action(resolveConflicts));
@@ -59,6 +63,7 @@ export function useTestPlanAction(planId: string) {
         setPendingConflict({ action, conflicts, onDone });
       } else {
         setError(cause instanceof Error ? cause.message : "操作失败，请稍后重试");
+        setErrorPlan(cause instanceof TestPlanAPIError ? cause.branchInUseBy : null);
       }
       return false;
     } finally {
@@ -68,10 +73,14 @@ export function useTestPlanAction(planId: string) {
 
   return {
     error,
+    errorPlan,
     isPending,
     notice,
     pendingConflict,
-    clearError: () => setError(""),
+    clearError: () => {
+      setError("");
+      setErrorPlan(null);
+    },
     clearNotice: () => setNotice(""),
     run: (action: TestPlanAction, onDone?: () => void) => execute(action, false, onDone),
     cancelConflict: () => setPendingConflict(null),

@@ -18,6 +18,7 @@ import { fetchModuleDetailSnapshot, moduleDetailQueryKey } from "./api/modules-s
 import { CodeSourceProviderIcon } from "./components/CodeSourceProviderIcon";
 import { ModuleBuildDialog } from "./components/ModuleBuildDialog";
 import { ModuleBuildVariablesPanel } from "./components/ModuleBuildVariablesPanel";
+import { ModuleCIConfigPanel } from "./components/ModuleCIConfigPanel";
 import { ModuleWebhookPanel } from "./components/ModuleWebhookPanel";
 import { PublishedBuildsPanel } from "./components/PublishedBuildsPanel";
 import { buildModeLabels, codeSourceProviderLabels, kindClass, kindLabels } from "./constants";
@@ -179,6 +180,7 @@ export function ModuleDetailPage({
               />
             </Section>
             <ModuleWebhookPanel module={module} />
+            <ModuleCIConfigPanel module={module} />
             <Section title="模块关系">
               <DetailList
                 items={[

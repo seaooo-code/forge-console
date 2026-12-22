@@ -25,6 +25,13 @@ export class TestPlanAPIError extends Error {
     this.status = status;
   }
 
+  /** 分支已被另一张进行中的提测单占用时，返回那张提测单。 */
+  get branchInUseBy(): TestPlanRef | null {
+    return this.payload?.error === "test plan branch in use" && this.payload.testPlan?.id
+      ? this.payload.testPlan
+      : null;
+  }
+
   /** 写操作会造成成员冲突、且请求没有确认移出时，返回冲突清单。 */
   get memberConflicts(): TestPlanMemberConflict[] | null {
     return this.payload?.error === "test plan member conflict"

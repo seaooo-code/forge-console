@@ -89,12 +89,15 @@ export function ModuleWebhookPanel({ module }: { module: ModuleRecord }) {
   );
 }
 
-function CopyableValue({
+/** 带复制按钮的值；multiline 时按原样保留换行和缩进，用于展示配置片段。 */
+export function CopyableValue({
   label,
+  multiline = false,
   secret = false,
   value,
 }: {
   label: string;
+  multiline?: boolean;
   secret?: boolean;
   value: string;
 }) {
@@ -112,8 +115,20 @@ function CopyableValue({
   return (
     <div>
       <div className="mb-1 font-medium text-muted-foreground text-xs">{label}</div>
-      <div className="flex items-center gap-1 rounded-md bg-surface-2 px-3 py-1.5">
-        <code className="min-w-0 flex-1 break-all font-mono text-foreground text-xs">
+      <div
+        className={
+          multiline
+            ? "flex items-start gap-1 rounded-md bg-surface-2 px-3 py-2"
+            : "flex items-center gap-1 rounded-md bg-surface-2 px-3 py-1.5"
+        }
+      >
+        <code
+          className={
+            multiline
+              ? "min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-foreground text-xs leading-5"
+              : "min-w-0 flex-1 break-all font-mono text-foreground text-xs"
+          }
+        >
           {isVisible ? value : "•".repeat(Math.min(value.length, 24))}
         </code>
         {secret ? (

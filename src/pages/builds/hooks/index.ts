@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   buildsAllQueryKey,
@@ -20,7 +20,11 @@ import {
   buildLogsQueryKey,
   fetchBuildLogsAfter,
 } from "../api/builds-snapshot";
-import { buildLogsRefetchIntervalMs } from "../constants";
+import {
+  buildListRefetchIntervalMs,
+  buildLogsRefetchIntervalMs,
+  buildStatusLabels,
+} from "../constants";
 import type {
   ActiveFullReleaseTarget,
   BuildCreateResult,
@@ -28,7 +32,7 @@ import type {
   BuildLogState,
   BuildRunRecord,
 } from "../types";
-import { buildReleaseTargetKey } from "../utils";
+import { buildReleaseTargetKey, isLiveBuildStatus } from "../utils";
 
 export function useBuildsPageData(filters: BuildListFilters) {
   const { clampPage, page, pageSize, resetPage, setPage, setPageSize } = usePagination();
@@ -41,6 +45,11 @@ export function useBuildsPageData(filters: BuildListFilters) {
     placeholderData: keepPreviousData,
     queryFn: () => fetchBuildsSnapshot({ ...filters, page, pageSize }),
     queryKey: buildsSnapshotQueryKey({ ...filters, page, pageSize }),
+    // 当前页有排队或执行中的构建时轮询，构建结束后行状态自动更新。
+    refetchInterval: (query) =>
+      query.state.data?.builds.some((build) => isLiveBuildStatus(build.status))
+        ? buildListRefetchIntervalMs
+        : false,
   });
   const { data: overviewSnapshot } = useQuery({
     queryFn: () => fetchAllBuildsSnapshot({ applicationId: filters.applicationId }),
@@ -255,4 +264,46 @@ export function useBuildActions({
     retry,
     retryingBuildId,
   };
+}
+
+/**
+ * 构建结束提醒：本页看到某个构建从排队或执行中变为结束时回调一次。
+ * 页面在后台时把标题改成结果，回到页面后恢复，切走浏览器也能看到构建结束了。
+ */
+export function useBuildFinishedNotice(
+  builds: BuildRunRecord[] | undefined,
+  onFinished: (build: BuildRunRecord) => void,
+) {
+  const liveIdsRef = useRef<Set<string>>(new Set());
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
+
+  useEffect(() => {
+    if (!builds) {
+      return;
+    }
+    const finished = builds.filter(
+      (build) => liveIdsRef.current.has(build.id) && !isLiveBuildStatus(build.status),
+    );
+    liveIdsRef.current = new Set(
+      builds.filter((build) => isLiveBuildStatus(build.status)).map((build) => build.id),
+    );
+    for (const build of finished) {
+      onFinishedRef.current(build);
+    }
+    const last = finished.at(-1);
+    if (!last || !document.hidden) {
+      return;
+    }
+    const originalTitle = document.title;
+    document.title = `构建 #${last.number} ${buildStatusLabels[last.status]} · ${originalTitle}`;
+    const restore = () => {
+      if (!document.hidden) {
+        document.title = originalTitle;
+        document.removeEventListener("visibilitychange", restore);
+      }
+    };
+    document.addEventListener("visibilitychange", restore);
+    return () => document.removeEventListener("visibilitychange", restore);
+  }, [builds]);
 }

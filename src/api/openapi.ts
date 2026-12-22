@@ -3629,7 +3629,7 @@ export interface components {
             /** @description Disabled channels receive nothing. */
             enabled: boolean;
             /** @description Subscribed events. */
-            events: ("release.health_unhealthy" | "release.auto_deactivated")[];
+            events: ("release.health_unhealthy" | "release.auto_deactivated" | "role_request.created")[];
             /** @description Whether a signing secret is stored. */
             hasSecret: boolean;
             /** @description Channel id. */
@@ -3653,7 +3653,7 @@ export interface components {
             /** @description Whether the channel receives notifications. */
             enabled: boolean;
             /** @description Events to notify. At least one. */
-            events: ("release.health_unhealthy" | "release.auto_deactivated")[];
+            events: ("release.health_unhealthy" | "release.auto_deactivated" | "role_request.created")[];
             /** @description Display name, at most 64 characters. */
             name: string;
             /** @description Signing secret of the bot, if signature verification is enabled. Empty on update keeps the stored secret. */
@@ -3673,7 +3673,7 @@ export interface components {
             /** @description Whether the channel receives notifications. */
             enabled: boolean;
             /** @description Events to notify. At least one. */
-            events: ("release.health_unhealthy" | "release.auto_deactivated")[];
+            events: ("release.health_unhealthy" | "release.auto_deactivated" | "role_request.created")[];
             /** @description Display name, at most 64 characters. */
             name: string;
             /** @description Signing secret of the bot, if signature verification is enabled. Empty on update keeps the stored secret. */
@@ -3704,10 +3704,10 @@ export interface components {
              */
             createdAt: string;
             /**
-             * @description Subscribed event.
+             * @description Subscribed event. role_request.created fires when someone requests an application-scoped role of this application.
              * @enum {string}
              */
-            eventType: "release.health_unhealthy" | "release.auto_deactivated";
+            eventType: "release.health_unhealthy" | "release.auto_deactivated" | "role_request.created";
             /**
              * Format: int32
              * @description Delivery id.
@@ -6916,7 +6916,10 @@ export interface operations {
                 /** @description Optional base file SHA-256. When present, downloads the differential patch of this file against that base instead of the file itself. Use the url from the manifest file's patches instead of building it. */
                 patchBase?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Optional single bytes range to resume a download, for example bytes=1048576-. */
+                Range?: string;
+            };
             path: {
                 /** @description Application slug. */
                 applicationSlug: string;
@@ -6931,8 +6934,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Artifact file stream. */
+            /** @description Artifact file stream. Sent with Accept-Ranges: bytes and Cache-Control: private, max-age=31536000, immutable, because the URL contains the build id and its content never changes. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Part of the file, returned when the request has a single bytes Range header (bytes=0-99, bytes=100- or bytes=-500); Content-Range tells which part. Use it to resume an interrupted download. Multiple ranges are not supported and get the whole file. */
+            206: {
                 headers: {
                     [name: string]: unknown;
                 };

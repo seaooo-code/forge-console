@@ -1,6 +1,12 @@
 import { format, isValid, parseISO } from "date-fns";
 import { updateModule } from "../api/modules-snapshot";
-import { defaultForm, defaultModuleBuildConfig, maxAutoBuildBranches } from "../constants";
+import {
+  buildVariableKeyPattern,
+  defaultForm,
+  defaultModuleBuildConfig,
+  maxAutoBuildBranches,
+  reservedBuildVariablePrefix,
+} from "../constants";
 import type {
   BuildAdapter,
   ModuleBuildConfig,
@@ -257,4 +263,41 @@ export function formatDateTime(value: string | undefined) {
 
   const date = parseISO(value);
   return isValid(date) ? format(date, "yyyy-MM-dd HH:mm:ss") : value;
+}
+
+/**
+ * 解析批量粘贴的构建变量，格式同 .env：每行 KEY=VALUE，# 开头的行和空行忽略，
+ * 可选的 export 前缀会去掉，值两端成对的单引号或双引号会去掉。重复的 key 以最后一行为准。
+ * 返回变量和格式不对的行（行号从 1 开始，附原因）。
+ */
+export function parseBuildVariablesText(text: string) {
+  const variables = new Map<string, string>();
+  const invalid: { line: number; reason: string }[] = [];
+  text.split(/\r?\n/).forEach((raw, index) => {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) {
+      return;
+    }
+    const body = line.startsWith("export ") ? line.slice(7).trim() : line;
+    const separator = body.indexOf("=");
+    if (separator <= 0) {
+      invalid.push({ line: index + 1, reason: "缺少 =" });
+      return;
+    }
+    const key = body.slice(0, separator).trim();
+    let value = body.slice(separator + 1).trim();
+    if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) {
+      value = value.slice(1, -1);
+    }
+    if (!buildVariableKeyPattern.test(key)) {
+      invalid.push({ line: index + 1, reason: "key 需以大写字母开头，只含大写字母、数字和下划线" });
+      return;
+    }
+    if (key.startsWith(reservedBuildVariablePrefix)) {
+      invalid.push({ line: index + 1, reason: `${reservedBuildVariablePrefix} 前缀由平台保留` });
+      return;
+    }
+    variables.set(key, value);
+  });
+  return { invalid, variables: [...variables].map(([key, value]) => ({ key, value })) };
 }

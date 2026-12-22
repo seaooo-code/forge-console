@@ -372,7 +372,8 @@ function ModuleCreateRoute() {
     <ModuleCreatePage
       onBack={() => navigate("/modules")}
       onOpenCodeSources={() => navigate("/code-sources")}
-      onSaved={() => navigate("/modules")}
+      // 新建后直接进入模块详情：webhook 地址和构建入口都在详情页。
+      onSaved={(moduleId: string) => navigate(`/modules/${encodeURIComponent(moduleId)}`)}
     />
   );
 }
@@ -437,6 +438,9 @@ function BuildsRoute() {
       onOpenEnvironment={(environmentId: string) =>
         navigate(`/environments/${encodeURIComponent(environmentId)}/edit`)
       }
+      onOpenRelease={(releaseId: string) =>
+        navigate(`/release-records/${encodeURIComponent(releaseId)}`)
+      }
       onOpenStorage={(storageId: string) =>
         navigate(`/storage/${encodeURIComponent(storageId)}/edit`)
       }
@@ -467,6 +471,7 @@ function TestPlanDetailRoute() {
       id={testPlanId}
       onBack={() => navigate("/test-plans")}
       onOpenBuild={(buildId: string) => navigate(`/builds/${encodeURIComponent(buildId)}`)}
+      onOpenTestPlan={(id: string) => navigate(`/test-plans/${encodeURIComponent(id)}`)}
     />
   );
 }

@@ -58,6 +58,7 @@ type TestPlanDetailPageProps = {
   id: string;
   onBack: () => void;
   onOpenBuild: (buildId: string) => void;
+  onOpenTestPlan: (id: string) => void;
 };
 
 type DialogState =
@@ -72,7 +73,12 @@ type DialogState =
 /** 有条目在等分支第一次构建时，详情按这个间隔刷新，构建成功后条目自动显示新构建。 */
 const pendingBuildRefetchMs = 10_000;
 
-export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPageProps) {
+export function TestPlanDetailPage({
+  id,
+  onBack,
+  onOpenBuild,
+  onOpenTestPlan,
+}: TestPlanDetailPageProps) {
   const { data, error, isPending, refetch } = useQuery({
     queryFn: () => fetchTestPlanDetail(id),
     queryKey: testPlanDetailQueryKey(id),
@@ -503,6 +509,8 @@ export function TestPlanDetailPage({ id, onBack, onOpenBuild }: TestPlanDetailPa
         applicationId={plan.applicationId}
         environment={plan.environment}
         error={dialog?.kind === "item" ? action.error : ""}
+        errorPlan={dialog?.kind === "item" ? action.errorPlan : null}
+        onOpenTestPlan={onOpenTestPlan}
         isOpen={dialog?.kind === "item"}
         isPending={action.isPending}
         item={dialog?.kind === "item" ? dialog.item : null}

@@ -5,6 +5,7 @@ import {
   applicationStatusCodes,
   notificationEventAutoDeactivated,
   notificationEventHealthUnhealthy,
+  notificationEventRoleRequestCreated,
 } from "../constants";
 import type {
   ApplicationDetail,
@@ -131,7 +132,7 @@ export function formatMinuteTime(value: string) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** 通道转成表单初值。新建时默认订阅两类事件并启用；Webhook 和密钥不回显，留空表示沿用。 */
+/** 通道转成表单初值。新建时默认订阅全部事件并启用；Webhook 和密钥不回显，留空表示沿用。 */
 export function toNotificationFormState(
   channel: NotificationChannel | null,
 ): NotificationFormState {
@@ -139,6 +140,7 @@ export function toNotificationFormState(
     autoDeactivated: channel ? channel.events.includes(notificationEventAutoDeactivated) : true,
     enabled: channel?.enabled ?? true,
     name: channel?.name ?? "",
+    roleRequest: channel ? channel.events.includes(notificationEventRoleRequestCreated) : true,
     secret: "",
     unhealthy: channel ? channel.events.includes(notificationEventHealthUnhealthy) : true,
     webhookUrl: "",
@@ -152,6 +154,9 @@ export function notificationEventsFromForm(form: NotificationFormState): Notific
   }
   if (form.autoDeactivated) {
     events.push(notificationEventAutoDeactivated);
+  }
+  if (form.roleRequest) {
+    events.push(notificationEventRoleRequestCreated);
   }
   return events;
 }

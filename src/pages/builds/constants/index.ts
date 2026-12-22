@@ -50,3 +50,5 @@ export const repositoryProviderLabels: Record<BuildRecordDetail["repositoryProvi
 export const buildDetailRefetchIntervalMs = 5000;
 
 export const buildLogsRefetchIntervalMs = 2000;
+/** 构建列表有排队或执行中的构建时的轮询间隔。 */
+export const buildListRefetchIntervalMs = 5000;

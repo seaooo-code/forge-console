@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import type { TestPlanItemRecord } from "../api";
+import type { TestPlanItemRecord, TestPlanRef } from "../api";
 import { testPlanItemModeLabels } from "../constants";
 import type { TestPlanItemFormState } from "../types";
 import { shortSha } from "../utils";
@@ -27,6 +27,9 @@ type TestPlanItemDialogProps = {
   applicationId: string;
   environment: string;
   error: string;
+  /** 分支被占用时，占用它的提测单；给出跳转入口。 */
+  errorPlan?: TestPlanRef | null;
+  onOpenTestPlan?: (id: string) => void;
   /** 编辑已有条目时传入；新增时为空。 */
   item: TestPlanItemRecord | null;
   isOpen: boolean;
@@ -41,6 +44,8 @@ export function TestPlanItemDialog({
   applicationId,
   environment,
   error,
+  errorPlan,
+  onOpenTestPlan,
   item,
   isOpen,
   isPending,
@@ -221,7 +226,23 @@ export function TestPlanItemDialog({
               />
             </Field>
           ) : null}
-          {error ? <Alert variant="danger">{error}</Alert> : null}
+          {error ? (
+            <Alert variant="danger">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {error}
+                {errorPlan && onOpenTestPlan ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0 text-xs"
+                    onClick={() => onOpenTestPlan(errorPlan.id)}
+                  >
+                    打开「{errorPlan.name}」
+                  </Button>
+                ) : null}
+              </span>
+            </Alert>
+          ) : null}
         </div>
         <ModalFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>

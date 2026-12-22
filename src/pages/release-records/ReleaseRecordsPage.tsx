@@ -235,11 +235,11 @@ export function ReleaseRecordsPage({
           setReleaseSuccess("");
 
           try {
-            const releaseCreatedAt = await createBuildRelease(
-              toBuildReleaseInput(form.buildRecordId, form),
-            );
-            setReleaseSuccess(`发布已生效：${releaseCreatedAt}`);
+            const created = await createBuildRelease(toBuildReleaseInput(form.buildRecordId, form));
+            setReleaseSuccess(`发布已生效：${created.createdAt}`);
             setIsCreateReleaseDialogOpen(false);
+            // 直接打开新发布的详情，调比例、推进放量都在详情里做。
+            onSelectRelease(created.id);
             await queryClient.invalidateQueries({ queryKey: releaseRecordsSnapshotQueryKey });
             await queryClient.invalidateQueries({ queryKey: buildsSnapshotQueryKey() });
           } catch (createError) {

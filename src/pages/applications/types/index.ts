@@ -153,6 +153,7 @@ export type NotificationFormState = {
   secret: string;
   unhealthy: boolean;
   autoDeactivated: boolean;
+  roleRequest: boolean;
   enabled: boolean;
 };
 

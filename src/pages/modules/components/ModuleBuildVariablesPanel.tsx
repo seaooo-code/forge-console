@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { ClipboardPaste, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Alert } from "@/components/ui/alert";
@@ -18,6 +18,7 @@ import { buildVariableSecretMask } from "../constants";
 import type { BuildVariableFormState, ModuleBuildVariable } from "../types";
 import { formatDateTime } from "../utils";
 import { BuildVariableDialog } from "./BuildVariableDialog";
+import { BuildVariablesPasteDialog } from "./BuildVariablesPasteDialog";
 
 const gridColumns =
   "xl:grid-cols-[minmax(160px,1fr)_130px_minmax(160px,1.2fr)_80px_110px_160px_110px]";
@@ -46,6 +47,7 @@ export function ModuleBuildVariablesPanel({
     variable: ModuleBuildVariable | null;
   }>({ isOpen: false, variable: null });
   const [submitError, setSubmitError] = useState("");
+  const [isPasteOpen, setIsPasteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ModuleBuildVariable | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -107,18 +109,30 @@ export function ModuleBuildVariablesPanel({
             构建时注入，环境专属值覆盖全部环境的同名变量；FORGE_ 前缀由平台保留
           </div>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!canManage || isForbidden}
-          onClick={() => {
-            setSubmitError("");
-            setDialogState({ isOpen: true, variable: null });
-          }}
-        >
-          <Plus className="size-3.5" />
-          新增变量
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!canManage || isForbidden}
+            onClick={() => setIsPasteOpen(true)}
+          >
+            <ClipboardPaste className="size-3.5" />
+            批量粘贴
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={!canManage || isForbidden}
+            onClick={() => {
+              setSubmitError("");
+              setDialogState({ isOpen: true, variable: null });
+            }}
+          >
+            <Plus className="size-3.5" />
+            新增变量
+          </Button>
+        </div>
       </div>
 
       {actionError ? (
@@ -244,6 +258,19 @@ export function ModuleBuildVariablesPanel({
           </div>
         </div>
       ) : null}
+
+      <BuildVariablesPasteDialog
+        environmentOptions={environmentOptions}
+        existingVariables={variables}
+        isOpen={isPasteOpen}
+        onClose={() => setIsPasteOpen(false)}
+        onSave={async (variable) => {
+          await upsertModuleBuildVariable(moduleId, variable);
+        }}
+        onDone={() =>
+          queryClient.invalidateQueries({ queryKey: moduleBuildVariablesQueryKey(moduleId) })
+        }
+      />
 
       <BuildVariableDialog
         environmentOptions={environmentOptions}

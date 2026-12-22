@@ -60,7 +60,8 @@ export function BuildReleaseDialog({
     defaultValues: {
       ...defaultReleaseRolloutForm,
       channel: "",
-      grayPercentage: 0,
+      // 比例灰度默认 1%：0% 等于没有放量，先给极少量用户验证。
+      grayPercentage: 1,
       releaseType: "full",
     },
   });
@@ -86,7 +87,7 @@ export function BuildReleaseDialog({
     reset({
       ...defaultReleaseRolloutForm,
       channel: "",
-      grayPercentage: 0,
+      grayPercentage: 1,
       releaseType: "full",
     });
   }, [isOpen, reset]);

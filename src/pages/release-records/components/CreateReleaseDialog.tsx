@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { CommitCard } from "@/components/common/CommitInfo";
 import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
@@ -32,7 +32,15 @@ import { ReleaseRuntimeVersionNotice } from "./ReleaseRuntimeVersionNotice";
 
 type CreateReleaseFormState = BuildReleaseFormState & {
   buildRecordId: string;
+  /** 只用来筛选构建，不随发布提交。 */
+  moduleId: string;
+  environment: string;
 };
+
+/** 同一模块、环境下最新的成功构建；buildOptions 按创建时间倒序，取第一个即可。 */
+function latestBuild(builds: BuildRunRecord[], moduleId: string, environment: string) {
+  return builds.find((build) => build.moduleId === moduleId && build.environment === environment);
+}
 
 type CreateReleaseDialogProps = {
   /** 模块 ID 到所属应用 slug 的映射，用来读取构建所属应用的发布渠道。 */
@@ -66,11 +74,39 @@ export function CreateReleaseDialog({
       ...defaultReleaseRolloutForm,
       buildRecordId: "",
       channel: "",
-      grayPercentage: 0,
+      environment: "",
+      grayPercentage: 1,
+      moduleId: "",
       releaseType: "full",
     },
   });
   const buildRecordId = watch("buildRecordId");
+  const moduleId = watch("moduleId");
+  const environment = watch("environment");
+  const moduleOptions = useMemo(
+    () => [...new Map(buildOptions.map((build) => [build.moduleId, build.module])).entries()],
+    [buildOptions],
+  );
+  const environmentOptions = useMemo(
+    () => [
+      // 构建记录的 version 字段是环境名称。
+      ...new Map(
+        buildOptions
+          .filter((build) => build.moduleId === moduleId)
+          .map((build) => [build.environment, build.version]),
+      ).entries(),
+    ],
+    [buildOptions, moduleId],
+  );
+
+  const filteredBuilds = buildOptions.filter(
+    (build) => build.moduleId === moduleId && build.environment === environment,
+  );
+  /** 换了模块或环境时自动选上最新的成功构建，渠道清空（换模块可能换了应用）。 */
+  const selectLatest = (nextModuleId: string, nextEnvironment: string) => {
+    setValue("buildRecordId", latestBuild(buildOptions, nextModuleId, nextEnvironment)?.id ?? "");
+    setValue("channel", "");
+  };
   const releaseType = watch("releaseType");
   const rolloutEnabled = releaseType === "gray" && watch("rolloutEnabled");
   const channel = watch("channel");
@@ -102,10 +138,23 @@ export function CreateReleaseDialog({
       ...defaultReleaseRolloutForm,
       buildRecordId: "",
       channel: "",
-      grayPercentage: 0,
+      environment: "",
+      grayPercentage: 1,
+      moduleId: "",
       releaseType: "full",
     });
   }, [isOpen, reset]);
+
+  // 构建列表加载好后，默认选中最近一次成功构建所在的模块和环境，以及那次构建。
+  useEffect(() => {
+    if (!isOpen || moduleId || buildOptions.length === 0) {
+      return;
+    }
+    const [newest] = buildOptions;
+    setValue("moduleId", newest.moduleId);
+    setValue("environment", newest.environment);
+    setValue("buildRecordId", newest.id);
+  }, [buildOptions, isOpen, moduleId, setValue]);
 
   if (!isOpen) {
     return null;
@@ -125,10 +174,76 @@ export function CreateReleaseDialog({
           title="新建发布"
           titleId="release-create-dialog-title"
           descriptionId="release-create-dialog-description"
-          description="选择已成功的构建记录并配置发布类型，提交后会更新访问路由指向。"
+          description="选择模块和环境后默认带出最新的成功构建，也可以换成更早的构建。"
         />
 
         <DrawerBody className="space-y-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="模块" required>
+              <Controller
+                control={control}
+                name="moduleId"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    disabled={!hasBuildOptions}
+                    onValueChange={(value) => {
+                      // 默认值先于对应选项写入时，Radix Select 会回传一次空值，忽略它。
+                      if (!value) {
+                        return;
+                      }
+                      field.onChange(value);
+                      const nextEnvironment =
+                        buildOptions.find((build) => build.moduleId === value)?.environment ?? "";
+                      setValue("environment", nextEnvironment);
+                      selectLatest(value, nextEnvironment);
+                    }}
+                  >
+                    <SelectTrigger className="w-full" aria-label="模块">
+                      <SelectValue placeholder="选择模块" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {moduleOptions.map(([id, name]) => (
+                        <SelectItem key={id} value={id}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+            <Field label="环境" required>
+              <Controller
+                control={control}
+                name="environment"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    disabled={!moduleId}
+                    onValueChange={(value) => {
+                      if (!value) {
+                        return;
+                      }
+                      field.onChange(value);
+                      selectLatest(moduleId, value);
+                    }}
+                  >
+                    <SelectTrigger className="w-full" aria-label="环境">
+                      <SelectValue placeholder="选择环境" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {environmentOptions.map(([id, name]) => (
+                        <SelectItem key={id} value={id}>
+                          {name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+          </div>
           <Field
             label="构建记录"
             htmlFor="release-create-build"
@@ -142,8 +257,11 @@ export function CreateReleaseDialog({
               render={({ field }) => (
                 <Select
                   value={field.value}
-                  disabled={isBuildsFetching || !hasBuildOptions}
+                  disabled={isBuildsFetching || filteredBuilds.length === 0}
                   onValueChange={(value) => {
+                    if (!value) {
+                      return;
+                    }
                     field.onChange(value);
                     // 换了构建可能换了应用，已选的渠道不一定还存在。
                     setValue("channel", "");
@@ -161,9 +279,9 @@ export function CreateReleaseDialog({
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {buildOptions.map((build) => (
+                    {filteredBuilds.map((build) => (
                       <SelectItem key={build.id} value={build.id}>
-                        {build.createdAt} / {build.module} #{build.number} / {build.version}
+                        #{build.number} / {build.createdAt} / {build.branch}
                         {build.runtimeVersion ? ` / ${build.runtimeVersion}` : ""}
                         {build.commit.title ? ` / ${build.commit.title}` : ""}
                       </SelectItem>

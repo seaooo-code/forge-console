@@ -72,7 +72,8 @@ export function CreateApplicationGuide({
       title: "创建应用",
     },
     {
-      description: "在应用下添加模块，绑定代码仓库和构建方式，触发构建后按全量或灰度发布。",
+      description:
+        "先在「代码源」连接 GitLab 或 GitHub；再建通用模块，构建并发布到环境；最后建功能模块。功能模块构建时会注入同环境已发布的通用模块，所以通用模块要先发布。",
       done: false,
       title: "添加模块并发布",
     },

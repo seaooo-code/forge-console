@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useApplicationScopeStore } from "@/store/use-application-scope-store";
 
 import type { RoleRequestFormState } from "../types";
 
@@ -33,6 +34,7 @@ type RoleRequestDrawerProps = {
 /** 申请角色：应用级角色还要选应用；期限从审批通过时起算。 */
 export function RoleRequestDrawer({ onClose, onSubmitted }: RoleRequestDrawerProps) {
   const queryClient = useQueryClient();
+  const currentApplicationId = useApplicationScopeStore((state) => state.applicationId);
   const { data: roles = [] } = useQuery({ queryFn: fetchRoles, queryKey: rolesQueryKey });
   const { data: applications = [] } = useQuery({
     queryFn: fetchApplicationScopeOptions,
@@ -45,7 +47,13 @@ export function RoleRequestDrawer({ onClose, onSubmitted }: RoleRequestDrawerPro
     register,
     watch,
   } = useForm<RoleRequestFormState>({
-    defaultValues: { applicationId: "", durationDays: 30, reason: "", roleKey: "" },
+    // 应用默认取左上角当前选中的应用，申请应用级角色时通常就是在为它申请。
+    defaultValues: {
+      applicationId: currentApplicationId,
+      durationDays: 30,
+      reason: "",
+      roleKey: "",
+    },
   });
   const roleKey = watch("roleKey");
   const role = roles.find((item) => item.key === roleKey);

@@ -64,7 +64,7 @@ export function GitLabConnectionDialog({
           description={
             isEdit
               ? "可修改名称或更换 Access Token；填写新令牌后保存时会重新校验。"
-              : "使用 Group 或 Project Access Token（scope 需包含 read_api 和 read_repository），保存时会自动校验。"
+              : "使用 Group 或 Project Access Token，保存时会自动校验。只用 Dockerfile 或适配器构建时，scope 需包含 read_api 和 read_repository；要用 GitLab CI 构建，还需要 api scope，并且令牌在项目上至少是 Developer 角色。"
           }
           titleId="gitlab-connection-dialog-title"
           descriptionId="gitlab-connection-dialog-description"

@@ -20,7 +20,10 @@ const fetchJSON = createFetchClient(
   (path, status, payload) => new ReleaseAPIError(path, status, payload),
 );
 
-export async function createBuildRelease(input: BuildReleaseInput): Promise<string> {
+/** 创建发布，返回发布 ID 和格式化后的创建时间，调用方据此打开发布详情。 */
+export async function createBuildRelease(
+  input: BuildReleaseInput,
+): Promise<{ createdAt: string; id: string }> {
   const payload = await fetchJSON<ReleaseDetailAPIResponse>("/api/v1/releases", {
     body: JSON.stringify({
       buildRecordId: input.buildRecordId,
@@ -34,7 +37,7 @@ export async function createBuildRelease(input: BuildReleaseInput): Promise<stri
     method: "POST",
   });
 
-  return formatRecordNumber(payload.release.createdAt);
+  return { createdAt: formatRecordNumber(payload.release.createdAt), id: payload.release.id };
 }
 
 const releaseAPIErrorMessages: Record<string, string> = {

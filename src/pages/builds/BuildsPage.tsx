@@ -29,8 +29,8 @@ import { BuildCreateDialog } from "./components/BuildCreateDialog";
 import { BuildDetailPanel } from "./components/BuildDetailPanel";
 import { BuildReleaseDialog } from "./components/BuildReleaseDialog";
 import { buildBuildsColumnDefs } from "./components/BuildsColumns";
-import { buildStatusSummaryItems, buildTriggerFilterOptions } from "./constants";
-import { useBuildActions, useBuildsPageData } from "./hooks";
+import { buildStatusLabels, buildStatusSummaryItems, buildTriggerFilterOptions } from "./constants";
+import { useBuildActions, useBuildFinishedNotice, useBuildsPageData } from "./hooks";
 import type { BuildListFilters, BuildRunRecord } from "./types";
 import { buildReleaseTargetKey, getBuildReleaseState } from "./utils";
 
@@ -42,11 +42,12 @@ const emptyBuildListFilters: BuildListFilters = {
   triggerType: "",
 };
 
-type Notice = { buildId?: string; text: string };
+type Notice = { buildId?: string; releaseId?: string; text: string };
 
 type BuildsPageProps = {
   onOpenBuildAdapter: (adapterId: string) => void;
   onOpenEnvironment: (environmentId: string) => void;
+  onOpenRelease: (releaseId: string) => void;
   onOpenStorage: (storageId: string) => void;
   onSelectBuild: (buildId: string | null) => void;
   selectedBuildId?: string;
@@ -55,6 +56,7 @@ type BuildsPageProps = {
 export function BuildsPage({
   onOpenBuildAdapter,
   onOpenEnvironment,
+  onOpenRelease,
   onOpenStorage,
   onSelectBuild,
   selectedBuildId,
@@ -102,6 +104,12 @@ export function BuildsPage({
   const [releaseBuild, setReleaseBuild] = useState<BuildRunRecord | null>(null);
   const [releaseError, setReleaseError] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
+  useBuildFinishedNotice(snapshot?.builds, (build) =>
+    setNotice({
+      buildId: build.id,
+      text: `构建 #${build.number}（${build.module}）${buildStatusLabels[build.status]}`,
+    }),
+  );
   const updateFilters = useCallback(
     (patch: Partial<BuildListFilters>) => {
       setFilters((current) => ({ ...current, ...patch }));
@@ -284,6 +292,16 @@ export function BuildsPage({
                     查看构建
                   </Button>
                 ) : null}
+                {notice.releaseId ? (
+                  <Button
+                    className="h-auto p-0 text-success"
+                    onClick={() => onOpenRelease(notice.releaseId ?? "")}
+                    type="button"
+                    variant="link"
+                  >
+                    查看发布
+                  </Button>
+                ) : null}
               </span>
             </Alert>
           ) : null}
@@ -423,10 +441,11 @@ export function BuildsPage({
           setNotice(null);
 
           try {
-            const releaseCreatedAt = await createBuildRelease(
-              toBuildReleaseInput(releaseBuild.id, form),
-            );
-            setNotice({ text: `构建 #${releaseBuild.number} 的发布已生效：${releaseCreatedAt}` });
+            const created = await createBuildRelease(toBuildReleaseInput(releaseBuild.id, form));
+            setNotice({
+              releaseId: created.id,
+              text: `构建 #${releaseBuild.number} 的发布已生效：${created.createdAt}`,
+            });
             closeReleaseDialog();
             await queryClient.invalidateQueries({ queryKey: buildsSnapshotQueryKey() });
             await queryClient.invalidateQueries({ queryKey: releaseRecordsSnapshotQueryKey });

@@ -68,10 +68,12 @@ export const feishuBotWebhookPattern =
 
 export const notificationEventHealthUnhealthy = "release.health_unhealthy" as const;
 export const notificationEventAutoDeactivated = "release.auto_deactivated" as const;
+export const notificationEventRoleRequestCreated = "role_request.created" as const;
 
 export const notificationEventLabels: Record<string, string> = {
   [notificationEventAutoDeactivated]: "灰度自动停用",
   [notificationEventHealthUnhealthy]: "启动失败率不健康",
+  [notificationEventRoleRequestCreated]: "权限申请",
 };
 
 export const notificationDeliveryStatusLabels: Record<string, string> = {

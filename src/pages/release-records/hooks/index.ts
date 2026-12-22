@@ -161,6 +161,9 @@ export function useReleaseRecordsData(
   };
 }
 
+/** 放量计划进行中时发布详情的刷新间隔，和服务端每分钟检查一次的节奏一致。 */
+const releaseRolloutRefetchIntervalMs = 60_000;
+
 export function useReleaseRecordDetail(releaseId: string) {
   const queryClient = useQueryClient();
   const [grayPercentageInput, setGrayPercentageInput] = useState("0");
@@ -173,9 +176,21 @@ export function useReleaseRecordDetail(releaseId: string) {
   } = useQuery({
     queryFn: () => fetchReleaseRecordDetail(releaseId),
     queryKey: releaseRecordDetailQueryKey(releaseId),
+    // 放量计划进行中时服务端每分钟可能推进比例，详情跟着刷新，不用手动刷新页面。
+    refetchInterval: (query) => {
+      const rollout = query.state.data?.rollout;
+      return query.state.data?.status === "active" &&
+        (rollout?.status === "running" || rollout?.status === "waiting")
+        ? releaseRolloutRefetchIntervalMs
+        : false;
+    },
   });
   const releaseModuleId = release?.moduleId;
+  const isRolloutLive =
+    release?.status === "active" &&
+    (release.rollout?.status === "running" || release.rollout?.status === "waiting");
   const { data: events, error: eventsError } = useQuery({
+    refetchInterval: isRolloutLive ? releaseRolloutRefetchIntervalMs : false,
     queryFn: () => fetchReleaseEvents(releaseId),
     queryKey: releaseEventsQueryKey(releaseId),
   });

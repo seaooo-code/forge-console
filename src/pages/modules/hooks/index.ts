@@ -102,6 +102,20 @@ export function useModuleFormData(mode: "create" | "edit", moduleId: string | un
     setFormError("");
   }, [initialForm, reset]);
 
+  // 新建模块时，所选应用下还没有通用模块就默认选「通用模块」：功能模块必须依赖一个已有的通用模块。
+  // 用户手动改过类型后不再自动切换。
+  useEffect(() => {
+    if (
+      isEditMode ||
+      !commonModuleSnapshot ||
+      commonModuleOptions.length > 0 ||
+      form.getFieldState("kind").isDirty
+    ) {
+      return;
+    }
+    form.setValue("kind", "Common");
+  }, [commonModuleOptions.length, commonModuleSnapshot, form, isEditMode]);
+
   return {
     applicationOptions,
     applicationSnapshot,

@@ -191,6 +191,26 @@ export function NotificationChannelFormDrawer({
                 </span>
               </label>
             </div>
+            <div className="flex items-start gap-2.5 text-sm">
+              <Controller
+                control={control}
+                name="roleRequest"
+                render={({ field }) => (
+                  <Checkbox
+                    id="notification-event-role-request"
+                    checked={field.value}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                    className="mt-0.5"
+                  />
+                )}
+              />
+              <label htmlFor="notification-event-role-request">
+                <span className="block text-foreground">有人申请这个应用的角色</span>
+                <span className="block text-muted-foreground text-xs">
+                  提交应用级角色申请时通知，@ 应用负责人去审批。
+                </span>
+              </label>
+            </div>
           </fieldset>
 
           <div className="flex items-center gap-2.5 text-sm">
