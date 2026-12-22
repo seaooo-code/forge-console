@@ -131,7 +131,7 @@ export function BuildVariablesPasteDialog({
                   const result = parseBuildVariablesText(value);
                   if (result.invalid.length > 0) {
                     return result.invalid
-                      .map((item) => `第 ${item.line} 行${item.reason}`)
+                      .map((item) => `第 ${item.line} 行：${item.reason}`)
                       .join("；");
                   }
                   return result.variables.length > 0 ? true : "请至少粘贴一个变量";
