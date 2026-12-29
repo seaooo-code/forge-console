@@ -2,6 +2,8 @@
 
 Forge Console 是 RN Bundle 交付平台的 Web 管理端，与 `forge-server` 配合完成应用、模块、构建、发布和平台资源管理。
 
+当前阶段、后续里程碑和验收边界见 [`docs/roadmap.md`](docs/roadmap.md)。
+
 ## 功能概览
 
 | 模块 | 主要能力 |
@@ -28,6 +30,50 @@ Forge Console 是 RN Bundle 交付平台的 Web 管理端，与 `forge-server` �
 - Tailwind CSS 4、shadcn/ui、Lucide React
 - AG Grid、ECharts
 - Bun、Biome
+
+## 使用 Docker Compose 启动
+
+公共本地环境包含 PostgreSQL、MinIO、Bucket 初始化、Forge Server、Forge Worker 和 Forge Console。两个仓库需要克隆到同一个目录下：
+
+```bash
+mkdir forge && cd forge
+git clone https://github.com/seaooo-code/forge-server.git
+git clone https://github.com/seaooo-code/forge-console.git
+cd forge-console
+docker compose up --build --wait -d
+```
+
+启动完成后可以访问：
+
+| 服务 | 地址或配置 |
+| --- | --- |
+| Forge Console | <http://127.0.0.1:5173> |
+| Forge Server 就绪检查 | <http://127.0.0.1:8080/readyz> |
+| MinIO S3 API | `http://127.0.0.1:9000` |
+| MinIO 管理界面 | <http://127.0.0.1:9001>，用户名 `forge`，密码 `forge-local-minio` |
+| 默认 Bucket | `forge-artifacts` |
+
+完整冒烟验证会检查同域 API 代理、数据库迁移、Worker 模式和数据卷重启持久性，并在通过后保持服务运行：
+
+```bash
+./deploy/compose-smoke.sh
+```
+
+当前登录仍使用飞书。首次启动后，从服务日志复制 `platform not initialized` 记录里的 `setupToken`，在控制台完成租户和飞书应用初始化：
+
+```bash
+docker compose logs forge-server
+```
+
+飞书应用需要把 `http://127.0.0.1:5173/login/feishu/callback` 加入重定向 URL 白名单。详细权限和首位管理员规则见 [forge-server 部署文档](https://github.com/seaooo-code/forge-server/blob/main/docs/deployment.md#45-租户与飞书登录)。这一步是当前通用身份源完成前的已知限制，基础设施启动和健康检查不依赖飞书。
+
+停止服务不会删除 PostgreSQL 和 MinIO 数据卷：
+
+```bash
+docker compose down
+```
+
+只有确认不再需要本地数据时才执行 `docker compose down -v`。Compose 中的数据库密码、MinIO 凭据和 `FORGE_SECRET_KEY` 只用于本地开发，不能用于公开或生产部署。
 
 ## 本地开发
 
@@ -66,15 +112,14 @@ VITE_API_BASE_URL=http://127.0.0.1:8080 bun run dev
 
 ### 后端联调配置
 
-本地联调时，`forge-server` 至少需要保持以下配置一致：
+本地联调时，`forge-server` 至少需要保持以下 CORS 配置一致：
 
 ```dotenv
-FEISHU_REDIRECT_URI=http://127.0.0.1:5173/login/feishu/callback
 HTTP_CORS_ALLOW_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
 HTTP_CORS_ALLOW_CREDENTIALS=true
 ```
 
-登录流程由前端跳转到 `GET /api/v1/auth/feishu/authorize` 发起，回调页面位于 `/login/feishu/callback`。后续请求通过服务端 session cookie 鉴权，因此本地 CORS 必须允许 credentials。
+登录流程由前端跳转到 `GET /api/v1/auth/feishu/authorize` 发起，回调页面位于 `/login/feishu/callback`。把完整回调地址加入飞书应用的重定向 URL 白名单；后续请求通过服务端 session cookie 鉴权，因此本地 CORS 必须允许 credentials。
 
 ## 常用命令
 
@@ -117,4 +162,4 @@ bun run validate
 
 构建成功后，静态文件输出到 `dist/`。部署时需要让 Web 服务器把 React Router 的未知路径回退到 `index.html`，并在构建阶段提供正确的 `VITE_API_BASE_URL`。
 
-容器部署（Matrix 等）使用根目录的 `Dockerfile` 和 `deploy/nginx.conf`，步骤见 [`docs/deployment.md`](docs/deployment.md)。
+公共容器构建使用根目录的 `Dockerfile`；小米内部平台使用 `Dockerfile.xiaomi`。两者共用 `deploy/nginx.conf`，步骤见 [`docs/deployment.md`](docs/deployment.md)。
