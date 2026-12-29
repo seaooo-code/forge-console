@@ -18,6 +18,8 @@ FROM ${RUNTIME_IMAGE}
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/nginx.routes.conf /etc/nginx/forge-routes.conf
 COPY --from=build /build/dist/ /usr/share/nginx/forge-console/
+COPY LICENSE /usr/share/nginx/forge-console/licenses/LICENSE.txt
+COPY THIRD_PARTY_NOTICES.md /usr/share/nginx/forge-console/licenses/THIRD_PARTY_NOTICES.md
 RUN nginx -t
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

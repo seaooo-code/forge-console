@@ -16,3 +16,4 @@ dist-ssr/
 .env.*
 docs/
 *.md
+!THIRD_PARTY_NOTICES.md

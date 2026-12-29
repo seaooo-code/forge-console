@@ -40,7 +40,7 @@ src/
 `src/` 之外的顶层目录只放工程配置，不放业务代码：
 
 ```text
-.github/workflows/        # 公共 CI：质量、镜像和跨仓库 Compose 冒烟
+.github/                  # 公共 CI、Issue 表单和 Pull Request 模板
 docs/                     # 项目文档：目录规范、界面改版说明、部署说明
 deploy/                   # 部署配置与验证：Nginx 路由配置、本地 Compose 冒烟脚本
 public/                   # Vite 原样复制的静态文件（favicon 等）

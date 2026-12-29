@@ -145,6 +145,10 @@ HTTP_CORS_ALLOW_CREDENTIALS=true
 
 工作流使用只读仓库权限，重复提交会取消同一分支上仍在运行的旧任务。后端的格式、构建、静态检查、测试、OpenAPI 快照和镜像构建由 `forge-server` 仓库自己的 CI 验证。
 
+## 参与和许可
+
+Forge Console 使用 [Apache License 2.0](LICENSE) 发布。参与贡献前请阅读 [贡献指南](CONTRIBUTING.md) 和 [行为准则](CODE_OF_CONDUCT.md)；一般问题与安全问题分别按 [支持说明](SUPPORT.md) 和 [安全策略](SECURITY.md) 提交。前端随发行物分发的字体继续使用各自许可证，详见 [第三方许可说明](THIRD_PARTY_NOTICES.md)。
+
 ## 项目结构
 
 ```text
