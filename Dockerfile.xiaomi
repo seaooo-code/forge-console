@@ -1,0 +1,27 @@
+# Forge Console 小米内部镜像：使用公司基础镜像、npm 源和 apt 源。
+# 公共构建使用默认 Dockerfile；Matrix 等内部平台显式选择本文件。
+
+ARG NODE_IMAGE=micr.cloud.mioffice.cn/devx-build-image/nodejs:24-ubuntu2404-base
+ARG RUNTIME_IMAGE=micr.cloud.mioffice.cn/devx-build-image/base:ubuntu-2404-mini
+
+FROM ${NODE_IMAGE} AS build
+ARG BUN_VERSION=1.4.3
+WORKDIR /build
+RUN npm install -g "bun@${BUN_VERSION}" && bun --version
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+COPY . .
+ARG VITE_API_BASE_URL=/
+RUN VITE_API_BASE_URL="${VITE_API_BASE_URL}" bun run build
+
+FROM ${RUNTIME_IMAGE}
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx \
+    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/* \
+    && nginx -v
+COPY deploy/nginx.conf /etc/nginx/conf.d/forge-console.conf
+COPY deploy/nginx.routes.conf /etc/nginx/forge-routes.conf
+COPY --from=build /build/dist/ /usr/share/nginx/forge-console/
+RUN nginx -t
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]

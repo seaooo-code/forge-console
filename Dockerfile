@@ -1,15 +1,11 @@
-# Forge Console 镜像：Bun 构建静态文件，Nginx 托管。用于 Matrix 等容器平台，部署说明见 docs/deployment.md。
-# 只用标准 Dockerfile 语法（不依赖 BuildKit 扩展），MIFLOW/kaniko 可直接构建。
+# Forge Console 公共镜像：Bun 构建静态文件，Nginx 托管。部署说明见 docs/deployment.md。
+# 默认构建只依赖 Docker Hub 和 npm 公共仓库；小米内部构建使用 Dockerfile.xiaomi。
 
-# DevX 推荐的 Node 构建镜像（Vite 8 要求 Node 20.19+），已预置公司 npm 源。
-ARG NODE_IMAGE=micr.cloud.mioffice.cn/devx-build-image/nodejs:24-ubuntu2404-base
-# DevX 精简运行镜像，apt 使用内网源 apt.sys.srv。
-ARG RUNTIME_IMAGE=micr.cloud.mioffice.cn/devx-build-image/base:ubuntu-2404-mini
+ARG BUN_IMAGE=oven/bun:1.4.3
+ARG RUNTIME_IMAGE=nginx:1.29-alpine
 
-FROM ${NODE_IMAGE} AS build
-ARG BUN_VERSION=1.4.3
+FROM ${BUN_IMAGE} AS build
 WORKDIR /build
-RUN npm install -g "bun@${BUN_VERSION}" && bun --version
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
@@ -19,11 +15,8 @@ ARG VITE_API_BASE_URL=/
 RUN VITE_API_BASE_URL="${VITE_API_BASE_URL}" bun run build
 
 FROM ${RUNTIME_IMAGE}
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends nginx \
-    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/* \
-    && nginx -v
-COPY deploy/nginx.conf /etc/nginx/conf.d/forge-console.conf
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/nginx.routes.conf /etc/nginx/forge-routes.conf
 COPY --from=build /build/dist/ /usr/share/nginx/forge-console/
 RUN nginx -t
 EXPOSE 80
