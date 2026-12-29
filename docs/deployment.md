@@ -159,7 +159,7 @@ docker build -f Dockerfile.xiaomi -t forge-console:xiaomi .
 3. 在 Domains 里给 `forge-console` 添加域名，容器端口 `80`，路径 `/`。TLS 在 Cloudflare Tunnel 等上游终止时不需要在 Dokploy 里启用 HTTPS。
 4. 部署，等 `forge-server` 和 `forge-console` 变为健康。
 5. 使用 Cloudflare Tunnel 时，把域名指向 Traefik 的 HTTP 端口，例如 `http://localhost:80`。
-6. 在 `forge-server` 日志里取 `setupToken`，按 [forge-server 部署文档 4.5 节](https://github.com/seaooo-code/forge-server/blob/main/docs/deployment.md#45-租户与飞书登录)初始化平台。第一个登录的用户会成为 SuperAdmin。
+6. 在 `forge-server` 日志里取 `setupToken`，按 [forge-server 部署文档 4.5 节](https://github.com/seaooo-code/forge-server/blob/main/docs/deployment.md#45-租户与身份源)创建首个租户和本地管理员。这个账号就是 SuperAdmin，初始化不需要飞书应用。
 7. 在 Backups 里为 `postgres` 服务配置定时备份，数据库名和用户都是 `forge`，并实际恢复一次。
 
 GHCR 上首次发布的镜像默认是私有的。在 GitHub 的 Packages 页面把 `forge-server`、`forge-worker`、`forge-console` 改成公开，或在部署机上先登录 `ghcr.io`。
