@@ -1,0 +1,111 @@
+name: forge
+
+x-forge-environment: &forge-environment
+  APP_ENV: local
+  OTEL_ENABLED: "false"
+  POSTGRES_DSN: postgres://forge:forge-local@postgres:5432/forge?sslmode=disable
+  FORGE_SECRET_KEY: ${FORGE_COMPOSE_SECRET_KEY:-Zm9yZ2UtbG9jYWwtZGV2ZWxvcG1lbnQta2V5LTMyYiE=}
+  FORGE_CONSOLE_URL: http://127.0.0.1:5173
+  HTTP_CORS_ALLOW_ORIGINS: http://127.0.0.1:5173
+  GITHUB_APP_HOMEPAGE_URL: http://127.0.0.1:5173
+  GITHUB_APP_MANIFEST_CALLBACK_URL: http://127.0.0.1:5173/api/v1/code-sources/github/manifest/callback
+  GITHUB_APP_INSTALL_CALLBACK_URL: http://127.0.0.1:5173/api/v1/code-sources/github/install/callback
+  GITHUB_APP_INSTALL_REDIRECT_URL: http://127.0.0.1:5173/code-sources
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: forge
+      POSTGRES_USER: forge
+      POSTGRES_PASSWORD: forge-local
+    volumes:
+      - forge-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forge -d forge"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: forge
+      MINIO_ROOT_PASSWORD: forge-local-minio
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - forge-minio:/data
+
+  minio-ready:
+    image: cgr.dev/chainguard/minio-client:latest
+    command: ["ready", "forge"]
+    environment:
+      MC_HOST_forge: http://forge:forge-local-minio@minio:9000
+    depends_on:
+      minio:
+        condition: service_started
+    restart: on-failure
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    command: ["mb", "--ignore-existing", "forge/forge-artifacts"]
+    environment:
+      MC_HOST_forge: http://forge:forge-local-minio@minio:9000
+    depends_on:
+      minio-ready:
+        condition: service_completed_successfully
+
+  forge-server:
+    image: forge-server:local
+    build:
+      context: ../forge-server
+    environment:
+      <<: *forge-environment
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  forge-worker:
+    image: forge-server:local
+    environment:
+      <<: *forge-environment
+      FORGE_ROLE: worker
+      FORGE_WORKER_BUILD_MODES: gitlab_ci
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  forge-console:
+    image: forge-console:local
+    build:
+      context: .
+    ports:
+      - "127.0.0.1:5173:80"
+    volumes:
+      - ./deploy/nginx.compose-routes.conf:/etc/nginx/forge-routes.conf:ro
+    depends_on:
+      forge-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/_check_domain_health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  forge-postgres:
+  forge-minio:

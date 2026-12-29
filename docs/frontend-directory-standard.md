@@ -41,9 +41,10 @@ src/
 
 ```text
 docs/                     # 项目文档：目录规范、界面改版说明、部署说明
-deploy/                   # 部署配置：镜像内使用的 Nginx 配置等，由根目录 Dockerfile 引用
+deploy/                   # 部署配置与验证：Nginx 路由配置、本地 Compose 冒烟脚本
 public/                   # Vite 原样复制的静态文件（favicon 等）
 Dockerfile                # 生产镜像：Bun 构建 + Nginx 托管，见 docs/deployment.md
+compose.yaml              # 公共本地环境：PostgreSQL、MinIO、API、Worker 和控制台
 .dockerignore             # 镜像构建上下文排除项，本地 .env 文件不能进入镜像
 ```
 
