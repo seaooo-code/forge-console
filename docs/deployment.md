@@ -1,6 +1,6 @@
 # 部署说明
 
-Forge Console 是纯静态 SPA：Bun 构建出 `dist/`，用 Nginx 托管。登录和所有数据都依赖 forge-server，前端容器本身不保存状态。公共生产镜像默认不代理后端请求，本地 Compose 通过独立路由文件提供同域 API 代理。
+Forge Console 是纯静态 SPA：Bun 构建出 `dist/`，用 Nginx 托管。登录和所有数据都依赖 forge-server，前端容器本身不保存状态。公共生产镜像默认不代理后端请求，本地和生产 Compose 通过独立路由文件提供同域 API 代理。
 
 ## 1. 公共本地环境
 
@@ -131,7 +131,54 @@ docker build -f Dockerfile.xiaomi -t forge-console:xiaomi .
 - 公网 HTTPS 环境确认 `FORGE_AUTH_COOKIE_SECURE=true`；非 `local` 环境默认开启；
 - 不同域部署时按 4.2 配置 CORS。
 
-## 5. 验证
+## 5. 单机生产部署（Docker Compose / Dokploy）
+
+[`deploy/compose.production.yaml`](../deploy/compose.production.yaml) 在一台机器上运行 PostgreSQL、Forge Server、Forge Worker 和 Forge Console，适合自用和小范围使用。它只拉取 GHCR 上已发布的镜像（`linux/amd64` 和 `linux/arm64`），不包含对象存储，构建产物放在外部 S3 兼容服务里。
+
+对外入口只有 `forge-console` 的 80 端口：`/api/` 由控制台的 Nginx 转发给 `forge-server`，运维端点返回 404。HTTPS 由前面的反向代理或隧道终止，不要把 80 端口直接暴露到公网。
+
+`forge-worker` 挂载了宿主机的 `/var/run/docker.sock`，能访问它等于能控制宿主机上的所有容器。只构建受信任的仓库，不要让外部用户提交构建。
+
+### 5.1 环境变量
+
+以 [`deploy/production.env.example`](../deploy/production.env.example) 为模板：
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `FORGE_PUBLIC_URL` | 是 | 对外地址，例如 `https://forge.example.com`，末尾不带斜杠。GitHub App 回调、webhook、CORS 和通知链接都由它生成 |
+| `POSTGRES_PASSWORD` | 是 | 数据库密码，会拼进连接串，只用字母和数字。数据库首次启动后再改这个变量不会修改已有密码 |
+| `FORGE_SECRET_KEY` | 是 | 加密主密钥，部署后不能更换。单独备份，只有数据库备份而没有它时，已加密的凭证无法恢复 |
+| `FORGE_SERVER_TAG`、`FORGE_CONSOLE_TAG` | 否 | 镜像版本，默认 `main`。固定版本时填 `sha-<完整提交哈希>` |
+| `FORGE_WORKER_CONCURRENCY` | 否 | 同时执行的构建数，默认 1 |
+| `GITHUB_APP_NAME` | 否 | GitHub App 的名称前缀 |
+
+### 5.2 用 Dokploy 部署
+
+1. 新建 Compose 服务，来源选本仓库的 `main` 分支，Compose 路径填 `./deploy/compose.production.yaml`。
+2. 在 Environment 里填写 5.1 的变量。
+3. 在 Domains 里给 `forge-console` 添加域名，容器端口 `80`，路径 `/`。TLS 在 Cloudflare Tunnel 等上游终止时不需要在 Dokploy 里启用 HTTPS。
+4. 部署，等 `forge-server` 和 `forge-console` 变为健康。
+5. 使用 Cloudflare Tunnel 时，把域名指向 Traefik 的 HTTP 端口，例如 `http://localhost:80`。
+6. 在 `forge-server` 日志里取 `setupToken`，按 [forge-server 部署文档 4.5 节](https://github.com/seaooo-code/forge-server/blob/main/docs/deployment.md#45-租户与飞书登录)初始化平台。第一个登录的用户会成为 SuperAdmin。
+7. 在 Backups 里为 `postgres` 服务配置定时备份，数据库名和用户都是 `forge`，并实际恢复一次。
+
+GHCR 上首次发布的镜像默认是私有的。在 GitHub 的 Packages 页面把 `forge-server`、`forge-worker`、`forge-console` 改成公开，或在部署机上先登录 `ghcr.io`。
+
+不使用 Dokploy 时直接执行下面的命令，再让自己的反向代理加入 Compose 网络访问 `forge-console:80`：
+
+```bash
+docker compose --env-file <环境变量文件> -f deploy/compose.production.yaml up -d --wait
+```
+
+### 5.3 升级和回滚
+
+- 升级前先备份数据库。数据库迁移在新版本启动时自动执行，没有反向迁移。
+- 先升级 `FORGE_SERVER_TAG`，再升级 `FORGE_CONSOLE_TAG`。
+- 回滚时把标签改回上一个 `sha-<提交哈希>`。如果新版本的迁移与旧版本不兼容，需要同时恢复升级前的数据库备份。
+- 重新部署时 worker 最多等 2 分钟，没完成的构建会放回队列重新执行。
+- 构建会在宿主机上积累 BuildKit 缓存，磁盘紧张时执行 `docker builder prune`。
+
+## 6. 验证
 
 部署后依次检查：
 

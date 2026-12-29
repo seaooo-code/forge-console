@@ -140,10 +140,10 @@ HTTP_CORS_ALLOW_CREDENTIALS=true
 
 - 安装锁定依赖，执行 Biome lint、TypeScript 类型检查和生产构建；
 - 从公开的 `forge-server` OpenAPI 快照重新生成接口类型，拒绝未提交的类型漂移；
-- 构建默认公共 Docker 镜像；
+- 构建默认公共 Docker 镜像，并校验生产 Compose 文件；
 - 同时检出前后端仓库，执行完整 Docker Compose 冒烟验证。
 
-工作流使用只读仓库权限，重复提交会取消同一分支上仍在运行的旧任务。后端的格式、构建、静态检查、测试、OpenAPI 快照和镜像构建由 `forge-server` 仓库自己的 CI 验证。
+检查全部通过后，`main` 上的提交会发布 `linux/amd64` 和 `linux/arm64` 镜像到 GHCR，标签为 `main` 和 `sha-<提交哈希>`。只有发布任务有写入 Packages 的权限，其余任务只读；重复提交会取消同一分支上仍在运行的旧任务。后端的格式、构建、静态检查、测试、OpenAPI 快照和镜像构建由 `forge-server` 仓库自己的 CI 验证。
 
 ## 参与和许可
 
@@ -177,4 +177,4 @@ bun run validate
 
 构建成功后，静态文件输出到 `dist/`。部署时需要让 Web 服务器把 React Router 的未知路径回退到 `index.html`，并在构建阶段提供正确的 `VITE_API_BASE_URL`。
 
-公共容器构建使用根目录的 `Dockerfile`；小米内部平台使用 `Dockerfile.xiaomi`。两者共用 `deploy/nginx.conf`，步骤见 [`docs/deployment.md`](docs/deployment.md)。
+公共容器构建使用根目录的 `Dockerfile`；小米内部平台使用 `Dockerfile.xiaomi`。两者共用 `deploy/nginx.conf`，步骤见 [`docs/deployment.md`](docs/deployment.md)。单机生产部署（含 Dokploy）见其中第 5 节。

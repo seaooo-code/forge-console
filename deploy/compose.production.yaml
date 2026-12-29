@@ -1,0 +1,109 @@
+# 单机生产编排：PostgreSQL、Forge Server、Forge Worker 和 Forge Console，只拉取已发布的镜像，不在部署机上构建。
+# 对外只有 forge-console 的 80 端口，TLS 由前面的反向代理或隧道终止。产物存储用外部 S3 兼容服务，在控制台里配置。
+# 不挂载仓库里的文件：Dokploy 每次部署都会重新克隆仓库，相对路径的挂载会失效。
+# 环境变量和部署步骤见 docs/deployment.md 第 5 节，变量模板见 deploy/production.env.example。
+name: forge-production
+
+x-forge-environment: &forge-environment
+  APP_ENV: production
+  OTEL_ENABLED: "false"
+  POSTGRES_DSN: postgres://forge:${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}@postgres:5432/forge?sslmode=disable
+  FORGE_SECRET_KEY: ${FORGE_SECRET_KEY:?请设置 FORGE_SECRET_KEY}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: forge
+      POSTGRES_USER: forge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}
+    volumes:
+      - forge-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forge -d forge"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  forge-server:
+    image: ghcr.io/seaooo-code/forge-server:${FORGE_SERVER_TAG:-main}
+    restart: unless-stopped
+    environment:
+      <<: *forge-environment
+      FORGE_CONSOLE_URL: ${FORGE_PUBLIC_URL:?请设置 FORGE_PUBLIC_URL}
+      HTTP_CORS_ALLOW_ORIGINS: ${FORGE_PUBLIC_URL}
+      GITHUB_APP_NAME: ${GITHUB_APP_NAME:-Forge Console}
+      GITHUB_APP_HOMEPAGE_URL: ${FORGE_PUBLIC_URL}
+      GITHUB_APP_MANIFEST_CALLBACK_URL: ${FORGE_PUBLIC_URL}/api/v1/code-sources/github/manifest/callback
+      GITHUB_APP_INSTALL_CALLBACK_URL: ${FORGE_PUBLIC_URL}/api/v1/code-sources/github/install/callback
+      GITHUB_APP_INSTALL_REDIRECT_URL: ${FORGE_PUBLIC_URL}/code-sources
+      GITHUB_APP_WEBHOOK_URL: ${FORGE_PUBLIC_URL}/api/v1/webhooks/github
+    stop_grace_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  # worker 通过宿主机的 Docker 执行构建。能访问 docker.sock 等于能控制宿主机上的所有容器，只构建受信任的仓库。
+  forge-worker:
+    image: ghcr.io/seaooo-code/forge-worker:${FORGE_SERVER_TAG:-main}
+    restart: unless-stopped
+    environment:
+      <<: *forge-environment
+      FORGE_WORKER_CONCURRENCY: ${FORGE_WORKER_CONCURRENCY:-1}
+      # 退出时最多等 2 分钟，没完成的构建放回队列，由新 worker 重新执行。要小于 stop_grace_period。
+      FORGE_WORKER_SHUTDOWN_GRACE: 2m
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    stop_grace_period: 150s
+    depends_on:
+      forge-server:
+        condition: service_healthy
+
+  forge-console:
+    image: ghcr.io/seaooo-code/forge-console:${FORGE_CONSOLE_TAG:-main}
+    restart: unless-stopped
+    expose:
+      - "80"
+    configs:
+      - source: forge-console-routes
+        target: /etc/nginx/forge-routes.conf
+    depends_on:
+      forge-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/_check_domain_health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+configs:
+  # 覆盖镜像里默认拒绝后端路径的路由文件。Compose 里 $$ 表示一个 $。
+  forge-console-routes:
+    content: |
+      location ~ ^/api(/|$$) {
+          # 用变量加 Docker 内置 DNS：forge-server 重建后 IP 会变，不能只在 Nginx 启动时解析一次。
+          resolver 127.0.0.11 valid=10s;
+          set $$forge_server http://forge-server:8080;
+          proxy_pass $$forge_server;
+          proxy_http_version 1.1;
+          # GitHub webhook 请求体最大 25 MB，Nginx 默认只允许 1 MB。
+          client_max_body_size 25m;
+          proxy_set_header Host $$host;
+          proxy_set_header X-Real-IP $$remote_addr;
+          proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+          # TLS 在前面的代理或隧道终止，到这里已经是 HTTP；对外只提供 HTTPS，固定写 https。
+          proxy_set_header X-Forwarded-Proto https;
+      }
+
+      location ~ ^/(healthz|readyz|metrics|openapi\.json)(/|$$) {
+          return 404;
+      }
+
+volumes:
+  forge-postgres:
