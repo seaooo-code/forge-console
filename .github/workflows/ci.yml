@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout console
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: forge-console
+          persist-credentials: false
+
+      - name: Checkout server OpenAPI snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: seaooo-code/forge-server
+          path: forge-server
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+
+      - name: Install dependencies
+        working-directory: forge-console
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        working-directory: forge-console
+        run: bun run lint
+
+      - name: Typecheck
+        working-directory: forge-console
+        run: bun run typecheck
+
+      - name: Build
+        working-directory: forge-console
+        run: bun run build
+
+      - name: Check generated OpenAPI types
+        working-directory: forge-console
+        run: |
+          bun run gen:api
+          git diff --exit-code -- src/api/openapi.ts
+
+  container:
+    name: Public container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build public image
+        run: docker build --tag forge-console:ci .
+
+  compose-smoke:
+    name: Compose smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout console
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: forge-console
+          persist-credentials: false
+
+      - name: Checkout server
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: seaooo-code/forge-server
+          path: forge-server
+          persist-credentials: false
+
+      - name: Run Compose smoke test
+        working-directory: forge-console
+        run: ./deploy/compose-smoke.sh
+
+      - name: Clean up Compose resources
+        if: ${{ always() }}
+        working-directory: forge-console
+        run: docker compose down --volumes --remove-orphans

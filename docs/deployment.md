@@ -48,6 +48,8 @@ docker compose exec postgres psql -U forge -d forge
 ./deploy/compose-smoke.sh
 ```
 
+公共 GitHub Actions CI 会在临时 runner 中执行同一脚本，并在任务结束时删除该 runner 上的容器和命名卷。开发机本地执行仍会保留服务和数据，便于继续调试。
+
 脚本通过后保留服务和命名卷。`docker compose down` 只停止并删除容器；`docker compose down -v` 还会删除本地数据库和对象存储数据，只应在确认不需要这些数据时使用。
 
 当前平台初始化和登录仍需要飞书应用。执行 `docker compose logs forge-server` 获取 `setupToken`，再按 README 的快速开始完成初始化。Compose 中的固定凭据只供本机开发，不能用于生产环境。

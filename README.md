@@ -134,6 +134,17 @@ HTTP_CORS_ALLOW_CREDENTIALS=true
 | `bun run preview` | 本地预览生产构建 |
 | `bun run validate` | 依次执行 lint、typecheck 和 build |
 
+## 持续集成
+
+公共 GitHub Actions CI 会在提交到 `main` 和 Pull Request 时执行以下检查：
+
+- 安装锁定依赖，执行 Biome lint、TypeScript 类型检查和生产构建；
+- 从公开的 `forge-server` OpenAPI 快照重新生成接口类型，拒绝未提交的类型漂移；
+- 构建默认公共 Docker 镜像；
+- 同时检出前后端仓库，执行完整 Docker Compose 冒烟验证。
+
+工作流使用只读仓库权限，重复提交会取消同一分支上仍在运行的旧任务。后端的格式、构建、静态检查、测试、OpenAPI 快照和镜像构建由 `forge-server` 仓库自己的 CI 验证。
+
 ## 项目结构
 
 ```text
