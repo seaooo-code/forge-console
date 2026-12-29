@@ -26,7 +26,7 @@ type TenantFormDrawerProps = {
   onClose: () => void;
 };
 
-/** 新建、编辑租户的右侧抽屉。App ID 创建后不能修改；编辑时 App Secret 留空表示沿用原值。 */
+/** 新建、编辑租户的右侧抽屉。飞书是可选身份源；配置后 App ID 不能修改。 */
 export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
   const queryClient = useQueryClient();
   const isEdit = Boolean(tenant);
@@ -49,6 +49,7 @@ export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
         }
       : defaultTenantForm,
   });
+  const feishuConfigured = tenant?.authProviders.includes("feishu") ?? false;
   const disabling = tenant?.status === "active" && watch("status") === "disabled";
 
   const onSubmit = async (form: TenantFormState) => {
@@ -65,13 +66,15 @@ export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
       setFormError("请填写租户名称");
       return;
     }
-    if (!/^cli_[A-Za-z0-9]{8,64}$/.test(feishuAppId)) {
-      setFormError("App ID 格式不正确，应以 cli_ 开头");
-      return;
-    }
-    if (!isEdit && !feishuAppSecret) {
-      setFormError("请填写 App Secret");
-      return;
+    if (feishuAppId || feishuAppSecret) {
+      if (!/^cli_[A-Za-z0-9]{8,64}$/.test(feishuAppId)) {
+        setFormError("App ID 格式不正确，应以 cli_ 开头");
+        return;
+      }
+      if (!feishuConfigured && !feishuAppSecret) {
+        setFormError("首次配置飞书身份源时需要填写 App Secret");
+        return;
+      }
     }
     if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) {
       setFormError("排序需为 0～10000 的整数");
@@ -81,7 +84,13 @@ export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
     setFormError("");
     try {
       if (tenant) {
-        await updateTenant(tenant.id, { feishuAppSecret, name, sortOrder, status: form.status });
+        await updateTenant(tenant.id, {
+          feishuAppId,
+          feishuAppSecret,
+          name,
+          sortOrder,
+          status: form.status,
+        });
       } else {
         await createTenant({
           feishuAppId,
@@ -104,7 +113,7 @@ export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(onSubmit)}>
         <DrawerHeader
           title={isEdit ? "编辑租户" : "新建租户"}
-          description="每个租户对应一个飞书自建应用，用户在登录页选择租户后用该应用授权"
+          description="租户可以只由 SuperAdmin 管理，也可以按需配置飞书登录"
           onClose={onClose}
         />
         <DrawerBody className="space-y-5">
@@ -160,29 +169,33 @@ export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
 
           <Card className="rounded-lg bg-card p-0">
             <FormSectionHeader
-              title="应用凭证"
-              description="在飞书开放平台的应用「凭证与基础信息」页获取。App Secret 加密保存，保存后不再显示"
+              title="飞书身份源（可选）"
+              description="配置后，登录页会显示飞书登录。App Secret 加密保存，保存后不再显示"
             />
             <div className="grid gap-4 px-5 pb-5">
-              <FormSectionField label="App ID" required>
+              <FormSectionField label="App ID">
                 <Input
-                  readOnly={isEdit}
-                  className={isEdit ? "bg-muted font-mono text-muted-foreground" : "font-mono"}
+                  readOnly={feishuConfigured}
+                  className={
+                    feishuConfigured ? "bg-muted font-mono text-muted-foreground" : "font-mono"
+                  }
                   placeholder="cli_..."
                   autoComplete="off"
                   {...register("feishuAppId")}
                 />
               </FormSectionField>
-              <FormSectionField label="App Secret" required={!isEdit}>
+              <FormSectionField label="App Secret">
                 <Input
                   type="password"
                   autoComplete="new-password"
-                  placeholder={isEdit ? "留空则沿用已保存的密钥" : "粘贴应用的 App Secret"}
+                  placeholder={
+                    feishuConfigured ? "留空则沿用已保存的密钥" : "配置 App ID 时一并填写"
+                  }
                   {...register("feishuAppSecret")}
                 />
               </FormSectionField>
               <p className="m-0 text-faint text-xs leading-relaxed">
-                App ID 创建后不能修改：同一个人在不同应用下的身份不同，换应用请新建租户。
+                两项都留空时不启用飞书。App ID 配置后不能修改：同一个人在不同应用下的身份不同。
                 应用的重定向 URL 白名单里需要加上本平台的登录回调地址。
               </p>
             </div>

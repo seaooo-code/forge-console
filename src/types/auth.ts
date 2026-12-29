@@ -11,8 +11,10 @@ export type Permission = APISchemas["AuthSessionResponse"]["permissions"][number
 /** 会话里展示的一条租户级授权。 */
 export type SessionRole = APISchemas["SessionRole"];
 
-/** 登录页可选的租户，只有 ID 和名称。 */
-export type LoginTenant = APISchemas["TenantSummary"];
+/** 登录页可选的租户，以及当前可用的身份源。 */
+export type LoginTenant = APISchemas["LoginTenant"];
+
+export type AuthTenant = APISchemas["TenantSummary"];
 
 export type AuthSession = {
   authorizedAt: string;
@@ -25,9 +27,9 @@ export type AuthSession = {
   /** 应用级角色带来的权限，按应用 ID 分组。 */
   applicationPermissions: Record<string, Permission[]>;
   /** 用户所属租户。 */
-  homeTenant: LoginTenant;
+  homeTenant: AuthTenant;
   /** 当前所在租户。只有 SuperAdmin 切换后和 homeTenant 不同。 */
-  activeTenant: LoginTenant;
+  activeTenant: AuthTenant;
   token: AuthTokenMeta;
   user: AuthUser;
 };

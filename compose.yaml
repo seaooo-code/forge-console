@@ -1,7 +1,9 @@
 name: forge
 
 x-forge-environment: &forge-environment
-  APP_ENV: local
+  APP_ENV: ${FORGE_APP_ENV:-local}
+  FORGE_AUTH_COOKIE_SECURE: ${FORGE_AUTH_COOKIE_SECURE:-false}
+  FORGE_AUTH_LOCAL_SESSION_TTL: ${FORGE_AUTH_LOCAL_SESSION_TTL:-24h}
   OTEL_ENABLED: "false"
   POSTGRES_DSN: postgres://forge:forge-local@postgres:5432/forge?sslmode=disable
   FORGE_SECRET_KEY: ${FORGE_COMPOSE_SECRET_KEY:-Zm9yZ2UtbG9jYWwtZGV2ZWxvcG1lbnQta2V5LTMyYiE=}

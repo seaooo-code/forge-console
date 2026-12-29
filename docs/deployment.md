@@ -52,7 +52,7 @@ docker compose exec postgres psql -U forge -d forge
 
 脚本通过后保留服务和命名卷。`docker compose down` 只停止并删除容器；`docker compose down -v` 还会删除本地数据库和对象存储数据，只应在确认不需要这些数据时使用。
 
-当前平台初始化和登录仍需要飞书应用。执行 `docker compose logs forge-server` 获取 `setupToken`，再按 README 的快速开始完成初始化。Compose 中的固定凭据只供本机开发，不能用于生产环境。
+执行 `docker compose logs forge-server` 获取 `setupToken`，再按 README 创建首个租户和本地管理员；初始化不需要飞书应用。Compose 中的固定凭据只供本机开发，不能用于生产环境。
 
 ## 2. 镜像
 
@@ -119,7 +119,7 @@ docker build -f Dockerfile.xiaomi -t forge-console:xiaomi .
 | `/api/` | forge-server |
 | `/`（其余所有路径） | forge-console |
 
-同域部署时浏览器请求都是同源的，不需要配 CORS，飞书登录的 session cookie 也不涉及跨站。Matrix 不能新建二级域名，只能使用已有域名或走集团审批申请。
+同域部署时浏览器请求都是同源的，不需要配 CORS，控制台 session cookie 也不涉及跨站。Matrix 不能新建二级域名，只能使用已有域名或走集团审批申请。
 
 如果前后端只能用不同域名：构建时传 `VITE_API_BASE_URL=https://<后端域名>`，并在 forge-server 配置 `HTTP_CORS_ALLOW_ORIGINS=https://<前端域名>`、`HTTP_CORS_ALLOW_CREDENTIALS=true`。两个域名要属于同一个站点（例如都在 `mioffice.cn` 下），否则 `SameSite=Lax` 的 session cookie 不会随请求发送。
 
@@ -128,6 +128,7 @@ docker build -f Dockerfile.xiaomi -t forge-console:xiaomi .
 前端域名确定后，forge-server 需要同步修改：
 
 - 每个租户使用的飞书应用都要把 `https://<前端域名>/login/feishu/callback` 加进重定向 URL 白名单；回调地址由前端按自身域名传给后端，不需要单独的服务端环境变量；
+- 公网 HTTPS 环境确认 `FORGE_AUTH_COOKIE_SECURE=true`；非 `local` 环境默认开启；
 - 不同域部署时按 4.2 配置 CORS。
 
 ## 5. 验证
@@ -137,4 +138,4 @@ docker build -f Dockerfile.xiaomi -t forge-console:xiaomi .
 1. `GET /_check_domain_health` 返回 `OK`；
 2. 打开首页和任意深层路径（如 `/builds`）都能加载页面，刷新不出现 404；
 3. `GET /api/v1/ping` 返回 forge-server 的 JSON，而不是 404，说明 `/api/` 转发规则生效；
-4. 走一遍飞书登录，回到控制台后能看到用户信息。
+4. 使用本地管理员登录；若启用了飞书，再验证一次飞书登录。

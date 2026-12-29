@@ -1,8 +1,8 @@
-import { apiBaseUrl } from "@/api/client";
+import { type APISchemas, apiBaseUrl } from "@/api/client";
 import type { AuthSession, AuthSessionResponse, LoginTenant } from "@/types/auth";
 
 const authRedirectStorageKey = "forge-console.auth-redirect-path";
-const lastTenantStorageKey = "forge-console.last-feishu-tenant";
+const lastTenantStorageKey = "forge-console.last-login-tenant";
 const pendingLoginStorageKey = "forge-console.feishu-login-pending";
 /** 发起登录后超过这个时间还没回到回调页，就不再认为「上次登录没有完成」。 */
 const pendingLoginMaxAgeMs = 30 * 60 * 1000;
@@ -39,6 +39,27 @@ export async function switchAuthSessionTenant(tenantId: string): Promise<AuthSes
 
 export function readLastLoginTenant() {
   return window.localStorage.getItem(lastTenantStorageKey) ?? "";
+}
+
+export async function loginWithLocalAccount(
+  input: APISchemas["LocalLoginRequest"],
+): Promise<AuthSession> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/local/login`, {
+    body: JSON.stringify(input),
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
+  if (!response.ok) {
+    const errorMessage = await readErrorMessage(response);
+    throw new Error(
+      response.status === 401
+        ? "用户名或密码不正确"
+        : errorMessage || `本地账号登录失败：${response.status}`,
+    );
+  }
+  window.localStorage.setItem(lastTenantStorageKey, input.tenantId);
+  return toAuthSession((await response.json()) as AuthSessionResponse);
 }
 
 export type PendingFeishuLogin = {

@@ -72,8 +72,7 @@ export function TenantsPage({
         }
       />
       <p className="m-0 text-muted-foreground text-sm">
-        登录页列出所有启用中的租户，用户选择后用对应的飞书应用授权。不同租户的账号互不相通：
-        同一个人在两个租户下是两个用户，角色和应用成员要分别授予。
+        登录页只列出已配置身份源的启用租户。本地账号与飞书身份都归属租户，角色和应用成员分别授予。
       </p>
 
       {error && !tenants ? (
@@ -141,7 +140,11 @@ function TenantCard({
             <span className="font-mono text-faint text-xs">{tenant.id}</span>
           </span>
           <span className="mt-1 block truncate font-mono text-muted-foreground text-sm">
-            {tenant.feishuAppId}
+            {tenant.authProviders.length > 0
+              ? tenant.authProviders
+                  .map((provider) => (provider === "local" ? "本地账号" : "飞书"))
+                  .join(" · ")
+              : "未配置登录身份源"}
           </span>
         </span>
         <span

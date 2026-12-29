@@ -473,6 +473,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/local/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log in with a local account */
+        post: operations["loginLocalUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -497,7 +514,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get current auth session and refresh token when needed */
+        /** Get the current authentication session */
         get: operations["getAuthSession"];
         put?: never;
         post?: never;
@@ -1502,7 +1519,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the platform still needs its first tenant */
+        /** Whether the platform still needs its local administrator */
         get: operations["getSetupStatus"];
         put?: never;
         post?: never;
@@ -1521,7 +1538,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create the first tenant with the setup token from the server log */
+        /** Create the first tenant and local administrator */
         post: operations["setupFirstTenant"];
         delete?: never;
         options?: never;
@@ -1593,7 +1610,7 @@ export interface paths {
         /** List tenants */
         get: operations["listTenants"];
         put?: never;
-        /** Create tenant with its Feishu login app */
+        /** Create tenant with an optional Feishu identity adapter */
         post: operations["createTenant"];
         delete?: never;
         options?: never;
@@ -3450,8 +3467,24 @@ export interface components {
              */
             accepted: number;
         };
+        LocalLoginRequest: {
+            /** @description Local password. */
+            password: string;
+            /** @description Tenant id selected on the login page. */
+            tenantId: string;
+            /** @description Local username; matching is case-insensitive. */
+            username: string;
+        };
+        LoginTenant: {
+            /** @description Available identity providers. */
+            authProviders: ("local" | "feishu")[];
+            /** @description Tenant id. */
+            id: string;
+            /** @description Tenant display name. */
+            name: string;
+        };
         LoginTenantsResponse: {
-            tenants: components["schemas"]["TenantSummary"][];
+            tenants: components["schemas"]["LoginTenant"][];
         };
         Module: {
             /** @description Linked application id. */
@@ -4425,7 +4458,7 @@ export interface components {
         SessionToken: {
             /**
              * Format: int32
-             * @description Login provider access token lifetime in seconds.
+             * @description Authentication session lifetime in seconds.
              */
             expiresIn: number;
             /** @description Whether a refresh token was returned. */
@@ -4445,10 +4478,14 @@ export interface components {
             setupRequired: boolean;
         };
         SetupTenantRequest: {
-            /** @description Feishu app id (cli_...). */
-            feishuAppId: string;
-            /** @description Feishu app secret, stored encrypted. */
-            feishuAppSecret: string;
+            /** @description Optional local administrator email. */
+            adminEmail?: string;
+            /** @description Local administrator display name. */
+            adminName: string;
+            /** @description Local administrator password, 12-128 characters. */
+            adminPassword: string;
+            /** @description Local administrator username: 3-64 lowercase letters, digits, dot, underscore or dash. */
+            adminUsername: string;
             /** @description Tenant id, lowercase letters, digits and dashes. */
             id: string;
             /** @description Tenant display name. */
@@ -4641,12 +4678,14 @@ export interface components {
             tenantId: string;
         };
         Tenant: {
+            /** @description Configured identity providers. */
+            authProviders: ("local" | "feishu")[];
             /**
              * Format: date-time
              * @description Creation time.
              */
             createdAt: string;
-            /** @description Feishu app id (cli_...) used to log in. Cannot be changed after creation. */
+            /** @description Optional Feishu app id (cli_...). Once configured, it cannot be changed. */
             feishuAppId: string;
             /** @description Tenant id, lowercase letters, digits and dashes. */
             id: string;
@@ -4669,10 +4708,10 @@ export interface components {
             updatedAt: string;
         };
         TenantCreateRequest: {
-            /** @description Feishu app id. Only used on create; must be omitted or unchanged on update. */
-            feishuAppId: string;
-            /** @description Feishu app secret, stored encrypted. Empty on update keeps the stored secret. */
-            feishuAppSecret: string;
+            /** @description Optional Feishu app id. Required together with feishuAppSecret when first configuring the adapter; cannot be changed later. */
+            feishuAppId?: string;
+            /** @description Optional Feishu app secret, stored encrypted. Empty on update keeps the stored secret. */
+            feishuAppSecret?: string;
             /** @description Tenant id. Only used on create. */
             id: string;
             /** @description Tenant display name. */
@@ -4698,9 +4737,9 @@ export interface components {
             name: string;
         };
         TenantUpdateRequest: {
-            /** @description Feishu app id. Only used on create; must be omitted or unchanged on update. */
+            /** @description Optional Feishu app id. Required together with feishuAppSecret when first configuring the adapter; cannot be changed later. */
             feishuAppId?: string;
-            /** @description Feishu app secret, stored encrypted. Empty on update keeps the stored secret. */
+            /** @description Optional Feishu app secret, stored encrypted. Empty on update keeps the stored secret. */
             feishuAppSecret?: string;
             /** @description Tenant id. Only used on create. */
             id?: string;
@@ -7238,6 +7277,67 @@ export interface operations {
             };
         };
     };
+    loginLocalUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Local account credentials. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Local user authenticated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionResponse"];
+                };
+            };
+            /** @description Username or password is invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many login attempts. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Local authentication is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     logoutAuthSession: {
         parameters: {
             query?: never;
@@ -7263,7 +7363,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feishu auth is unavailable. */
+            /** @description Authentication is unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -7303,24 +7403,6 @@ export interface operations {
             };
             /** @description Server error. */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Feishu token refresh failed. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Feishu auth is not configured. */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7409,7 +7491,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active tenants, without app credentials. */
+            /** @description Active tenants and their available identity providers, without credentials. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7427,7 +7509,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Feishu auth is unavailable. */
+            /** @description Authentication is unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -12133,14 +12215,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description First tenant payload with setup token. */
+        /** @description First tenant and local administrator with setup token. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetupTenantRequest"];
             };
         };
         responses: {
-            /** @description First tenant created; the first user to log in becomes SuperAdmin and the tenant's TenantAdmin. */
+            /** @description First tenant and local SuperAdmin created. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -12149,7 +12231,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDetailResponse"];
                 };
             };
-            /** @description Invalid tenant request. */
+            /** @description Invalid setup request. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12568,7 +12650,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Tenant created. The first user to log in becomes its TenantAdmin. */
+            /** @description Tenant created. */
             201: {
                 headers: {
                     [name: string]: unknown;

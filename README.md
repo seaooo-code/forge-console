@@ -19,9 +19,9 @@ Forge Console 是 RN Bundle 交付平台的 Web 管理端，与 `forge-server` �
 | 存储管理 | 维护 S3 兼容对象存储配置并测试连通性 |
 | 环境管理 | 管理运行环境及其绑定的存储配置 |
 | 访问令牌 | 生成、保存、启停和删除客户端读取产物 manifest 使用的令牌 |
-| 飞书租户 | 维护登录使用的飞书应用（需要飞书租户管理权限） |
+| 租户与身份源 | 维护租户及可选的飞书登录 adapter |
 
-所有后台页面均受飞书登录会话保护；创建、编辑、构建、发布和平台配置操作会根据后端返回的全局角色与资源权限启用或禁用。
+所有后台页面均受通用控制台会话保护；本地账号和飞书登录共用同一套角色与资源权限。
 
 ## 技术栈
 
@@ -59,13 +59,13 @@ docker compose up --build --wait -d
 ./deploy/compose-smoke.sh
 ```
 
-当前登录仍使用飞书。首次启动后，从服务日志复制 `platform not initialized` 记录里的 `setupToken`，在控制台完成租户和飞书应用初始化：
+首次启动后，从服务日志复制 `platform not initialized` 记录里的 `setupToken`，在控制台创建首个租户和本地管理员：
 
 ```bash
 docker compose logs forge-server
 ```
 
-飞书应用需要把 `http://127.0.0.1:5173/login/feishu/callback` 加入重定向 URL 白名单。详细权限和首位管理员规则见 [forge-server 部署文档](https://github.com/seaooo-code/forge-server/blob/main/docs/deployment.md#45-租户与飞书登录)。这一步是当前通用身份源完成前的已知限制，基础设施启动和健康检查不依赖飞书。
+初始化不需要飞书。登录后可以在「平台 → 租户」为租户添加飞书 App ID 和 App Secret；启用时再把 `http://127.0.0.1:5173/login/feishu/callback` 加入飞书重定向 URL 白名单。详细规则见 [forge-server 部署文档](https://github.com/seaooo-code/forge-server/blob/main/docs/deployment.md#45-租户与身份源)。
 
 停止服务不会删除 PostgreSQL 和 MinIO 数据卷：
 
@@ -81,7 +81,7 @@ docker compose down
 
 - Bun
 - 已启动的 `forge-server`
-- 已在后端配置的飞书 OAuth 应用
+- 已初始化的本地管理员账号；飞书 OAuth 应用可选
 
 ### 安装和启动
 
@@ -96,7 +96,7 @@ Vite 默认监听 `0.0.0.0:5173`，浏览器访问：
 http://127.0.0.1:5173
 ```
 
-本地联调统一使用 `127.0.0.1`，不要用 `localhost` 打开前端：飞书回调地址和后端默认地址都是 `127.0.0.1`，混用时 session cookie 可能无法携带，表现为登录后又回到登录页。
+本地联调统一使用 `127.0.0.1`，不要和 `localhost` 混用，否则 session cookie 可能无法携带，表现为登录后又回到登录页。
 
 前端默认请求 `http://127.0.0.1:8080`。需要连接其他后端时，复制 `.env.example` 为 `.env.local` 并修改：
 
@@ -119,7 +119,7 @@ HTTP_CORS_ALLOW_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
 HTTP_CORS_ALLOW_CREDENTIALS=true
 ```
 
-登录流程由前端跳转到 `GET /api/v1/auth/feishu/authorize` 发起，回调页面位于 `/login/feishu/callback`。把完整回调地址加入飞书应用的重定向 URL 白名单；后续请求通过服务端 session cookie 鉴权，因此本地 CORS 必须允许 credentials。
+本地账号调用 `POST /api/v1/auth/local/login`。可选的飞书登录由 `GET /api/v1/auth/feishu/authorize` 发起，回调页面位于 `/login/feishu/callback`。后续请求都通过服务端 session cookie 鉴权，因此本地 CORS 必须允许 credentials。
 
 ## 常用命令
 

@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, GitCompare, Layers, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 
 import {
   beginFeishuAuthorization,
   clearPendingFeishuLogin,
   fetchLoginTenants,
+  loginWithLocalAccount,
   readLastLoginTenant,
   readPendingFeishuLogin,
 } from "@/api/feishu-auth";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -18,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuthStore } from "@/store/use-auth-store";
 
 import { fetchSetupRequired, setupStatusQueryKey } from "./api";
 import { FeishuRedirectNotice } from "./components/FeishuRedirectNotice";
@@ -69,7 +73,7 @@ export function LoginPage({ redirectPath }: LoginPageProps) {
           <div className="w-full max-w-sm rounded-2xl bg-card p-8 shadow-raise">
             <h2 className="m-0 font-semibold text-xl tracking-tight">登录</h2>
             <p className="m-0 mt-2 text-muted-foreground text-sm leading-relaxed">
-              使用飞书账号登录。能看到哪些应用、能否发布，跟随你在平台里的角色。
+              使用本地账号登录；租户配置飞书后，也可以继续使用飞书授权。
             </p>
             <LoginAction redirectPath={redirectPath} />
             <PendingLoginNotice />
@@ -83,7 +87,7 @@ export function LoginPage({ redirectPath }: LoginPageProps) {
   );
 }
 
-/** 只有一个租户时直接登录；多个租户时先选租户，默认选中上次使用的租户。 */
+/** 只有一个租户时直接展示身份源；多个租户时先选租户，默认选中上次使用的租户。 */
 function LoginAction({ redirectPath }: { redirectPath: string }) {
   const {
     data: tenants,
@@ -101,6 +105,9 @@ function LoginAction({ redirectPath }: { redirectPath: string }) {
     [pickedTenantId, lastTenantId].find((id) => tenants?.some((tenant) => tenant.id === id)) ??
     tenants?.[0]?.id ??
     "";
+  const selectedTenant = tenants?.find((tenant) => tenant.id === selectedTenantId);
+  const localEnabled = selectedTenant?.authProviders.includes("local") ?? false;
+  const feishuEnabled = selectedTenant?.authProviders.includes("feishu") ?? false;
 
   if (error) {
     return (
@@ -122,8 +129,8 @@ function LoginAction({ redirectPath }: { redirectPath: string }) {
     <div className="mt-7 flex flex-col gap-3">
       {tenants && tenants.length > 1 ? (
         <Select value={selectedTenantId} onValueChange={setPickedTenantId}>
-          <SelectTrigger aria-label="选择飞书租户" className="h-11 w-full rounded-xl px-4">
-            <SelectValue placeholder="选择飞书租户" />
+          <SelectTrigger aria-label="选择租户" className="h-11 w-full rounded-xl px-4">
+            <SelectValue placeholder="选择租户" />
           </SelectTrigger>
           <SelectContent>
             {tenants.map((tenant) => (
@@ -134,16 +141,87 @@ function LoginAction({ redirectPath }: { redirectPath: string }) {
           </SelectContent>
         </Select>
       ) : null}
+      {localEnabled ? (
+        <LocalLoginForm redirectPath={redirectPath} tenantId={selectedTenantId} />
+      ) : null}
+      {localEnabled && feishuEnabled ? (
+        <div className="flex items-center gap-3 py-1 text-faint text-xs">
+          <span className="h-px flex-1 bg-border" />
+          或
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      ) : null}
+      {feishuEnabled ? (
+        <Button
+          className="h-11 w-full justify-between rounded-xl px-4"
+          disabled={isPending || !selectedTenantId}
+          onClick={() => beginFeishuAuthorization(redirectPath, selectedTenantId)}
+          type="button"
+          variant={localEnabled ? "outline" : "default"}
+        >
+          使用飞书账号登录
+          <ArrowRight />
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+type LocalLoginFormState = {
+  password: string;
+  username: string;
+};
+
+function LocalLoginForm({ redirectPath, tenantId }: { redirectPath: string; tenantId: string }) {
+  const setSession = useAuthStore((state) => state.setSession);
+  const [error, setError] = useState("");
+  const {
+    formState: { isSubmitting },
+    handleSubmit,
+    register,
+  } = useForm<LocalLoginFormState>({ defaultValues: { password: "", username: "" } });
+
+  const onSubmit = async (form: LocalLoginFormState) => {
+    setError("");
+    try {
+      const session = await loginWithLocalAccount({
+        password: form.password,
+        tenantId,
+        username: form.username.trim(),
+      });
+      setSession(session);
+      window.location.assign(redirectPath);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "登录失败，请稍后重试");
+    }
+  };
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={handleSubmit(onSubmit)}>
+      {error ? <Alert variant="danger">{error}</Alert> : null}
+      <Input
+        autoCapitalize="none"
+        autoComplete="username"
+        placeholder="用户名"
+        required
+        {...register("username")}
+      />
+      <Input
+        autoComplete="current-password"
+        placeholder="密码"
+        required
+        type="password"
+        {...register("password")}
+      />
       <Button
         className="h-11 w-full justify-between rounded-xl px-4"
-        disabled={isPending || !selectedTenantId}
-        onClick={() => beginFeishuAuthorization(redirectPath, selectedTenantId)}
-        type="button"
+        loading={isSubmitting}
+        type="submit"
       >
-        使用飞书账号登录
+        使用本地账号登录
         <ArrowRight />
       </Button>
-    </div>
+    </form>
   );
 }
 
@@ -189,7 +267,7 @@ function NoTenantNotice() {
         <Alert variant="info" className="rounded-xl px-4 py-3">
           <div className="font-medium">平台还没有初始化</div>
           <p className="m-0 mt-0.5 text-sm leading-relaxed">
-            用服务启动日志里的初始化令牌，配置第一个飞书租户。
+            用服务启动日志里的初始化令牌，创建第一个本地管理员。
           </p>
         </Alert>
         <Button
@@ -205,7 +283,7 @@ function NoTenantNotice() {
   }
   return (
     <Alert variant="warning" className="mt-7 rounded-xl px-4 py-3">
-      没有可登录的飞书租户，请联系管理员。
+      没有可用的身份源，请联系平台管理员。
     </Alert>
   );
 }

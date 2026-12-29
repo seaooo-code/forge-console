@@ -3,7 +3,6 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { CopyableCode } from "@/components/common/CopyableCode";
 import { FormSectionField } from "@/components/common/FormSectionHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,18 +11,18 @@ import { Input } from "@/components/ui/input";
 import { fetchSetupRequired, setupFirstTenant, setupStatusQueryKey } from "./api";
 
 type SetupFormState = {
-  feishuAppId: string;
-  feishuAppSecret: string;
+  adminEmail: string;
+  adminName: string;
+  adminPassword: string;
+  adminPasswordConfirm: string;
+  adminUsername: string;
   id: string;
   name: string;
   token: string;
 };
 
-const callbackURL = `${window.location.origin}/login/feishu/callback`;
-
 /**
- * 平台首次初始化：还没有任何飞书租户时，用服务启动日志里的初始化令牌创建第一个租户。
- * 之后第一个登录的用户成为 SuperAdmin，这个入口永久关闭。
+ * 平台首次初始化：用服务启动日志里的令牌原子创建第一个租户和本地 SuperAdmin。
  */
 export function SetupPage() {
   const {
@@ -41,19 +40,45 @@ export function SetupPage() {
     handleSubmit,
     register,
   } = useForm<SetupFormState>({
-    defaultValues: { feishuAppId: "", feishuAppSecret: "", id: "", name: "", token: "" },
+    defaultValues: {
+      adminEmail: "",
+      adminName: "",
+      adminPassword: "",
+      adminPasswordConfirm: "",
+      adminUsername: "admin",
+      id: "default",
+      name: "默认租户",
+      token: "",
+    },
   });
 
   const onSubmit = async (form: SetupFormState) => {
     const input = {
-      feishuAppId: form.feishuAppId.trim(),
-      feishuAppSecret: form.feishuAppSecret.trim(),
+      adminEmail: form.adminEmail.trim(),
+      adminName: form.adminName.trim(),
+      adminPassword: form.adminPassword,
+      adminUsername: form.adminUsername.trim().toLowerCase(),
       id: form.id.trim(),
       name: form.name.trim(),
       token: form.token.trim(),
     };
-    if (!input.token || !input.id || !input.name || !input.feishuAppId || !input.feishuAppSecret) {
+    if (!input.token || !input.id || !input.name || !input.adminUsername || !input.adminName) {
       setFormError("请填写全部字段");
+      return;
+    }
+    if (!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(input.adminUsername)) {
+      setFormError("管理员用户名需为 3～64 位小写字母、数字、点、下划线或中划线");
+      return;
+    }
+    if (
+      Array.from(input.adminPassword).length < 12 ||
+      Array.from(input.adminPassword).length > 128
+    ) {
+      setFormError("管理员密码需为 12～128 个字符");
+      return;
+    }
+    if (input.adminPassword !== form.adminPasswordConfirm) {
+      setFormError("两次输入的密码不一致");
       return;
     }
     setFormError("");
@@ -98,8 +123,8 @@ export function SetupPage() {
               </h1>
               <p className="m-0 mt-2 text-muted-foreground text-sm leading-relaxed">
                 {done
-                  ? "现在去登录。第一个登录的用户会成为 SuperAdmin，请你自己先完成登录。"
-                  : "已经有飞书租户了，初始化入口已关闭。"}
+                  ? "现在可以使用刚创建的本地管理员账号登录。飞书可在租户设置里按需配置。"
+                  : "平台已经有租户和管理员，初始化入口已关闭。"}
               </p>
               <Button
                 className="mt-6 h-11 w-full justify-between rounded-xl px-4"
@@ -115,8 +140,7 @@ export function SetupPage() {
               <div>
                 <h1 className="m-0 font-semibold text-xl tracking-tight">初始化平台</h1>
                 <p className="m-0 mt-2 text-muted-foreground text-sm leading-relaxed">
-                  平台还没有可登录的飞书租户。填写第一个飞书自建应用的凭证，完成后第一个登录的用户成为
-                  SuperAdmin。
+                  创建第一个租户和本地管理员。管理员会立即获得 SuperAdmin 权限，不需要飞书应用。
                 </p>
               </div>
               {formError ? <Alert variant="danger">{formError}</Alert> : null}
@@ -137,26 +161,48 @@ export function SetupPage() {
                   <Input placeholder="例如：小米" {...register("name")} />
                 </FormSectionField>
               </div>
-              <FormSectionField label="App ID" required>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormSectionField label="管理员用户名" required>
+                  <Input
+                    autoCapitalize="none"
+                    autoComplete="username"
+                    placeholder="admin"
+                    {...register("adminUsername")}
+                  />
+                </FormSectionField>
+                <FormSectionField label="管理员名称" required>
+                  <Input placeholder="平台管理员" {...register("adminName")} />
+                </FormSectionField>
+              </div>
+              <FormSectionField label="管理员邮箱">
                 <Input
-                  className="font-mono"
-                  autoComplete="off"
-                  placeholder="cli_..."
-                  {...register("feishuAppId")}
+                  autoComplete="email"
+                  placeholder="admin@example.com（可选）"
+                  type="email"
+                  {...register("adminEmail")}
                 />
               </FormSectionField>
-              <FormSectionField label="App Secret" required>
-                <Input
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="飞书应用的 App Secret，加密保存"
-                  {...register("feishuAppSecret")}
-                />
-              </FormSectionField>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormSectionField label="管理员密码" required>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="至少 12 个字符"
+                    {...register("adminPassword")}
+                  />
+                </FormSectionField>
+                <FormSectionField label="确认密码" required>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="再次输入密码"
+                    {...register("adminPasswordConfirm")}
+                  />
+                </FormSectionField>
+              </div>
               <div className="rounded-xl bg-muted px-4 py-3 text-muted-foreground text-xs leading-relaxed">
-                在飞书开放平台的应用「安全设置 → 重定向 URL」里添加：
-                <CopyableCode className="my-1.5" label="回调地址" value={callbackURL} />
-                并在「权限管理」开通：持续访问已授权数据、搜索用户、获取通讯录基本信息、获取用户邮箱。
+                密码使用 Argon2id 哈希保存。初始化完成后，飞书登录可以在「平台 →
+                租户」中作为可选身份源配置。
               </div>
 
               <Button
