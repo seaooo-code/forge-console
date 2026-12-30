@@ -28,6 +28,8 @@ services:
 
   forge-server:
     image: ghcr.io/seaooo-code/forge-server:${FORGE_SERVER_TAG:-main}
+    # 默认标签 main 会移动，每次部署都要重新拉取，否则会一直使用本机缓存的旧镜像。
+    pull_policy: always
     restart: unless-stopped
     environment:
       <<: *forge-environment
@@ -52,6 +54,7 @@ services:
   # worker 通过宿主机的 Docker 执行构建。能访问 docker.sock 等于能控制宿主机上的所有容器，只构建受信任的仓库。
   forge-worker:
     image: ghcr.io/seaooo-code/forge-worker:${FORGE_SERVER_TAG:-main}
+    pull_policy: always
     restart: unless-stopped
     environment:
       <<: *forge-environment
@@ -67,6 +70,7 @@ services:
 
   forge-console:
     image: ghcr.io/seaooo-code/forge-console:${FORGE_CONSOLE_TAG:-main}
+    pull_policy: always
     restart: unless-stopped
     expose:
       - "80"
