@@ -9438,6 +9438,8 @@ export interface operations {
             query?: {
                 /** @description Temporary GitHub App manifest code returned by GitHub. */
                 code?: string;
+                /** @description State returned by GitHub. Must match the state cookie set when the manifest was requested. */
+                state?: string;
             };
             header?: never;
             path?: never;
@@ -9454,8 +9456,35 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Invalid code source manifest callback. */
+            /** @description Invalid code source request or credential. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Current user cannot manage or use code source connections. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Code source connection, repository or installation not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
