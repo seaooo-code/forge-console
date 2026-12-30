@@ -26,6 +26,8 @@ export type AuthSession = {
   permissions: Permission[];
   /** 应用级角色带来的权限，按应用 ID 分组。 */
   applicationPermissions: Record<string, Permission[]>;
+  /** 签发当前会话的身份源；本地身份额外带用户名。 */
+  identity: APISchemas["SessionIdentity"];
   /** 用户所属租户。 */
   homeTenant: AuthTenant;
   /** 当前所在租户。只有 SuperAdmin 切换后和 homeTenant 不同。 */

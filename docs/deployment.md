@@ -186,3 +186,4 @@ docker compose --env-file <环境变量文件> -f deploy/compose.production.yaml
 2. 打开首页和任意深层路径（如 `/builds`）都能加载页面，刷新不出现 404；
 3. `GET /api/v1/ping` 返回 forge-server 的 JSON，而不是 404，说明 `/api/` 转发规则生效；
 4. 使用本地管理员登录；若启用了飞书，再验证一次飞书登录。
+5. 从左下角用户菜单进入「账号设置」，验证当前密码校验、用户名或密码修改，以及当前会话持续可用。

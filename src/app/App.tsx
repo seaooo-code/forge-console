@@ -12,6 +12,10 @@ const AccessTokensPage = lazy(async () => ({
   default: (await import("@/pages/access-tokens")).AccessTokensPage,
 }));
 
+const AccountPage = lazy(async () => ({
+  default: (await import("@/pages/account")).AccountPage,
+}));
+
 const ApplicationCreatePage = lazy(async () => ({
   default: (await import("@/pages/applications")).ApplicationCreatePage,
 }));
@@ -179,6 +183,7 @@ function ConsoleRoutes() {
     <Routes>
       <Route element={<ConsoleLayout />}>
         <Route index element={<OverviewRoute />} />
+        <Route path="account" element={<AccountRoute />} />
         <Route path="apps" element={<ApplicationsRoute />} />
         <Route path="apps/new" element={<ApplicationCreateRoute />} />
         <Route path="apps/:applicationSlug/edit" element={<ApplicationEditRoute />} />
@@ -217,6 +222,11 @@ function ConsoleRoutes() {
       </Route>
     </Routes>
   );
+}
+
+function AccountRoute() {
+  const navigate = useNavigate();
+  return <AccountPage onBack={() => navigate(-1)} />;
 }
 
 function OverviewRoute() {

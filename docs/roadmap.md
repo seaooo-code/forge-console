@@ -87,6 +87,7 @@ Forge 的目标是提供通用的 RN Bundle 构建与交付能力。平台负责
 | --- | --- | --- | --- |
 | 身份源抽象 | 已完成（第一期） | 通用会话模块管理会话；本地账号与飞书分别作为身份源 adapter | `forge-server/docs/tenants.md` |
 | 首次管理员初始化 | 已完成 | 初始化事务创建首个租户、本地管理员和 SuperAdmin 授权 | `forge-server/migrations/000023_local_auth.sql` |
+| 本地管理员安全闭环 | 已完成 | 登录后修改用户名或密码、会话轮换、其他会话撤销和 CLI 应急重置 | `forge-server/docs/tenants.md` |
 | 目录服务抽象 | 待启动 | 负责人搜索可选接入目录服务，未配置时允许输入用户 ID | `forge-server/docs/rn-test-env-p0-plan.md` |
 | 通知适配器 | 待启动 | 核心投递流程不依赖飞书；先定义通用 Webhook 或邮件边界 | `forge-server/docs/notifications.md` |
 | 公共对象存储示例 | 待启动 | 使用 MinIO 或其他公开 S3 兼容实现验证上传、下载和依赖注入 | 存储配置接口 |

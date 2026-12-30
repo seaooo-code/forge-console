@@ -191,7 +191,7 @@ async function exchangeFeishuAuthorization(code: string, state: string): Promise
   return toAuthSession(payload);
 }
 
-function toAuthSession(payload: AuthSessionResponse): AuthSession {
+export function toAuthSession(payload: AuthSessionResponse): AuthSession {
   const emptyTenant = { id: "", name: "" };
   return {
     authorizedAt: new Date().toISOString(),
@@ -199,6 +199,8 @@ function toAuthSession(payload: AuthSessionResponse): AuthSession {
     permissions: payload.permissions ?? [],
     applicationPermissions: payload.applicationPermissions ?? {},
     roles: payload.roles ?? [],
+    // 滚动发布时旧后端还没有 identity 字段；旧会话只可能来自飞书登录。
+    identity: payload.identity ?? { provider: "feishu" },
     homeTenant: payload.homeTenant ?? emptyTenant,
     activeTenant: payload.activeTenant ?? emptyTenant,
     token: payload.token,

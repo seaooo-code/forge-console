@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -66,6 +66,20 @@ export function UserMenu() {
             ) : null}
           </div>
         </div>
+        {session.identity.provider === "local" ? (
+          <Button
+            className="mt-1 h-8 w-full justify-start gap-2 rounded-md px-2 font-normal text-sm"
+            onClick={() => {
+              setOpen(false);
+              navigate("/account");
+            }}
+            type="button"
+            variant="ghost"
+          >
+            <KeyRound />
+            账号设置
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           type="button"

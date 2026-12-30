@@ -473,6 +473,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/local/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update the current local account */
+        patch: operations["updateLocalAccount"];
+        trace?: never;
+    };
     "/api/v1/auth/local/login": {
         parameters: {
             query?: never;
@@ -2468,6 +2485,7 @@ export interface components {
                 [key: string]: ("application:create" | "environment:manage" | "storage:manage" | "code_source:manage" | "build_adapter:manage" | "access_token:manage" | "audit:view" | "role:manage" | "application:update" | "application:status" | "application:delete" | "application:member:manage" | "module:create" | "module:update" | "module:delete" | "build:create" | "release:create" | "release:rollback" | "release:protected" | "test_plan:manage" | "tenant:manage")[];
             };
             homeTenant: components["schemas"]["TenantSummary"];
+            identity: components["schemas"]["SessionIdentity"];
             /** @description Permissions in the current tenant from tenant roles. Application permissions here apply to every application. All permissions for SuperAdmin. */
             permissions: ("application:create" | "environment:manage" | "storage:manage" | "code_source:manage" | "build_adapter:manage" | "access_token:manage" | "audit:view" | "role:manage" | "application:update" | "application:status" | "application:delete" | "application:member:manage" | "module:create" | "module:update" | "module:delete" | "build:create" | "release:create" | "release:rollback" | "release:protected" | "test_plan:manage" | "tenant:manage")[];
             /** @description Whether the user is SuperAdmin: every permission in every tenant, plus tenant:manage. */
@@ -3467,6 +3485,14 @@ export interface components {
              */
             accepted: number;
         };
+        LocalAccountUpdateRequest: {
+            /** @description Current local password used to authorize this change. */
+            currentPassword: string;
+            /** @description Optional new password, 12-128 characters. Empty keeps the current password. */
+            newPassword?: string;
+            /** @description Desired local username: 3-64 lowercase letters, digits, dot, underscore or dash. */
+            username: string;
+        };
         LocalLoginRequest: {
             /** @description Local password. */
             password: string;
@@ -4446,6 +4472,15 @@ export interface components {
         };
         RolesResponse: {
             roles: components["schemas"]["Role"][];
+        };
+        SessionIdentity: {
+            /**
+             * @description Identity provider used for this session.
+             * @enum {string}
+             */
+            provider: "local" | "feishu";
+            /** @description Local username. Empty for non-local identities. */
+            username?: string;
         };
         SessionRole: {
             /** @description Expiry time (RFC3339); omitted when permanent. */
@@ -7267,6 +7302,85 @@ export interface operations {
                 };
             };
             /** @description Feishu auth is not configured. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateLocalAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current password and desired local account fields. Empty newPassword keeps the current password. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalAccountUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Local username or password updated; the current session is rotated and other sessions are revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionResponse"];
+                };
+            };
+            /** @description Username or new password is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The current password or session is invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The session is not local, or the username is already used in this tenant. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many account update attempts. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Local authentication is unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;
