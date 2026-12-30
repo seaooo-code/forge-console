@@ -173,7 +173,9 @@ docker compose --env-file <环境变量文件> -f deploy/compose.production.yaml
 ### 5.3 升级和回滚
 
 - 升级前先备份数据库。数据库迁移在新版本启动时自动执行，没有反向迁移。
-- 合并到 `main` 只会发布新镜像，不会更新线上。使用默认标签 `main` 时，等 CI 发布完镜像，再在 Dokploy 点一次 Deploy，或重新执行 `up -d`；每次部署都会拉取最新镜像。
+- 合并到 `main` 后，CI 先发布镜像，再由 `Deploy to Dokploy` 任务通知 Dokploy 重新部署，`forge-server` 和 `forge-console` 两个仓库都是如此。任务成功只表示 Dokploy 已接受部署，部署结果在 Dokploy 的 Deployments 页查看。
+- 自动部署需要在两个仓库的 Actions secrets 中都设置 `DOKPLOY_DEPLOY_WEBHOOK`，值为 Dokploy 中 Compose 服务 Deployments 页的 Webhook URL，并保持该服务的 Autodeploy 开启。这个地址可以直接触发部署，不要写进代码或日志。
+- 自动部署失败或需要手动更新时，等镜像发布完，在 Dokploy 点一次 Deploy，或重新执行 `up -d`；使用默认标签 `main` 时，每次部署都会拉取最新镜像。
 - 固定版本时先升级 `FORGE_SERVER_TAG`，再升级 `FORGE_CONSOLE_TAG`。
 - 回滚时把标签改回上一个 `sha-<提交哈希>`。如果新版本的迁移与旧版本不兼容，需要同时恢复升级前的数据库备份。
 - 重新部署时 worker 最多等 2 分钟，没完成的构建会放回队列重新执行。
