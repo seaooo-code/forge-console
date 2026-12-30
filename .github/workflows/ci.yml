@@ -97,6 +97,12 @@ jobs:
           path: forge-server
           persist-credentials: false
 
+      - name: Validate Quickstart configuration
+        working-directory: forge-console
+        run: |
+          bash -n deploy/quickstart-smoke.sh
+          docker compose --profile quickstart config --quiet
+
       - name: Run Compose smoke test
         working-directory: forge-console
         run: ./deploy/compose-smoke.sh

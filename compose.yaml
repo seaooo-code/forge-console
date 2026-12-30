@@ -91,6 +91,26 @@ services:
       minio-init:
         condition: service_completed_successfully
 
+  # 可选的公共 Quickstart Worker。它能控制宿主机 Docker，只应用于受信任的示例仓库。
+  # 显式执行 docker compose --profile quickstart up 才会启动。
+  forge-docker-worker:
+    image: forge-worker:local
+    build:
+      context: ../forge-server
+      dockerfile: Dockerfile.worker
+    profiles: ["quickstart"]
+    environment:
+      <<: *forge-environment
+      FORGE_WORKER_ID: quickstart-docker-worker
+      FORGE_WORKER_BUILD_MODES: dockerfile
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
   forge-console:
     image: forge-console:local
     build:

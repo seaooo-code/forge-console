@@ -68,6 +68,18 @@ docker compose logs forge-server
 
 初始化不需要飞书。登录后可以在「平台 → 租户」为租户添加飞书 App ID 和 App Secret；启用时再把 `http://127.0.0.1:5173/login/feishu/callback` 加入飞书重定向 URL 白名单。详细规则见 [forge-server 部署文档](https://github.com/seaooo-code/forge-server/blob/main/docs/deployment.md#45-租户与身份源)。
 
+### 公共 Quickstart 端到端验证
+
+公共 Quickstart 使用 `seaooo-code/forge-server` 中的最小 Common/Feature 示例，验证 GitHub 取码、Docker 构建、Common 依赖注入、MinIO 上传、全量发布、Manifest 和文件下载。首次运行前，在控制台「代码源」创建并安装 GitHub App，并授权该仓库。
+
+```bash
+FORGE_QUICKSTART_APPLY=1 \
+FORGE_QUICKSTART_ADMIN_PASSWORD='实际密码' \
+./deploy/quickstart-smoke.sh
+```
+
+脚本默认启动 `quickstart` Compose profile，并复用固定的存储、环境、应用和模块；每次执行会新建构建、发布记录和访问令牌。它挂载宿主机的 Docker socket，等同于授予 Worker 控制宿主机的权限，只能用于受信任的仓库。远程环境、已有存储、指定连接或分支等配置见 `./deploy/quickstart-smoke.sh --help`。
+
 停止服务不会删除 PostgreSQL 和 MinIO 数据卷：
 
 ```bash
@@ -142,7 +154,7 @@ HTTP_CORS_ALLOW_CREDENTIALS=true
 - 安装锁定依赖，执行 Biome lint、TypeScript 类型检查和生产构建；
 - 从公开的 `forge-server` OpenAPI 快照重新生成接口类型，拒绝未提交的类型漂移；
 - 构建默认公共 Docker 镜像，并校验生产 Compose 文件；
-- 同时检出前后端仓库，执行完整 Docker Compose 冒烟验证。
+- 同时检出前后端仓库，校验 Quickstart profile 和脚本语法，再执行完整 Docker Compose 冒烟验证。
 
 检查全部通过后，`main` 上的提交会发布 `linux/amd64` 和 `linux/arm64` 镜像到 GHCR，标签为 `main` 和 `sha-<提交哈希>`。只有发布任务有写入 Packages 的权限，其余任务只读；重复提交会取消同一分支上仍在运行的旧任务。后端的格式、构建、静态检查、测试、OpenAPI 快照和镜像构建由 `forge-server` 仓库自己的 CI 验证。
 
