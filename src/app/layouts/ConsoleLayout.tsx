@@ -51,11 +51,14 @@ export function ConsoleLayout() {
     if (activeNav) {
       setActiveNavId(activeNav.id);
       document.title = `${activeNav.label} · RN Bundle 平台`;
+    } else if (location.pathname === "/account") {
+      setActiveNavId("");
+      document.title = "账号设置 · RN Bundle 平台";
     } else {
       setActiveNavId("");
       document.title = "页面不存在 · RN Bundle 平台";
     }
-  }, [activeNav, setActiveNavId]);
+  }, [activeNav, location.pathname, setActiveNavId]);
 
   const handleNavigate = useCallback(
     (item: NavItem) => {
