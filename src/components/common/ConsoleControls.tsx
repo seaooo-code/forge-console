@@ -224,7 +224,10 @@ export function ConsoleOwnerSearchFilter<TUser extends ConsoleOwnerSearchUser>({
       {isOpen ? (
         <div className="absolute z-30 mt-1 w-72 rounded-xl bg-popover p-2 shadow-raise">
           <div className="flex items-center gap-2">
+            {/* 与 OwnerPicker 相同：避免被 1Password 误认成登录框。 */}
             <Input
+              autoComplete="off"
+              data-1p-ignore
               value={query}
               placeholder={placeholder}
               className="h-8"
