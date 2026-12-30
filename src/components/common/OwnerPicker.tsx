@@ -112,7 +112,10 @@ export function OwnerPicker<TUser extends OwnerSearchUser>({
           <span className="min-w-0 truncate">{getOwnerDisplayName(selectedOwner)}</span>
         </Button>
       ) : (
+        // 占位文字含“邮箱或账号”，会被 1Password 误认成登录框，标记后不再弹出填充菜单。
         <Input
+          autoComplete="off"
+          data-1p-ignore
           name={inputName}
           ref={inputRef}
           value={value}
