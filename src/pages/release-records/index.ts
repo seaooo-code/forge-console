@@ -1,7 +1,10 @@
 export {
+  deactivateRelease,
   fetchAllReleaseRecordsSnapshot,
+  fetchReleaseHealth,
   fetchReleaseRecordDetail,
   fetchReleaseRecordsSnapshot,
+  releaseHealthQueryKey,
   releaseRecordDetailQueryKey,
   releaseRecordsAllQueryKey,
   releaseRecordsSnapshotQueryKey,

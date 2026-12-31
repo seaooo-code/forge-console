@@ -211,7 +211,7 @@ function NotificationDeliveries({
   const deliveries = deliveriesQuery.data ?? [];
 
   return (
-    <div className="border-border border-t px-3 py-2.5 text-xs">
+    <div className="px-3 py-2.5 text-xs">
       {deliveriesQuery.error ? (
         <Alert variant="danger">{deliveriesQuery.error.message}</Alert>
       ) : null}

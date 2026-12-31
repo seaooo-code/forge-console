@@ -12,13 +12,16 @@ import { fetchAllStorageConfigurationsSnapshot } from "@/api/storage-configurati
 import { codeSourceConnectionsQueryKey, fetchCodeSourceConnections } from "@/pages/code-sources";
 import { environmentsSnapshotQueryKey, fetchEnvironmentsSnapshot } from "@/pages/environments";
 import {
+  deactivateRelease,
   fetchAllReleaseRecordsSnapshot,
+  fetchReleaseRecordsSnapshot,
   releaseRecordsAllQueryKey,
   releaseRecordsSnapshotQueryKey,
+  releaseRecordsSnapshotQueryKeyWithFilters,
   updateReleaseGrayPercentage,
 } from "@/pages/release-records";
 
-import { activeBuildsRefetchIntervalMs } from "../constants";
+import { activeBuildsRefetchIntervalMs, recentReleaseCount } from "../constants";
 import type { OverviewModel, ReleaseComposerForm } from "../types";
 
 /** 起步清单的进度：已有多少存储和环境。没有存储权限的用户读不到存储列表，此时只按环境判断。 */
@@ -103,6 +106,16 @@ export function useOverviewData(applicationId: string) {
   };
 }
 
+/** 最近的发布，包括已经被换下的，按时间从新到旧。 */
+export function useRecentReleases(applicationId: string) {
+  const filters = { applicationId, page: 1, pageSize: recentReleaseCount };
+  return useQuery({
+    enabled: Boolean(applicationId),
+    queryFn: () => fetchReleaseRecordsSnapshot(filters),
+    queryKey: releaseRecordsSnapshotQueryKeyWithFilters(filters),
+  });
+}
+
 function useInvalidateRoutes() {
   const queryClient = useQueryClient();
   return () =>
@@ -118,11 +131,11 @@ export function useReleaseBuild() {
     mutationFn: ({ buildId, form }: { buildId: string; form: ReleaseComposerForm }) =>
       createBuildRelease({
         buildRecordId: buildId,
-        // 概览页的快捷发布只发默认渠道、跟随环境默认生效方式，渠道和生效方式在构建页和发布记录页选择。
+        // 线上现状只发默认渠道，其他渠道和分阶段放量在构建页发布时选择。
         channel: "",
         grayPercentage: form.grayPercentage,
         releaseType: form.kind === "full" ? "full" : "gray",
-        updateMode: "",
+        updateMode: form.updateMode,
       }),
     onSuccess: invalidate,
   });
@@ -133,6 +146,15 @@ export function useUpdateGrayPercentage() {
   return useMutation({
     mutationFn: ({ grayPercentage, releaseId }: { grayPercentage: number; releaseId: string }) =>
       updateReleaseGrayPercentage(releaseId, grayPercentage),
+    onSuccess: invalidate,
+  });
+}
+
+/** 停止一条生效中的发布；停止比例灰度后，灰度用户回到全量。 */
+export function useStopRelease() {
+  const invalidate = useInvalidateRoutes();
+  return useMutation({
+    mutationFn: (releaseId: string) => deactivateRelease(releaseId, ""),
     onSuccess: invalidate,
   });
 }

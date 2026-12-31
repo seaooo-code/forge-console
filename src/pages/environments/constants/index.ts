@@ -18,14 +18,6 @@ export const defaultForm: EnvironmentFormState = {
   tone: "blue",
 };
 
-export const environmentIconBadgeClass: Record<EnvironmentCardTone, string> = {
-  amber: "bg-amber-500/14 text-amber-700 dark:text-amber-300",
-  blue: "bg-blue-500/14 text-blue-700 dark:text-blue-300",
-  emerald: "bg-emerald-500/14 text-emerald-700 dark:text-emerald-300",
-  rose: "bg-rose-500/14 text-rose-700 dark:text-rose-300",
-  sky: "bg-sky-500/14 text-sky-700 dark:text-sky-300",
-};
-
 export const environmentIconOptions: Array<{ label: string; value: EnvironmentIcon }> = [
   { label: "开发", value: "development" },
   { label: "联调", value: "integration" },

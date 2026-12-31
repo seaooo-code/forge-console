@@ -5,16 +5,52 @@ import { useNavigate } from "react-router";
 import { logoutAuthSession } from "@/api/feishu-auth";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/use-auth-store";
 
-export function UserMenu() {
-  const navigate = useNavigate();
+import { TenantSwitcher } from "./TenantSwitcher";
+import { ThemeSwitch } from "./ThemeSwitch";
+
+export function UserMenu({ active, collapsed }: { active: boolean; collapsed: boolean }) {
   const [open, setOpen] = useState(false);
+  const user = useAuthStore((state) => state.session?.user);
+
+  if (!user) {
+    return null;
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          type="button"
+          aria-label={collapsed ? `账号：${user.name ?? ""}` : undefined}
+          className={cn(
+            "mt-4 h-11 shrink-0 justify-start gap-2.5 px-2 hover:bg-background/50",
+            collapsed && "justify-center px-0",
+            active && "bg-background hover:bg-background dark:bg-secondary",
+          )}
+        >
+          <UserAvatar avatarURL={user.avatarUrl} name={user.name ?? ""} />
+          {collapsed ? null : <span className="truncate">{user.name}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="top" className="w-64 p-2" sideOffset={8}>
+        <AccountPanel onDone={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** 账号信息、租户、外观、账号设置和退出。电脑上在侧边栏底部弹出，手机上放在「更多」里。 */
+export function AccountPanel({ className, onDone }: { className?: string; onDone: () => void }) {
+  const navigate = useNavigate();
   const session = useAuthStore((state) => state.session);
   const clearSession = useAuthStore((state) => state.clearSession);
   const user = session?.user;
 
-  if (!user) {
+  if (!session || !user) {
     return null;
   }
 
@@ -24,7 +60,7 @@ export function UserMenu() {
     : session.roles.map((item) => item.name).join("、") || "成员";
 
   const handleLogout = async () => {
-    setOpen(false);
+    onDone();
     try {
       await logoutAuthSession();
     } finally {
@@ -34,63 +70,48 @@ export function UserMenu() {
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          type="button"
-          className="h-auto min-w-0 flex-1 justify-start gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-foreground/5"
-        >
-          <UserAvatar avatarURL={user.avatarUrl} name={displayName} />
-          <span className="min-w-0 text-left leading-tight">
-            <span className="block truncate font-medium text-foreground text-sm">
-              {displayName}
-            </span>
-            <span className="block truncate font-normal text-faint text-xs">{role}</span>
-          </span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        side="top"
-        className="w-60 rounded-xl border-0 p-1.5 shadow-raise"
-        sideOffset={8}
-      >
-        <div className="flex items-center gap-2.5 px-2 py-2">
-          <UserAvatar avatarURL={user.avatarUrl} name={displayName} />
-          <div className="min-w-0 leading-tight">
-            <div className="truncate font-medium text-sm">{displayName}</div>
-            {user.email ? <div className="truncate text-faint text-xs">{user.email}</div> : null}
-            {session.activeTenant.name ? (
-              <div className="truncate text-faint text-xs">租户：{session.activeTenant.name}</div>
-            ) : null}
+    <div className={cn("flex flex-col gap-1", className)}>
+      <div className="flex items-center gap-2.5 px-2 py-1.5">
+        <UserAvatar avatarURL={user.avatarUrl} name={displayName} />
+        <div className="min-w-0 leading-snug">
+          <div className="truncate font-medium text-sm">{displayName}</div>
+          <div className="truncate text-muted-foreground text-xs">
+            {[role, session.activeTenant.name].filter(Boolean).join("，")}
           </div>
+          {user.email ? (
+            <div className="truncate text-muted-foreground text-xs">{user.email}</div>
+          ) : null}
         </div>
-        {session.identity.provider === "local" ? (
-          <Button
-            className="mt-1 h-8 w-full justify-start gap-2 rounded-md px-2 font-normal text-sm"
-            onClick={() => {
-              setOpen(false);
-              navigate("/account");
-            }}
-            type="button"
-            variant="ghost"
-          >
-            <KeyRound />
-            账号设置
-          </Button>
-        ) : null}
+      </div>
+      <TenantSwitcher />
+      <div className="flex items-center justify-between py-1 pr-1 pl-3 text-sm">
+        外观
+        <ThemeSwitch />
+      </div>
+      {session.identity.provider === "local" ? (
         <Button
-          variant="ghost"
+          className="h-10 w-full justify-start gap-2.5 px-3"
+          onClick={() => {
+            onDone();
+            navigate("/account");
+          }}
           type="button"
-          onClick={handleLogout}
-          className="mt-1 h-8 w-full justify-start gap-2 rounded-md px-2 font-normal text-destructive text-sm hover:bg-destructive-soft hover:text-destructive"
+          variant="ghost"
         >
-          <LogOut />
-          退出登录
+          <KeyRound />
+          账号设置
         </Button>
-      </PopoverContent>
-    </Popover>
+      ) : null}
+      <Button
+        variant="ghost"
+        type="button"
+        onClick={handleLogout}
+        className="h-10 w-full justify-start gap-2.5 px-3 text-destructive hover:bg-destructive-soft hover:text-destructive"
+      >
+        <LogOut />
+        退出登录
+      </Button>
+    </div>
   );
 }
 

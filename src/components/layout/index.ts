@@ -5,6 +5,7 @@ export { FilterBar } from "./FilterBar";
 export { FormActions, FormLayout } from "./FormLayout";
 export { KpiCard } from "./KpiCard";
 export { ListHeader } from "./ListHeader";
+export { PageCrumb } from "./PageCrumb";
 export { PageEmptyState, pageEmptyAction } from "./PageEmptyState";
 export { ErrorMessage, PageErrorState } from "./PageErrorState";
 export { PageHeader } from "./PageHeader";

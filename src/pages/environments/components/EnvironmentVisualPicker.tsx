@@ -1,49 +1,11 @@
-import {
-  Box,
-  Check,
-  ClipboardCheck,
-  Code2,
-  Eye,
-  FlaskConical,
-  GitMerge,
-  Layers3,
-  type LucideIcon,
-  Rocket,
-} from "lucide-react";
+import { Check } from "lucide-react";
 
+import { EnvironmentIconGlyph } from "@/components/common/EnvironmentIcon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { environmentIconOptions, toneOptions } from "../constants";
 import type { EnvironmentCardTone, EnvironmentIcon } from "../types";
-
-const environmentIconComponents: Record<EnvironmentIcon, LucideIcon> = {
-  acceptance: ClipboardCheck,
-  development: Code2,
-  integration: GitMerge,
-  preview: Eye,
-  production: Rocket,
-  sandbox: Box,
-  staging: Layers3,
-  test: FlaskConical,
-};
-
-export function EnvironmentIconGlyph({
-  className,
-  icon,
-  label,
-}: {
-  className?: string;
-  icon: EnvironmentIcon;
-  label?: string;
-}) {
-  const Icon = environmentIconComponents[icon];
-  return label ? (
-    <Icon aria-label={label} className={className} role="img" />
-  ) : (
-    <Icon aria-hidden="true" className={className} />
-  );
-}
 
 export function EnvironmentIconPicker({
   onChange,
@@ -62,8 +24,8 @@ export function EnvironmentIconPicker({
             aria-label={option.label}
             aria-pressed={isSelected}
             className={cn(
-              "relative h-16 flex-col gap-1.5 px-2",
-              isSelected && "bg-primary/8 ring-2 ring-primary/60",
+              "relative h-16 flex-col gap-1.5 rounded-2xl px-2",
+              isSelected && "ring-2 ring-primary",
             )}
             onClick={() => onChange(option.value)}
             type="button"
@@ -100,10 +62,7 @@ export function EnvironmentTonePicker({
             key={option.value}
             aria-label={option.label}
             aria-pressed={isSelected}
-            className={cn(
-              "relative h-11 justify-start px-3",
-              isSelected && "bg-primary/8 ring-2 ring-primary/60",
-            )}
+            className={cn("relative h-11 justify-start px-3", isSelected && "ring-2 ring-primary")}
             onClick={() => onChange(option.value)}
             type="button"
             variant="outline"

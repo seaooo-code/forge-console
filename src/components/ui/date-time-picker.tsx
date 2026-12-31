@@ -108,7 +108,7 @@ const DateTimePicker = React.forwardRef<HTMLButtonElement, DateTimePickerProps>(
             locale={zhCN}
             onSelect={selectDate}
           />
-          <div className="border-t p-3">
+          <div className="px-3 pb-3">
             <div className="flex items-end gap-2">
               <Clock3 className="mb-2.5 size-4 text-muted-foreground" />
               <div className="grid gap-1">

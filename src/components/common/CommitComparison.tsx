@@ -160,8 +160,8 @@ function CommitList({
       ) : null}
       <ol
         className={cn(
-          "max-h-64 divide-y overflow-auto rounded-lg border",
-          tone === "warning" && "border-warning/40",
+          "max-h-64 overflow-auto rounded-2xl bg-background py-1",
+          tone === "warning" && "bg-route-percentage-soft",
         )}
       >
         {commits.map((item) => {
@@ -179,9 +179,7 @@ function CommitList({
                 <div className="break-words text-foreground text-xs">
                   {item.title || "（无提交说明）"}
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">
-                  {commitByline(commit)}
-                </div>
+                <div className="mt-0.5 text-xs text-muted-foreground">{commitByline(commit)}</div>
               </div>
             </li>
           );

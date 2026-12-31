@@ -55,13 +55,13 @@ export function ModuleCreateBuildVariablesField({
       </div>
 
       {fields.length === 0 ? (
-        <div className="flex items-center gap-2 rounded-lg border border-dashed px-4 py-4 text-muted-foreground text-xs">
+        <div className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-4 text-muted-foreground text-xs">
           <KeyRound className="size-4" />
           没有构建变量。gitlab_ci、适配器构建需要的参数（例如
           YRN_KIND）可以在这里一起填好，避免首次构建缺参数。
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border">
+        <div className="overflow-hidden rounded-2xl bg-background py-1">
           <div className={`hidden px-4 py-2 font-medium text-faint text-xs md:grid ${gridColumns}`}>
             <span>Key</span>
             <span>作用环境</span>
@@ -72,7 +72,7 @@ export function ModuleCreateBuildVariablesField({
           {fields.map((field, index) => (
             <div
               key={field.id}
-              className={`grid gap-2 border-t px-4 py-2.5 text-sm md:items-center ${gridColumns}`}
+              className={`grid gap-2 px-4 py-2.5 text-sm md:items-center ${gridColumns}`}
             >
               <span className="break-all font-mono font-semibold text-foreground text-xs">
                 {field.key}

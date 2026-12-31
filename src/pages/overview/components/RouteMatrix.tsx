@@ -1,279 +1,189 @@
 import { ChevronRight } from "lucide-react";
-import { Fragment } from "react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import type { RuntimeEnvironment } from "@/pages/environments";
-import type { BuildRunRecord } from "@/types/builds";
-import type { ModuleRecord } from "@/types/modules";
+import type { KeyboardEvent } from "react";
 
-import { environmentDotClass } from "../constants";
-import type { CellKey, RouteCell, RuntimeGroup } from "../types";
-import { cellBuilds, cellId, isEmptyCell, newerBuildCount, relativeTime } from "../utils";
+import { EnvironmentIconTile } from "@/components/common/EnvironmentIcon";
+import { Button } from "@/components/ui/button";
+
+import type { CellActions, CellKey, ModuleRow, OverviewModel } from "../types";
+import { cellId } from "../utils";
+import { DependencyLine, ModuleIcon } from "./ModuleTree";
+import { RouteCard } from "./RouteCard";
 
 type RouteMatrixProps = {
-  builds: BuildRunRecord[];
-  cells: Map<string, RouteCell>;
-  environments: RuntimeEnvironment[];
-  /** 收进「历史版本」的分段，展开时画在默认分段下面。 */
-  history: RuntimeGroup[];
-  isHistoryOpen: boolean;
-  /** 默认展示的分段，顺序即展示顺序。 */
-  leading: RuntimeGroup[];
-  modules: ModuleRecord[];
-  onSelect: (key: CellKey) => void;
-  onToggleHistory: () => void;
-  /** 还没有版本号的排队、构建中构建显示在这一段。 */
-  pendingRuntimeVersion: string;
-  selected: CellKey | null;
+  actions: CellActions;
+  canReleaseTo: (environmentId: string) => boolean;
+  model: OverviewModel;
+  rows: ModuleRow[];
+  runtimeVersion: string;
 };
 
-export function RouteMatrix({
-  builds,
-  cells,
-  environments,
-  history,
-  isHistoryOpen,
-  leading,
-  modules,
-  onSelect,
-  onToggleHistory,
-  pendingRuntimeVersion,
-  selected,
-}: RouteMatrixProps) {
-  const columns = { gridTemplateColumns: `11rem repeat(${environments.length}, minmax(0, 1fr))` };
+const arrowMoves: Record<string, [number, number]> = {
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+  ArrowUp: [-1, 0],
+};
 
-  const renderGroup = (group: RuntimeGroup, isHistory: boolean) => (
-    <section
-      key={group.runtimeVersion || "none"}
-      aria-label={group.runtimeVersion ? `运行时版本 ${group.runtimeVersion}` : "模块与环境"}
-      className={cn("flex flex-col gap-2.5", isHistory && "opacity-80")}
-    >
-      {group.runtimeVersion ? (
-        <div className="flex items-baseline gap-2 px-2.5 pt-1 text-xs">
-          <span className="font-medium font-mono text-foreground text-sm">
-            {group.runtimeVersion}
-          </span>
-          <span className={group.isActive ? "text-muted-foreground" : "text-faint"}>
-            {group.isActive ? `${group.activeRoutes} 条生效路由` : "没有生效中的发布"}
-          </span>
-          {group.lastActivityRaw ? (
-            <span className="text-faint">· 最近活动 {relativeTime(group.lastActivityRaw)}</span>
-          ) : null}
-        </div>
-      ) : null}
-      {modules.map((module) => (
-        <div
-          key={module.id}
-          className="grid gap-1 rounded-2xl bg-card p-1.5 shadow-edge"
-          style={columns}
-        >
-          <div className="min-w-0 px-2.5 pt-2.5 pb-2">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate font-medium text-sm">{module.name}</span>
-              <span className="shrink-0 rounded bg-muted px-1.5 text-muted-foreground text-xs">
-                {module.kind === "Common" ? "通用" : "功能"}
-              </span>
-            </div>
-            <p className="m-0 mt-1 truncate font-mono text-faint text-xs">
-              {module.repositoryFullName || module.repository}
-            </p>
-          </div>
-          {environments.map((env) => {
-            const key = {
-              environment: env.id,
-              moduleId: module.id,
-              runtimeVersion: group.runtimeVersion,
-            };
-            const id = cellId(key);
-            return (
-              <Cell
-                key={env.id}
-                builds={cellBuilds(builds, key, group.runtimeVersion === pendingRuntimeVersion)}
-                cell={cells.get(id)}
-                id={id}
-                label={`${module.name} ${env.name}${group.runtimeVersion ? ` ${group.runtimeVersion}` : ""}`}
-                onSelect={() => onSelect(key)}
-                selected={Boolean(selected && cellId(selected) === id)}
-              />
-            );
-          })}
-        </div>
-      ))}
-    </section>
-  );
+/** 电脑上的线上现状：左侧是模块和依赖关系，每个环境一整块底色，方向键在格子间移动。 */
+export function RouteMatrix({
+  actions,
+  canReleaseTo,
+  model,
+  rows,
+  runtimeVersion,
+}: RouteMatrixProps) {
+  const { environments } = model;
+  const keyOf = (row: number, column: number): CellKey => ({
+    environment: environments[column].id,
+    moduleId: rows[row].module.id,
+    runtimeVersion,
+  });
+
+  const moveFocus = (event: KeyboardEvent, row: number, column: number) => {
+    const move = arrowMoves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const nextRow = Math.min(rows.length - 1, Math.max(0, row + move[0]));
+    const nextColumn = Math.min(environments.length - 1, Math.max(0, column + move[1]));
+    document
+      .querySelector<HTMLElement>(
+        `[data-cell-id="${CSS.escape(cellId(keyOf(nextRow, nextColumn)))}"]`,
+      )
+      ?.focus();
+  };
 
   return (
-    <section aria-label="模块与环境" className="mt-7">
-      <div className="grid gap-1 px-1.5 pb-2" style={columns}>
-        <div className="px-2.5 text-muted-foreground text-xs">模块</div>
-        {environments.map((env) => (
+    // 留出 4px，格子的焦点和悬停描边不会被滚动容器裁掉。
+    <div className="-m-1 overflow-x-auto p-1">
+      <div
+        className="grid gap-x-3"
+        style={{
+          gridTemplateColumns: `184px repeat(${environments.length}, minmax(210px, 1fr))`,
+          minWidth: 184 + environments.length * 222,
+        }}
+      >
+        {environments.map((environment, column) => (
           <div
-            key={env.id}
-            className="flex items-center gap-1.5 px-3 text-muted-foreground text-xs"
+            key={environment.id}
+            aria-hidden="true"
+            className="rounded-[22px] bg-env-soft"
+            data-env-tone={environment.tone}
+            style={{ gridColumn: column + 2, gridRow: `1 / ${rows.length + 2}` }}
+          />
+        ))}
+        {environments.map((environment, column) => (
+          <div
+            key={environment.id}
+            className="flex min-w-0 items-center gap-2.5 px-3.5 pt-3 pb-2.5"
+            style={{ gridColumn: column + 2, gridRow: 1 }}
           >
-            <i className={cn("size-2 rounded-sm", environmentDotClass[env.tone])} />
-            {env.name}
+            <EnvironmentIconTile icon={environment.icon} tone={environment.tone} />
+            <div className="min-w-0">
+              <h2 className="m-0 truncate font-semibold text-base leading-snug">
+                {environment.name}
+              </h2>
+              <p className="m-0 truncate text-muted-foreground text-xs">
+                {environment.description || environment.id}
+              </p>
+            </div>
           </div>
         ))}
-      </div>
-
-      <div className="flex flex-col gap-5">
-        {leading.map((group) => renderGroup(group, false))}
-        {history.length ? (
-          <Fragment>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={isHistoryOpen}
-              onClick={onToggleHistory}
-              className="h-7 self-start px-2.5 font-normal text-muted-foreground text-xs"
+        {rows.map((row, rowIndex) => (
+          <ModuleHeading
+            key={row.module.id}
+            row={row}
+            rowIndex={rowIndex}
+            onOpenDependents={() =>
+              actions.open(keyOf(rowIndex, environments.length - 1), "dependency")
+            }
+          />
+        ))}
+        {rows.flatMap((row, rowIndex) =>
+          environments.map((environment, column) => (
+            <div
+              key={`${row.module.id}-${environment.id}`}
+              className="min-w-0 px-2 pb-2"
+              style={{ gridColumn: column + 2, gridRow: rowIndex + 2 }}
             >
-              <ChevronRight
-                className={cn("size-3.5 transition-transform", isHistoryOpen && "rotate-90")}
+              <RouteCard
+                actions={actions}
+                canRelease={canReleaseTo(environment.id)}
+                cellKey={keyOf(rowIndex, column)}
+                environment={environment}
+                model={model}
+                module={row.module}
+                onKeyDown={(event) => moveFocus(event, rowIndex, column)}
               />
-              历史版本（{history.length}）
-              {isHistoryOpen ? null : (
-                <span className="font-mono text-faint">
-                  {history
-                    .slice(0, 3)
-                    .map((group) => group.runtimeVersion)
-                    .join("、")}
-                  {history.length > 3 ? " …" : ""}
-                </span>
-              )}
-            </Button>
-            {isHistoryOpen ? history.map((group) => renderGroup(group, true)) : null}
-          </Fragment>
-        ) : null}
+            </div>
+          )),
+        )}
       </div>
-
-      <div className="flex items-center gap-4 px-1.5 pt-2 text-muted-foreground text-xs">
-        <Legend className="bg-primary" label="全量" />
-        <Legend className="bg-route-percentage" label="比例灰度" />
-        <span className="ml-auto text-faint">方向键切换格子，Esc 收起发布面板</span>
-      </div>
-    </section>
+    </div>
   );
 }
 
-function Legend({ className, label }: { className: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <i className={cn("h-1.5 w-3.5 rounded-full", className)} />
-      {label}
-    </span>
-  );
-}
-
-type CellProps = {
-  builds: BuildRunRecord[];
-  cell: RouteCell | undefined;
-  id: string;
-  label: string;
-  onSelect: () => void;
-  selected: boolean;
-};
-
-function Cell({ builds, cell, id, label, onSelect, selected }: CellProps) {
-  const running = builds.find((build) => build.status === "running" || build.status === "queued");
-  const newer = newerBuildCount(builds, cell);
-  const hasBuilds = builds.some((build) => build.status === "success");
-
-  return (
-    <Button
-      variant="ghost"
-      onClick={onSelect}
-      aria-label={label}
-      aria-pressed={selected}
-      data-cell-id={id}
-      className={cn(
-        "h-auto min-h-22 w-full min-w-0 flex-col items-stretch justify-start gap-0 whitespace-normal rounded-xl px-3 py-2.5 text-left font-normal",
-        "hover:bg-hover",
-        selected && "bg-primary-soft ring-2 ring-primary ring-inset hover:bg-primary-soft",
-      )}
-    >
-      {isEmptyCell(cell) ? (
-        <span className="m-auto text-faint text-xs">
-          {hasBuilds ? "未发布 · 有可发布的构建" : "未发布"}
-        </span>
-      ) : (
-        <>
-          {cell?.full ? (
-            <Lane
-              commitTitle={cell.full.release.commit.title}
-              meta={relativeTime(cell.full.release.updatedAtRaw)}
-              number={cell.full.build?.number}
-              tagClass="text-primary-text"
-              tag="全量"
-            />
-          ) : (
-            <Lane tag="没有全量" tagClass="text-faint" />
-          )}
-          {cell?.percentage ? (
-            <>
-              <SplitBar percentage={cell.percentage.release.grayPercentage} />
-              <Lane
-                commitTitle={cell.percentage.release.commit.title}
-                number={cell.percentage.build?.number}
-                tag={`比例 ${cell.percentage.release.grayPercentage}%`}
-                tagClass="text-route-percentage"
-              />
-            </>
-          ) : null}
-        </>
-      )}
-      {newer || running ? (
-        <span className="mt-auto flex flex-wrap gap-x-2.5 pt-1.5 text-xs">
-          {newer ? (
-            <span className="font-medium text-primary-text">{newer} 个新构建可发布</span>
-          ) : null}
-          {running ? (
-            <span className="inline-flex items-center gap-1 text-info">
-              <i className="size-1.5 rounded-full bg-info" />#{running.number}{" "}
-              {running.status === "queued" ? "排队中" : "构建中"}
-            </span>
-          ) : null}
-        </span>
-      ) : null}
-    </Button>
-  );
-}
-
-function Lane({
-  commitTitle,
-  meta,
-  number,
-  tag,
-  tagClass,
+function ModuleHeading({
+  onOpenDependents,
+  row,
+  rowIndex,
 }: {
-  /** 这条路由所用构建的提交说明，旧构建没有记录时不展示。 */
-  commitTitle?: string;
-  meta?: string;
-  number?: number;
-  tag: string;
-  tagClass: string;
+  onOpenDependents: () => void;
+  row: ModuleRow;
+  rowIndex: number;
 }) {
-  return (
-    <span className="flex min-w-0 flex-col" title={commitTitle || undefined}>
-      <span className="flex min-w-0 items-baseline gap-1.5 text-xs leading-relaxed">
-        {number !== undefined ? (
-          <span className="font-medium text-foreground text-sm tabular-nums">#{number}</span>
+  const { dependents, isLastDependent, module, parent } = row;
+  const position = { gridColumn: 1, gridRow: rowIndex + 2 };
+
+  if (module.kind === "Common") {
+    return (
+      <div className="relative flex min-w-0 items-start gap-2.5 pt-3 pb-2" style={position}>
+        {dependents.length ? (
+          <i
+            aria-hidden="true"
+            className="absolute top-12 bottom-0 left-[15px] w-0.5 bg-route-full-bar"
+          />
         ) : null}
-        <span className={cn("min-w-0 truncate", tagClass)}>{tag}</span>
-        {meta ? <span className="ml-auto shrink-0 text-faint">{meta}</span> : null}
-      </span>
-      {commitTitle ? (
-        <span className="min-w-0 truncate text-[11px] text-faint leading-snug">{commitTitle}</span>
-      ) : null}
-    </span>
+        <ModuleIcon isCommon />
+        <div className="min-w-0">
+          <ModuleText description={module.description} name={module.name} />
+          {dependents.length ? (
+            <Button
+              className="-ml-2 h-7 gap-0.5 px-2 text-xs"
+              onClick={onOpenDependents}
+              type="button"
+              variant="ghost"
+            >
+              {dependents.length} 个模块依赖它
+              <ChevronRight className="size-3.5" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="relative flex min-w-0 items-center gap-2.5 pb-2 data-[child=true]:pl-9"
+      data-child={Boolean(parent)}
+      style={position}
+    >
+      {parent ? <DependencyLine isLast={isLastDependent} left={15} /> : null}
+      <ModuleIcon isCommon={false} />
+      <ModuleText description={module.description} name={module.name} />
+    </div>
   );
 }
 
-export function SplitBar({ className, percentage }: { className?: string; percentage: number }) {
+function ModuleText({ description, name }: { description: string; name: string }) {
   return (
-    <span className={cn("my-1 flex h-1.5 w-full gap-0.5", className)}>
-      <i className="rounded-full bg-primary" style={{ width: `${100 - percentage}%` }} />
-      <i className="rounded-full bg-route-percentage" style={{ width: `${percentage}%` }} />
-    </span>
+    <div className="min-w-0">
+      <h3 className="m-0 truncate font-medium text-sm" title={name}>
+        {name}
+      </h3>
+      {description ? (
+        <p className="m-0 line-clamp-2 text-muted-foreground text-xs leading-snug">{description}</p>
+      ) : null}
+    </div>
   );
 }

@@ -36,8 +36,12 @@
   --color-info-soft: var(--info-soft);
   --color-route-percentage: var(--route-percentage);
   --color-route-percentage-soft: var(--route-percentage-soft);
+  --color-route-percentage-bar: var(--route-percentage-bar);
+  --color-route-full-bar: var(--route-full-bar);
   --color-route-test-plan: var(--route-test-plan);
   --color-route-test-plan-soft: var(--route-test-plan-soft);
+  --color-env: var(--env);
+  --color-env-soft: var(--env-soft);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-border: var(--border);
@@ -54,125 +58,183 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* 无分隔线布局：白卡靠一圈极淡的轮廓阴影与白色画布区分。 */
+  --radius-2xl: calc(var(--radius) + 10px);
+  --radius-panel: 28px;
+  /* 界面里最小的文字是 13px。 */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
   --shadow-edge: var(--edge);
   --shadow-raise: var(--raise);
 }
 
+/*
+ * 视觉规则：淡紫灰渐变外框 + 白色大圆角主区，靠底色和留白分区，不画分割线。
+ * 主区里的卡片是浅灰（card），卡片里再嵌的卡片和输入框自动换回白色，见文件末尾。
+ */
 :root {
   --app-font-sans:
     "MiSans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --app-font-mono: "Roboto Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
   /* 外框（导航所在的底色）与画布（页面内容所在的白色区域） */
-  --shell: oklch(0.967 0.001 286);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.21 0.006 286);
-  --surface: oklch(1 0 0);
-  --surface-2: oklch(0.975 0.001 286);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.006 286);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.006 286);
-  --hover: oklch(0.973 0.001 286);
-  --edge: 0 0 0 1px oklch(0.21 0.006 286 / 0.075), 0 1px 2px oklch(0.21 0.006 286 / 0.04);
-  --raise:
-    0 0 0 1px oklch(0.21 0.006 286 / 0.075), 0 1px 2px oklch(0.21 0.006 286 / 0.05),
-    0 10px 28px -16px oklch(0.21 0.006 286 / 0.28);
+  --shell: #e8e7ee;
+  --shell-image:
+    radial-gradient(420px 380px at 90px 260px, #e6daea 0%, rgb(230 218 234 / 0) 100%) no-repeat,
+    linear-gradient(180deg, #ebe9f1 0%, #e6e6ed 55%, #dfdfe7 100%);
+  --background: #ffffff;
+  --foreground: #17171b;
+  --surface: #ffffff;
+  --surface-2: #f4f4f7;
+  --card: #f4f4f7;
+  --card-foreground: #17171b;
+  --popover: #ffffff;
+  --popover-foreground: #17171b;
+  --hover: #ebebf1;
+  --edge: 0 0 0 0 transparent;
+  --raise: 0 12px 32px -8px rgb(40 36 60 / 0.3);
 
-  /* 主色只用于主操作、选中项和全量路由 */
-  --primary: oklch(0.47 0.085 170);
-  --primary-foreground: oklch(1 0 0);
-  --primary-soft: oklch(0.954 0.022 166);
-  --primary-wash: oklch(0.981 0.009 166);
-  --primary-text: oklch(0.42 0.075 170);
+  /* 主色是黑色，只用于主操作和选中项 */
+  --primary: #17171b;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e6e6ec;
+  --primary-wash: #f0f0f4;
+  --primary-text: #17171b;
 
-  --secondary: oklch(0.955 0.001 286);
-  --secondary-foreground: oklch(0.21 0.006 286);
-  --muted: oklch(0.955 0.001 286);
-  --muted-foreground: oklch(0.48 0.01 286);
-  --faint: oklch(0.68 0.008 286);
-  --accent: oklch(0.955 0.001 286);
-  --accent-foreground: oklch(0.21 0.006 286);
-  --destructive: oklch(0.577 0.215 27);
-  --destructive-foreground: oklch(0.985 0 0);
-  --destructive-soft: oklch(0.962 0.02 17);
-  --success: oklch(0.53 0.137 150);
-  --success-foreground: oklch(0.985 0 0);
-  --warning: oklch(0.666 0.157 58);
-  --warning-foreground: oklch(0.28 0.06 58);
-  --info: oklch(0.546 0.215 263);
-  --info-foreground: oklch(0.985 0 0);
-  --info-soft: oklch(0.956 0.022 263);
+  --secondary: #ededf1;
+  --secondary-foreground: #17171b;
+  --muted: #ededf1;
+  --muted-foreground: #5a5b66;
+  --faint: #62636e;
+  --accent: #ededf1;
+  --accent-foreground: #17171b;
+  --destructive: #b3261c;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fcd8d0;
+  --success: #1c7f4c;
+  --success-foreground: #ffffff;
+  --warning: #8f4e00;
+  --warning-foreground: #6b3a00;
+  --info: #4353c9;
+  --info-foreground: #ffffff;
+  --info-soft: #e7eafb;
 
-  /* 发布路由：比例灰度与提测单 */
-  --route-percentage: oklch(0.555 0.146 49);
-  --route-percentage-soft: oklch(0.962 0.033 80);
-  --route-test-plan: oklch(0.541 0.247 293);
-  --route-test-plan-soft: oklch(0.954 0.026 300);
+  /* 发布路由：黄 = 比例灰度，粉红（destructive-soft）= 构建失败 */
+  --route-percentage: #8f4e00;
+  --route-percentage-soft: #fdebc8;
+  --route-percentage-bar: #eeb64f;
+  --route-full-bar: #b7b7c6;
+  --route-test-plan: #6d3fb8;
+  --route-test-plan-soft: #efe8fa;
 
-  --border: oklch(0.92 0.004 286);
-  --input: oklch(0.92 0.004 286);
-  --ring: oklch(0.47 0.085 170);
-  --chart-1: oklch(0.47 0.085 170);
-  --chart-2: oklch(0.65 0.14 195);
-  --chart-3: oklch(0.62 0.15 158);
-  --chart-4: oklch(0.72 0.16 75);
-  --chart-5: oklch(0.6 0.16 305);
+  --border: #e2e2e9;
+  --input: #d5d5de;
+  --ring: #17171b;
+  --chart-1: #17171b;
+  --chart-2: #2458b8;
+  --chart-3: #1c7f4c;
+  --chart-4: #c77d0a;
+  --chart-5: #6d3fb8;
 }
 
 .dark {
-  --shell: oklch(0 0 0);
-  --background: oklch(0.175 0.003 286);
-  --foreground: oklch(0.945 0.002 286);
-  --surface: oklch(0.175 0.003 286);
-  --surface-2: oklch(0.205 0.004 286);
-  --card: oklch(0.205 0.004 286);
-  --card-foreground: oklch(0.945 0.002 286);
-  --popover: oklch(0.215 0.004 286);
-  --popover-foreground: oklch(0.945 0.002 286);
-  --hover: oklch(0.235 0.005 286);
-  --edge: 0 0 0 1px oklch(1 0 0 / 0.075);
-  --raise: 0 0 0 1px oklch(1 0 0 / 0.13), 0 16px 36px -18px oklch(0 0 0 / 0.9);
+  --shell: #131217;
+  --shell-image:
+    radial-gradient(420px 380px at 90px 260px, #251d2b 0%, rgb(37 29 43 / 0) 100%) no-repeat,
+    linear-gradient(180deg, #17161c 0%, #121216 100%);
+  --background: #1d1d23;
+  --foreground: #f2f2f6;
+  --surface: #1d1d23;
+  --surface-2: #27272f;
+  --card: #27272f;
+  --card-foreground: #f2f2f6;
+  --popover: #27272f;
+  --popover-foreground: #f2f2f6;
+  --hover: #34343e;
+  --edge: 0 0 0 0 transparent;
+  --raise: 0 16px 36px -12px rgb(0 0 0 / 0.8);
 
-  --primary: oklch(0.755 0.13 168);
-  --primary-foreground: oklch(0.2 0.03 168);
-  --primary-soft: oklch(0.27 0.04 168);
-  --primary-wash: oklch(0.22 0.022 168);
-  --primary-text: oklch(0.84 0.1 168);
+  --primary: #f2f2f6;
+  --primary-foreground: #17171b;
+  --primary-soft: #3a3a45;
+  --primary-wash: #2e2e37;
+  --primary-text: #f2f2f6;
 
-  --secondary: oklch(0.245 0.005 286);
-  --secondary-foreground: oklch(0.945 0.002 286);
-  --muted: oklch(0.245 0.005 286);
-  --muted-foreground: oklch(0.72 0.01 286);
-  --faint: oklch(0.54 0.01 286);
-  --accent: oklch(0.255 0.005 286);
-  --accent-foreground: oklch(0.945 0.002 286);
-  --destructive: oklch(0.704 0.191 22);
-  --destructive-foreground: oklch(0.985 0 0);
-  --destructive-soft: oklch(0.26 0.06 22);
-  --success: oklch(0.8 0.18 152);
-  --success-foreground: oklch(0.2 0.04 152);
-  --warning: oklch(0.83 0.15 80);
-  --warning-foreground: oklch(0.22 0.04 80);
-  --info: oklch(0.714 0.143 254);
-  --info-foreground: oklch(0.2 0.03 254);
-  --info-soft: oklch(0.27 0.06 254);
+  --secondary: #32323b;
+  --secondary-foreground: #f2f2f6;
+  --muted: #32323b;
+  --muted-foreground: #b4b5c1;
+  --faint: #a7a8b5;
+  --accent: #32323b;
+  --accent-foreground: #f2f2f6;
+  --destructive: #ff9d90;
+  --destructive-foreground: #2b0f0b;
+  --destructive-soft: #55271f;
+  --success: #7ed3a3;
+  --success-foreground: #10261a;
+  --warning: #f0b964;
+  --warning-foreground: #f0b964;
+  --info: #a6b2ff;
+  --info-foreground: #14183a;
+  --info-soft: #2b3058;
 
-  --route-percentage: oklch(0.82 0.13 74);
-  --route-percentage-soft: oklch(0.27 0.045 74);
-  --route-test-plan: oklch(0.75 0.14 300);
-  --route-test-plan-soft: oklch(0.26 0.06 300);
+  --route-percentage: #f0b964;
+  --route-percentage-soft: #4d3a16;
+  --route-percentage-bar: #dda03a;
+  --route-full-bar: #6d6d7c;
+  --route-test-plan: #c8abfb;
+  --route-test-plan-soft: #362a4e;
 
-  --border: oklch(0.29 0.005 286);
-  --input: oklch(0.31 0.005 286);
-  --ring: oklch(0.755 0.13 168);
-  --chart-1: oklch(0.755 0.13 168);
-  --chart-2: oklch(0.72 0.13 195);
-  --chart-3: oklch(0.72 0.15 158);
-  --chart-4: oklch(0.8 0.15 80);
-  --chart-5: oklch(0.72 0.15 305);
+  --border: #3a3a45;
+  --input: #4a4a57;
+  --ring: #f2f2f6;
+  --chart-1: #f2f2f6;
+  --chart-2: #8fb4ff;
+  --chart-3: #7ed3a3;
+  --chart-4: #f0b964;
+  --chart-5: #c8abfb;
+}
+
+/* 环境颜色：由环境设置里选的颜色决定，全站用同一组。--env 用于图标底色和文字，--env-soft 用于整块底色。 */
+[data-env-tone="blue"] {
+  --env: #2458b8;
+  --env-soft: #e6eefb;
+}
+[data-env-tone="sky"] {
+  --env: #0b6687;
+  --env-soft: #e0f1f7;
+}
+[data-env-tone="emerald"] {
+  --env: #1b6d45;
+  --env-soft: #e3f3ea;
+}
+[data-env-tone="amber"] {
+  --env: #855000;
+  --env-soft: #f6efe3;
+}
+[data-env-tone="rose"] {
+  --env: #ac2a4c;
+  --env-soft: #faebf0;
+}
+.dark [data-env-tone="blue"] {
+  --env: #9dbdff;
+  --env-soft: #232f4a;
+}
+.dark [data-env-tone="sky"] {
+  --env: #85cee9;
+  --env-soft: #1d3641;
+}
+.dark [data-env-tone="emerald"] {
+  --env: #8bdaad;
+  --env-soft: #1f392c;
+}
+.dark [data-env-tone="amber"] {
+  --env: #efc078;
+  --env-soft: #38301f;
+}
+.dark [data-env-tone="rose"] {
+  --env: #ffaabd;
+  --env-soft: #41262f;
 }
 
 @layer base {
@@ -188,6 +250,15 @@
     @apply bg-shell text-foreground antialiased;
     margin: 0;
   }
+
+  /* 渐变画在固定层上：手机上滚动时底色不动，也避开 iOS 不支持 background-attachment: fixed。 */
+  body::before {
+    background: var(--shell-image);
+    content: "";
+    inset: 0;
+    position: fixed;
+    z-index: -1;
+  }
 }
 
 /*
@@ -196,4 +267,30 @@
  */
 .ag-layout-auto-height .ag-center-cols-viewport {
   min-height: 0;
+}
+
+/* 浅灰卡片里的卡片、输入框和次要按钮换成主区底色，不用描边也能看出层次。 */
+.bg-card .bg-card,
+.bg-card [data-slot="input"],
+.bg-card input[data-slot="popover-anchor"],
+.bg-card [data-slot="textarea"],
+.bg-card [data-slot="select-trigger"],
+.bg-card [data-slot="button"][data-variant="outline"] {
+  background-color: var(--background);
+}
+
+.bg-card [data-slot="button"][data-variant="outline"]:hover {
+  background-color: var(--hover);
+}
+
+/* 卡片里的白色小块（弹窗里常见）是白底，里面的输入框和次要按钮再换回浅灰，否则看不出边界。 */
+.bg-card .bg-background [data-slot="input"],
+.bg-card .bg-background [data-slot="textarea"],
+.bg-card .bg-background [data-slot="select-trigger"],
+.bg-card .bg-background [data-slot="button"][data-variant="outline"] {
+  background-color: var(--secondary);
+}
+
+.bg-card .bg-background [data-slot="button"][data-variant="outline"]:hover {
+  background-color: var(--primary-soft);
 }

@@ -305,7 +305,7 @@ export function ConsoleSearchInput({
   return (
     <div
       className={cn(
-        "flex h-9 min-w-60 items-center gap-2 rounded-md bg-card px-3 text-muted-foreground shadow-edge",
+        "flex h-9 min-w-60 items-center gap-2 rounded-full bg-muted px-3.5 text-muted-foreground max-lg:h-11",
         className,
       )}
     >

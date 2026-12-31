@@ -37,3 +37,6 @@ export const testPlanEventLabels: Record<TestPlanEventRecord["kind"], string> = 
   member_removed_by_conflict: "成员因加入其他提测单被移出",
   updated: "修改了名称或链接",
 };
+
+/** 有条目在等分支第一次构建时，详情按这个间隔刷新，构建成功后条目自动显示新构建。 */
+export const pendingBuildRefetchMs = 10_000;

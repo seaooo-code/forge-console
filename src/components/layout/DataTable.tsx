@@ -49,7 +49,7 @@ export function DataTable<TRow>({
 
   if (rows.length === 0 && !loading) {
     return (
-      <div className={cn("rounded-xl bg-card shadow-edge", className)}>
+      <div className={cn("rounded-2xl bg-card", className)}>
         <div className="grid place-items-center p-10">
           {emptyState ?? (
             <EmptyState title="暂无数据" description="调整筛选条件，或等待数据接入后自动出现。" />
@@ -60,7 +60,7 @@ export function DataTable<TRow>({
   }
 
   return (
-    <div className={cn("overflow-hidden rounded-xl bg-card shadow-edge", className)}>
+    <div className={cn("overflow-hidden rounded-2xl bg-background", className)}>
       <AgGridReact<TRow>
         onGridReady={(event) => {
           apiRef.current = event.api;

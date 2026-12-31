@@ -15,7 +15,7 @@ export function ThemeSwitch() {
   const setMode = useThemeStore((state) => state.setMode);
 
   return (
-    <fieldset className="m-0 inline-flex gap-px rounded-lg border-0 bg-muted p-0.5">
+    <fieldset className="m-0 inline-flex gap-px rounded-full border-0 bg-muted p-0.5">
       <legend className="sr-only">外观</legend>
       {themeOptions.map(({ icon: Icon, label, mode: optionMode }) => (
         <Button
@@ -27,8 +27,9 @@ export function ThemeSwitch() {
           aria-pressed={mode === optionMode}
           onClick={() => setMode(optionMode)}
           className={cn(
-            "size-6 rounded-md p-0 text-faint hover:bg-transparent hover:text-foreground [&_svg]:size-3.5",
-            mode === optionMode && "bg-background text-foreground shadow-edge hover:bg-background",
+            "size-8 p-0 text-muted-foreground hover:bg-transparent max-lg:min-w-11",
+            mode === optionMode &&
+              "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
           )}
         >
           <Icon />

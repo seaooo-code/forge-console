@@ -29,7 +29,7 @@ type SummaryStatsProps = {
 /** 标题下的一行摘要：数字加标签，点击可直接按这一项筛选。替代列表页顶部的指标卡片行。 */
 export function SummaryStats({ items, activeId, onSelect, className }: SummaryStatsProps) {
   return (
-    <div className={cn("-ml-2 flex flex-wrap items-center gap-0.5 text-sm", className)}>
+    <div className={cn("-ml-3 flex flex-wrap items-center gap-0.5 text-sm", className)}>
       {items.map((item) => {
         const tone = item.tone ?? "default";
         const content = (
@@ -44,7 +44,7 @@ export function SummaryStats({ items, activeId, onSelect, className }: SummarySt
 
         if (!onSelect) {
           return (
-            <span key={item.id} className="inline-flex h-7 items-center gap-1.5 px-2">
+            <span key={item.id} className="inline-flex h-8 items-center gap-1.5 px-3">
               {content}
             </span>
           );
@@ -59,8 +59,8 @@ export function SummaryStats({ items, activeId, onSelect, className }: SummarySt
             aria-pressed={active}
             onClick={() => onSelect(item.id)}
             className={cn(
-              "h-7 gap-1.5 rounded-lg px-2 font-normal",
-              active && "bg-background shadow-edge hover:bg-background",
+              "h-8 gap-1.5 px-3 font-normal",
+              active && "bg-primary-soft hover:bg-primary-soft",
             )}
           >
             {content}

@@ -183,6 +183,7 @@ export function normalizeBuildRecord(record: BuildRecordAPIRecord): BuildRunReco
     createdAtRaw: record.createdAt,
     defaultBranch: record.defaultBranch?.trim() ?? "",
     createdBy: record.createdBy,
+    dependencyBuilds: record.dependencyBuilds ?? [],
     duration: formatDuration(record.startedAt ?? "", record.finishedAt ?? ""),
     environment: record.environment,
     id: record.id,
@@ -196,6 +197,8 @@ export function normalizeBuildRecord(record: BuildRecordAPIRecord): BuildRunReco
     repositoryWebUrl,
     runtimeVersion: record.runtimeVersion.trim(),
     signingKeyId: record.signingKeyId ?? "",
+    provides: record.providedCapabilities ?? {},
+    requires: record.requiredCapabilities ?? {},
     providedCapabilities: Object.entries(record.providedCapabilities ?? {})
       .map(([name, level]) => `${name} ${level}`)
       .join("，"),

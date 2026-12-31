@@ -1,35 +1,24 @@
-import type { Permission } from "@/types/auth";
+import type { LucideIcon } from "lucide-react";
 
 export type NavItem = {
+  /** 右侧角标和它的读法，例如构建失败数；count 为 0 时不显示。 */
+  badge?: { count: number; label: string };
+  href: string;
+  icon: LucideIcon;
   id: string;
   label: string;
-  href: string;
-  icon: NavIconName;
-  /** 只对在租户范围或任一应用具备该权限的用户显示。 */
-  permission?: Permission;
-  /** 右侧角标，例如待我审批的申请数，0 不显示。 */
-  badge?: number;
 };
 
 export type NavGroup = {
-  /** 分组标题；首组为主菜单，不显示标题。 */
-  label?: string;
+  label: string;
   items: NavItem[];
 };
 
-export type NavIconName =
-  | "accessToken"
-  | "app"
-  | "auditLog"
-  | "build"
-  | "buildAdapter"
-  | "codeSource"
-  | "environment"
-  | "feishuTenant"
-  | "accessRequest"
-  | "module"
-  | "overview"
-  | "releaseRecord"
-  | "role"
-  | "storage"
-  | "testPlan";
+/** 当前路径在导航里的位置：高亮哪一项、页面叫什么、上级是谁。 */
+export type NavLocation = {
+  navId: string;
+  parent?: { href: string; label: string };
+  /** 页面内容按当前应用筛选。 */
+  scoped: boolean;
+  title: string;
+};

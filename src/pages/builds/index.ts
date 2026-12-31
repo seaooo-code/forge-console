@@ -1,5 +1,6 @@
 export { buildDetailQueryKey } from "./api/builds-snapshot";
 export { BuildsPage } from "./BuildsPage";
+export { BuildCreateDialog } from "./components/BuildCreateDialog";
 export type {
   BuildCreateFormState,
   BuildCreateInput,

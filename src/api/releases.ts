@@ -40,6 +40,24 @@ export async function createBuildRelease(
   return { createdAt: formatRecordNumber(payload.release.createdAt), id: payload.release.id };
 }
 
+/** 查某个账号按灰度和全量规则会命中哪条发布；没有可用的发布时返回 null。不包含提测单。 */
+export async function resolveReleaseRoute(query: {
+  environment: string;
+  moduleId: string;
+  runtimeVersion: string;
+  userId: string;
+}): Promise<APISchemas["ReleaseRoute"] | null> {
+  try {
+    const payload = await fetchJSON<APISchemas["ReleaseResolveResponse"]>(
+      `/api/v1/releases/resolve?${new URLSearchParams(query).toString()}`,
+    );
+    return payload.route;
+  } catch (error) {
+    if (error instanceof ReleaseAPIError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 const releaseAPIErrorMessages: Record<string, string> = {
   "build record not found": "构建记录不存在",
   forbidden: "当前账号无权限执行此操作",

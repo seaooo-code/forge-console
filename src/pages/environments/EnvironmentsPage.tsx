@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus, RotateCw } from "lucide-react";
 
+import { EnvironmentIconTile } from "@/components/common/EnvironmentIcon";
 import { EmptyState } from "@/components/common/StateBlock";
 import { DetailList, ErrorMessage, ListHeader, SummaryStats } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -10,13 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { environmentsSnapshotQueryKey } from "./api/environment-query-keys";
 import { fetchEnvironmentsSnapshot } from "./api/environments-snapshot";
-import { EnvironmentIconGlyph } from "./components/EnvironmentVisualPicker";
-import {
-  environmentIconBadgeClass,
-  environmentIconOptions,
-  environmentStatusLabels,
-  toneOptions,
-} from "./constants";
+import { environmentIconOptions, environmentStatusLabels, toneOptions } from "./constants";
 import { EnvironmentFormDrawer } from "./EnvironmentCreatePage";
 import type { RuntimeEnvironment } from "./types";
 
@@ -150,23 +145,16 @@ function EnvironmentCard({
       disabled={!canManageEnvironments}
       onClick={() => onEditEnvironment(environment.id)}
       className={cn(
-        "h-auto flex-col items-stretch justify-start gap-4 whitespace-normal rounded-xl bg-card p-5 text-left font-normal shadow-edge hover:bg-card hover:shadow-raise disabled:opacity-100",
+        "h-auto flex-col items-stretch justify-start gap-4 whitespace-normal rounded-2xl bg-card p-5 text-left font-normal hover:bg-hover disabled:opacity-100",
         isSelected && "ring-2 ring-primary ring-inset",
       )}
     >
       <span className="flex items-start gap-3">
-        <span
-          className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-lg",
-            environmentIconBadgeClass[environment.tone],
-          )}
-        >
-          <EnvironmentIconGlyph
-            className="size-5"
-            icon={environment.icon}
-            label={`${iconLabel}图标，颜色${toneLabel}`}
-          />
-        </span>
+        <EnvironmentIconTile
+          icon={environment.icon}
+          label={`${iconLabel}图标，颜色${toneLabel}`}
+          tone={environment.tone}
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate font-medium text-base text-foreground">

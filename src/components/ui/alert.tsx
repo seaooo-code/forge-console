@@ -5,14 +5,14 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const alertVariants = cva("flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm", {
+const alertVariants = cva("flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-sm", {
   variants: {
     variant: {
-      default: "bg-card text-foreground shadow-edge",
-      info: "bg-info-soft text-info",
-      success: "bg-success/12 text-success",
-      warning: "bg-warning/14 text-warning-foreground dark:text-warning",
-      danger: "bg-destructive-soft text-destructive",
+      default: "bg-secondary text-foreground",
+      info: "bg-info-soft text-foreground [&>svg]:text-info",
+      success: "bg-success/12 text-foreground [&>svg]:text-success",
+      warning: "bg-route-percentage-soft text-foreground [&>svg]:text-warning",
+      danger: "bg-destructive-soft text-foreground [&>svg]:text-destructive",
     },
   },
   defaultVariants: {

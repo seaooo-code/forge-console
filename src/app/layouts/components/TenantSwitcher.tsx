@@ -55,13 +55,9 @@ export function TenantSwitcher() {
   };
 
   return (
-    <div className="flex flex-col gap-1 px-0.5 pb-1">
+    <div className="flex flex-col gap-1">
       <Select value={session.activeTenant.id} onValueChange={switchTenant}>
-        <SelectTrigger
-          aria-label="切换租户"
-          className="h-8 w-full gap-2 border-0 bg-transparent px-2 text-faint text-xs shadow-none hover:bg-hover"
-          disabled={isSwitching}
-        >
+        <SelectTrigger aria-label="切换租户" className="w-full" disabled={isSwitching}>
           <Building2 className="size-3.5 shrink-0" />
           <SelectValue placeholder="切换租户" />
         </SelectTrigger>

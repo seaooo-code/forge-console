@@ -1,17 +1,18 @@
 import { create } from "zustand";
 
-export type Density = "comfortable" | "compact";
+const STORAGE_KEY = "forge-console.sidebar-collapsed";
 
 type ConsoleLayoutStore = {
-  activeNavId: string;
-  setDensity: (density: Density) => void;
-  setActiveNavId: (id: string) => void;
-  density: Density;
+  /** 用户手动收起了侧边栏。窗口较窄时不管这个值，始终收起。 */
+  isSidebarCollapsed: boolean;
+  toggleSidebar: () => void;
 };
 
-export const useConsoleLayoutStore = create<ConsoleLayoutStore>((set) => ({
-  activeNavId: "dashboard",
-  density: "comfortable",
-  setDensity: (density) => set({ density }),
-  setActiveNavId: (activeNavId) => set({ activeNavId }),
+export const useConsoleLayoutStore = create<ConsoleLayoutStore>((set, get) => ({
+  isSidebarCollapsed: window.localStorage.getItem(STORAGE_KEY) === "1",
+  toggleSidebar: () => {
+    const isSidebarCollapsed = !get().isSidebarCollapsed;
+    window.localStorage.setItem(STORAGE_KEY, isSidebarCollapsed ? "1" : "0");
+    set({ isSidebarCollapsed });
+  },
 }));
