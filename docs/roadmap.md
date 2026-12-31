@@ -1,6 +1,6 @@
 # Forge 路线图
 
-最后核对：2026-12-29
+最后核对：2026-12-31
 
 本文是 Forge 项目的跨仓库规划入口，覆盖 `forge-console`、`forge-server`、公共示例和采用方接入。本文只维护优先级、状态、依赖和验收边界。具体协议与实现方案以对应设计文档为准。文中的 `forge-server/...` 路径指向同级后端仓库。
 
@@ -47,8 +47,10 @@ Forge 的目标是提供通用的 RN Bundle 构建与交付能力。平台负责
 | 通知第一期 | 飞书群机器人通知发布健康、自动停用和应用级权限申请 | `forge-server/docs/notifications.md` |
 | 公共容器构建 | 两个仓库的默认 Dockerfile 只依赖公共基础镜像和公共包源；小米构建使用独立 Dockerfile | 两个仓库的 `Dockerfile`、`Dockerfile.xiaomi` |
 | 公共本地编排 | Docker Compose 启动 PostgreSQL、MinIO、Bucket 初始化、API、`gitlab_ci` Worker 和控制台；冒烟脚本验证迁移、同域代理与重启持久性 | `compose.yaml`、`deploy/compose-smoke.sh`、README |
+| 公共真实 RN 示例 | 公开 Common/Feature 仓库已在公网完成 GitHub 取码、Common 依赖注入、Android/iOS 构建、Ed25519 签名、全量发布、Manifest 验签和全部文件下载校验 | `seaooo-code/forge-example-rn-common`、`seaooo-code/forge-example-rn-feature`、`deploy/verify-artifact-manifest.mjs` |
+| 公共 RN 参考客户端 | 独立 Android/iOS 客户端已完成 Manifest、ETag、Ed25519 验签、全文件摘要、generation 原子切换、未确认回滚、启动上报队列和真实 Feature runtime 加载；已在公网与 iOS 模拟器验收 | `seaooo-code/forge-example-rn-client`、`docs/public-rn-example.md` |
 | 公共 CI | 后端验证格式、构建、静态检查、测试、OpenAPI 快照和公共镜像；前端验证依赖、lint、类型、构建、OpenAPI 类型漂移和公共镜像；跨仓库执行 Compose 冒烟 | 两个仓库的 `.github/workflows/ci.yml` |
-| 开源治理 | 两个仓库统一使用 Apache-2.0，提供贡献、安全、行为、支持策略与 Issue/PR 模板；公共镜像携带许可证，前端声明随发行物分发的字体许可 | 两个仓库的 `LICENSE`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`SUPPORT.md` 和 `.github/` |
+| 开源治理 | 核心仓库与三个 RN 示例仓库统一使用 Apache-2.0，提供贡献、安全、行为、支持策略与 Issue/PR 模板；公共镜像携带许可证，前端声明随发行物分发的字体许可 | 五个公开仓库的 `LICENSE`、`CONTRIBUTING.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`SUPPORT.md` 和 `.github/` |
 
 ## M1：开源发布基线
 
@@ -61,10 +63,9 @@ Forge 的目标是提供通用的 RN Bundle 构建与交付能力。平台负责
 
 | 工作项 | 状态 | 完成标准 |
 | --- | --- | --- |
-| 公共快速开始 | 进行中 | 已有本地管理员初始化、可选 Docker Worker 和 HTTP 端到端脚本；待在 GitHub 公共环境真实执行并纳入自动化 |
+| 公共快速开始 | 进行中 | 已有本地管理员初始化、可选 Docker Worker、HTTP 端到端脚本和真实 RN 客户端说明；待客户端公网冒烟进入 GitHub Actions 并完成一次成功运行 |
 | 通用文档入口 | 待启动 | README 先提供项目定位、快速开始和公共部署；公司内部部署移到独立集成文档 |
-| 公共示例 | 进行中 | 最小 Common/Feature 交付契约示例和构建冒烟已进入代码；待补真实 RN 产物示例，并跑通发布与拉包脚本 |
-| 项目元数据 | 待启动 | 明确仓库地址、版本、许可证、支持渠道和发布产物名称 |
+| 项目元数据 | 进行中 | 五个公开仓库已明确地址、版本、许可证和支持渠道；待固定正式版本与发布产物名称 |
 
 完成标准：
 
@@ -90,8 +91,8 @@ Forge 的目标是提供通用的 RN Bundle 构建与交付能力。平台负责
 | 本地管理员安全闭环 | 已完成 | 登录后修改用户名或密码、会话轮换、其他会话撤销和 CLI 应急重置 | `forge-server/docs/tenants.md` |
 | 目录服务抽象 | 待启动 | 负责人搜索可选接入目录服务，未配置时允许输入用户 ID | `forge-server/docs/rn-test-env-p0-plan.md` |
 | 通知适配器 | 待启动 | 核心投递流程不依赖飞书；先定义通用 Webhook 或邮件边界 | `forge-server/docs/notifications.md` |
-| 公共对象存储示例 | 进行中 | Quickstart 脚本已覆盖 MinIO 配置、上传和下载；待完成真实端到端执行并进入 CI | 存储配置接口、`deploy/quickstart-smoke.sh` |
-| 公共代码源流程 | 进行中 | Quickstart 已覆盖 GitHub App 授权后的仓库发现与构建；待公共环境实测 GitHub，并补齐 GitLab 与 Webhook 自动化 | 代码源接口、`deploy/quickstart-smoke.sh` |
+| 公共对象存储示例 | 进行中 | 公网 R2 已完成真实上传、Manifest 和全文件下载摘要校验；Quickstart 已覆盖本地 MinIO，待在干净公共环境执行并进入 CI | 存储配置接口、`deploy/quickstart-smoke.sh`、`deploy/verify-artifact-manifest.mjs` |
+| 公共代码源流程 | 进行中 | GitHub App 取码、Webhook 和手动构建已在公网实测；待补齐 GitLab 与 Webhook 自动化 | 代码源接口、`deploy/quickstart-smoke.sh` |
 | 配置参考 | 待启动 | 每个环境变量有唯一说明，注明默认值、是否必填、敏感性和适用进程 | `forge-server/.env.example` |
 
 完成标准：
@@ -155,7 +156,8 @@ Worker 现有机制见 `forge-server/docs/worker-scaling.md`。当前公司内�
 
 | 事项 | 状态 | 定位 |
 | --- | --- | --- |
-| 参考客户端或 SDK | 待决策 | 提供最小 Manifest 请求、签名校验、下载、切换和启动上报参考实现 |
+| 参考客户端 | 已完成 | 独立 RN 0.85.3 Android/iOS 客户端覆盖 Manifest、ETag、验签、下载、generation 切换、回滚、启动上报和原生 runtime 加载，并保留真实公网兼容性测试 |
+| 可复用客户端 SDK | 待决策 | 参考客户端先保持可读的端到端实现；出现第二个独立采用方后，再决定 npm 包、原生库和稳定接口边界 |
 | 小米 RN 测试包接入 | 暂缓 | 采用方落地，不作为开源版本发布条件；需求见 `forge-server/docs/xiaomi-rn-client-requirements.md` |
 | 测试构建 CI 内置包 | 暂缓 | 采用方在需要脱离原包源时实施 |
 | 鸿蒙客户端与构建 | 待决策 | 确认 RN 引擎、构建命令、产物结构和三端复用方式后再排期 |

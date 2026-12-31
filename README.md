@@ -3,6 +3,7 @@
 Forge Console 是 RN Bundle 交付平台的 Web 管理端，与 `forge-server` 配合完成应用、模块、构建、发布和平台资源管理。
 
 当前阶段、后续里程碑和验收边界见 [`docs/roadmap.md`](docs/roadmap.md)。
+公开 Common、Feature 和 Android/iOS 参考客户端的完整接入与验收步骤见 [`docs/public-rn-example.md`](docs/public-rn-example.md)。
 
 ## 功能概览
 
@@ -70,7 +71,7 @@ docker compose logs forge-server
 
 ### 公共 Quickstart 端到端验证
 
-公共 Quickstart 使用 `seaooo-code/forge-server` 中的最小 Common/Feature 示例，验证 GitHub 取码、Docker 构建、Common 依赖注入、MinIO 上传、全量发布、Manifest 和文件下载。首次运行前，在控制台「代码源」创建并安装 GitHub App，并授权该仓库。
+公共 Quickstart 使用 `seaooo-code/forge-server` 中的最小 Common/Feature 示例，验证 GitHub 取码、Docker 构建、Common 依赖注入、MinIO 上传、Ed25519 签名、全量发布、Manifest 验签和全部文件的大小与 SHA-256。首次运行前，在控制台「代码源」创建并安装 GitHub App，并授权该仓库。
 
 ```bash
 FORGE_QUICKSTART_APPLY=1 \
@@ -78,7 +79,38 @@ FORGE_QUICKSTART_ADMIN_PASSWORD='实际密码' \
 ./deploy/quickstart-smoke.sh
 ```
 
-脚本默认启动 `quickstart` Compose profile，并复用固定的存储、环境、应用和模块；每次执行会新建构建、发布记录和访问令牌。它挂载宿主机的 Docker socket，等同于授予 Worker 控制宿主机的权限，只能用于受信任的仓库。远程环境、已有存储、指定连接或分支等配置见 `./deploy/quickstart-smoke.sh --help`。
+脚本默认启动 `quickstart` Compose profile，并复用固定的存储、环境、应用、模块和 active 签名密钥；每次执行会新建构建和发布记录，开启“只允许发布已签名构建”，并在验收后删除临时访问令牌。它挂载宿主机的 Docker socket，等同于授予 Worker 控制宿主机的权限，只能用于受信任的仓库。远程环境、已有存储、指定连接或分支等配置见 `./deploy/quickstart-smoke.sh --help`。
+
+也可以单独使用公共校验 CLI 验收已有环境。访问令牌只从环境变量读取；`FORGE_SIGNING_KEYS` 是 `keyId` 到 32 字节 Ed25519 原始公钥 base64 的映射：
+
+```bash
+read -rsp 'Forge 访问令牌：' FORGE_ARTIFACT_TOKEN && echo
+export FORGE_ARTIFACT_TOKEN
+export FORGE_SIGNING_KEYS='{"0123456789abcdef":"<base64-public-key>"}'
+
+bun deploy/verify-artifact-manifest.mjs \
+  --base-url https://forge.example.com \
+  --application forge-example \
+  --environment prod \
+  --platform ios \
+  --runtime-version rn-v1 \
+  --expect-module example-common \
+  --expect-module example-feature
+
+unset FORGE_ARTIFACT_TOKEN FORGE_SIGNING_KEYS
+```
+
+CLI 会先对 Manifest 中每个模块的原始 payload 做 Ed25519 验签，再下载所有文件并核对签名范围、大小和 SHA-256。令牌只会发送给与 `--base-url` 同源的地址，避免泄露给外部对象存储或 CDN。
+
+### 公共 React Native 客户端闭环
+
+平台 Quickstart 验证最小交付链路；三个独立公开仓库进一步验证真实 RN Bundle 与原生客户端：
+
+- [`forge-example-rn-common`](https://github.com/seaooo-code/forge-example-rn-common)：Common 产物和能力声明；
+- [`forge-example-rn-feature`](https://github.com/seaooo-code/forge-example-rn-feature)：Common 依赖注入和 Feature 产物；
+- [`forge-example-rn-client`](https://github.com/seaooo-code/forge-example-rn-client)：Android/iOS 下载、验签、原子切换、回滚、加载和上报。
+
+从平台部署、模块配置、构建发布到客户端运行和自动公网冒烟的步骤见 [公共 React Native 示例闭环](docs/public-rn-example.md)。
 
 停止服务不会删除 PostgreSQL 和 MinIO 数据卷：
 
