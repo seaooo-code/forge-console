@@ -1,9 +1,4 @@
-import type {
-  EnvironmentCardTone,
-  EnvironmentFormState,
-  EnvironmentIcon,
-  RuntimeEnvironment,
-} from "../types";
+import type { EnvironmentCardTone, EnvironmentFormState, EnvironmentIcon } from "../types";
 
 export const defaultForm: EnvironmentFormState = {
   allowTestPlans: false,
@@ -28,11 +23,6 @@ export const environmentIconOptions: Array<{ label: string; value: EnvironmentIc
   { label: "生产", value: "production" },
   { label: "沙箱", value: "sandbox" },
 ];
-
-export const environmentStatusLabels: Record<RuntimeEnvironment["status"], string> = {
-  gray: "灰度中",
-  healthy: "正常",
-};
 
 export const toneOptions: Array<{
   label: string;

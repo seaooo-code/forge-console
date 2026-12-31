@@ -1,17 +1,9 @@
 import { type APIErrorPayload, type APISchemas, createFetchClient } from "@/api/client";
-import type {
-  EnvironmentCode,
-  EnvironmentDetail,
-  EnvironmentMutationInput,
-  EnvironmentsSnapshot,
-  RuntimeEnvironment,
-} from "../types";
+import type { EnvironmentMutationInput, EnvironmentsSnapshot, RuntimeEnvironment } from "../types";
 
-export {
-  environmentEditQueryKey,
-  environmentStorageOptionsQueryKey,
-  environmentsSnapshotQueryKey,
-} from "./environment-query-keys";
+export const environmentsSnapshotQueryKey = ["environments"] as const;
+
+export const environmentStorageOptionsQueryKey = ["environments", "storage-options"] as const;
 
 type EnvironmentsAPIResponse = APISchemas["EnvironmentsResponse"];
 
@@ -38,24 +30,7 @@ export async function fetchEnvironmentsSnapshot(): Promise<EnvironmentsSnapshot>
   const environments = payload.environments.map(normalizeEnvironment);
 
   return {
-    details: {} as Record<EnvironmentCode, EnvironmentDetail>,
     environments,
-  };
-}
-
-export async function fetchEnvironmentDetailSnapshot(
-  environmentId: string,
-): Promise<EnvironmentsSnapshot> {
-  const payload = await fetchJSON<EnvironmentDetailAPIResponse>(
-    `/api/v1/environments/${encodeURIComponent(environmentId)}`,
-  );
-  const environment = normalizeEnvironment(payload.environment);
-
-  return {
-    details: {
-      [environment.id]: environment,
-    },
-    environments: [environment],
   };
 }
 
@@ -112,10 +87,10 @@ function formatUpdatedAt(value: string) {
 }
 
 const environmentAPIErrorMessages: Record<string, string> = {
-  forbidden: "当前账号无权限执行此操作",
+  forbidden: "你没有管理环境的权限",
   "internal server error": "服务端内部错误，请稍后重试",
-  "invalid environment request": "环境参数无效，请检查表单",
-  "storage configuration not found": "存储配置不存在",
+  "invalid environment request": "填写的内容不对，请检查后再试",
+  "storage configuration not found": "选的存储已经不存在了，换一个",
 };
 
 function getEnvironmentAPIErrorMessage(path: string, status: number, payload?: APIErrorPayload) {

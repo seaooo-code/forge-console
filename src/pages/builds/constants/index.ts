@@ -1,21 +1,23 @@
+import type { StatusChipKind } from "@/components/common/StatusChip";
+
 import type { BuildPlatform, BuildRecordDetail, BuildRunStatus, BuildTriggerType } from "../types";
 
-export const buildStatusClass: Record<BuildRunStatus, string> = {
-  canceled: "bg-muted text-muted-foreground",
-  failed: "bg-destructive-soft text-destructive",
-  queued: "bg-warning/14 text-warning-foreground dark:text-warning",
-  running: "bg-info-soft text-info",
-  success: "bg-success/12 text-success",
+export const buildStatusChipKinds: Record<BuildRunStatus, StatusChipKind> = {
+  canceled: "canceled",
+  failed: "failed",
+  queued: "waiting",
+  running: "running",
+  success: "ok",
 };
 
-/** 列表摘要里的状态项，id 与构建列表接口的 status 筛选值一致；空字符串表示全部。 */
-export const buildStatusSummaryItems = [
-  { filter: "", key: "total", label: "全部", tone: "default" },
-  { filter: "running", key: "running", label: "构建中", tone: "info" },
-  { filter: "pending", key: "queued", label: "排队中", tone: "warning" },
-  { filter: "succeeded", key: "success", label: "成功", tone: "success" },
-  { filter: "failed", key: "failed", label: "失败", tone: "destructive" },
-  { filter: "canceled", key: "canceled", label: "已取消", tone: "default" },
+/** 列表标题下的状态筛选，id 与构建列表接口的 status 取值一致；空字符串表示全部。 */
+export const buildStatusFilters = [
+  { id: "", key: "total", label: "全部" },
+  { id: "running", key: "running", label: "构建中" },
+  { id: "pending", key: "queued", label: "排队中" },
+  { id: "failed", key: "failed", label: "失败" },
+  { id: "succeeded", key: "success", label: "成功" },
+  { id: "canceled", key: "canceled", label: "已取消" },
 ] as const;
 
 export const buildStatusLabels: Record<BuildRunStatus, string> = {
@@ -27,8 +29,8 @@ export const buildStatusLabels: Record<BuildRunStatus, string> = {
 };
 
 export const buildTriggerLabels: Record<BuildTriggerType, string> = {
-  manual: "手动触发",
-  webhook: "Webhook 触发",
+  manual: "手动构建",
+  webhook: "推送代码",
 };
 
 export const buildTriggerFilterOptions = (

@@ -1,3 +1,6 @@
+import { format, formatDistanceToNowStrict } from "date-fns";
+import { zhCN } from "date-fns/locale";
+
 import type { BuildRunRecord } from "@/types/builds";
 import type { CommitDetail } from "@/types/commits";
 import type { BuildReleaseFormState, BuildReleaseInput } from "@/types/releases";
@@ -129,4 +132,21 @@ export function latestFailedBuilds(builds: BuildRunRecord[]) {
     if (!known || build.number > known.number) latest.set(key, build);
   }
   return [...latest.values()].filter((build) => build.status === "failed");
+}
+
+/** 「3 小时前」；没有时间或时间无效时返回空字符串。 */
+export function relativeTime(value: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return formatDistanceToNowStrict(date, { addSuffix: true, locale: zhCN });
+}
+
+/** 「12 月 31 日 07:07」，不是今年时带年份；没有时间或时间无效时返回空字符串。 */
+export function formatTime(value: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const isThisYear = date.getFullYear() === new Date().getFullYear();
+  return format(date, isThisYear ? "M 月 d 日 HH:mm" : "yyyy 年 M 月 d 日 HH:mm");
 }

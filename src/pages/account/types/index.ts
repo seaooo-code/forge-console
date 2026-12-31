@@ -4,7 +4,3 @@ export type AccountFormState = {
   newPasswordConfirm: string;
   username: string;
 };
-
-export type AccountPageProps = {
-  onBack: () => void;
-};

@@ -1,191 +1,138 @@
 import { useQuery } from "@tanstack/react-query";
-import { Plus, RotateCw } from "lucide-react";
+import { Layers3, Pencil, Plus, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
 
 import { EnvironmentIconTile } from "@/components/common/EnvironmentIcon";
-import { EmptyState } from "@/components/common/StateBlock";
-import { DetailList, ErrorMessage, ListHeader, SummaryStats } from "@/components/layout";
+import { EntityCard, EntityList, PageEmptyState, PageFrame } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { updateModeLabels } from "@/constants";
+import { listHref } from "@/hooks/use-list-params";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
+import { showToast } from "@/store/use-toast-store";
 
-import { environmentsSnapshotQueryKey } from "./api/environment-query-keys";
-import { fetchEnvironmentsSnapshot } from "./api/environments-snapshot";
-import { environmentIconOptions, environmentStatusLabels, toneOptions } from "./constants";
-import { EnvironmentFormDrawer } from "./EnvironmentCreatePage";
+import {
+  environmentsSnapshotQueryKey,
+  fetchEnvironmentsSnapshot,
+} from "./api/environments-snapshot";
+import { EnvironmentDialog } from "./components/EnvironmentDialog";
+import { environmentIconOptions, toneOptions } from "./constants";
 import type { RuntimeEnvironment } from "./types";
 
-type EnvironmentsPageProps = {
-  /** 新建或编辑时在列表之上打开的抽屉；undefined 表示不打开。 */
-  drawer?: { mode: "create" } | { mode: "edit"; environmentId: string };
-  onCloseDrawer: () => void;
-  onCreateEnvironment: () => void;
-  /** 新建环境时没有存储配置，引导去创建存储。 */
-  onCreateStorage?: () => void;
-  onEditEnvironment: (environmentId: string) => void;
-};
-
-export function EnvironmentsPage({
-  drawer,
-  onCloseDrawer,
-  onCreateEnvironment,
-  onCreateStorage,
-  onEditEnvironment,
-}: EnvironmentsPageProps) {
-  const canManageEnvironments = usePermission().can("environment:manage");
-  const {
-    data: snapshot,
-    error,
-    isFetching,
-    refetch,
-  } = useQuery({
+export function EnvironmentsPage({ isCreating = false }: { isCreating?: boolean }) {
+  const navigate = useNavigate();
+  const canManage = usePermission().can("environment:manage");
+  const query = useQuery({
     queryFn: fetchEnvironmentsSnapshot,
     queryKey: environmentsSnapshotQueryKey,
   });
-  const environments = snapshot?.environments ?? [];
-  const grayCount = environments.filter((environment) => environment.status === "gray").length;
+  const environments = query.data?.environments;
+  const [editing, setEditing] = useState<RuntimeEnvironment | null>(null);
 
   return (
-    <div className="flex flex-col gap-5">
-      <ListHeader
-        title="环境"
-        summary={
-          <SummaryStats
-            items={[
-              { id: "total", label: "个环境", value: snapshot ? environments.length : "-" },
-              { id: "gray", label: "个灰度中", tone: "warning", value: snapshot ? grayCount : "-" },
-            ]}
-          />
-        }
+    <>
+      <PageFrame
         actions={
-          <>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="刷新环境列表"
-              disabled={isFetching}
-              onClick={() => {
-                void refetch();
-              }}
-            >
-              <RotateCw className={cn(isFetching && "animate-spin")} />
+          canManage ? (
+            <Button asChild size="lg">
+              <Link to="/environments/new">
+                <Plus />
+                新建环境
+              </Link>
             </Button>
-            <Button type="button" disabled={!canManageEnvironments} onClick={onCreateEnvironment}>
-              <Plus />
-              新建环境
-            </Button>
-          </>
+          ) : null
         }
-      />
-
-      {error && !snapshot ? (
-        <ErrorMessage error={error} onRetry={() => void refetch()} />
-      ) : !snapshot ? (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {["one", "two", "three"].map((item) => (
-            <div key={item} className="h-40 animate-pulse rounded-xl bg-muted" />
-          ))}
-        </section>
-      ) : environments.length === 0 ? (
-        <div className="rounded-xl bg-card p-10 shadow-edge">
-          <EmptyState
-            title="还没有环境"
-            description="新建环境并绑定一个存储配置后，模块就可以向这个环境构建和发布。"
-          />
-        </div>
-      ) : (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {environments.map((environment) => (
-            <EnvironmentCard
-              key={environment.id}
-              canManageEnvironments={canManageEnvironments}
-              environment={environment}
-              isSelected={drawer?.mode === "edit" && drawer.environmentId === environment.id}
-              onEditEnvironment={onEditEnvironment}
+        parent={{ href: "/settings", label: "设置" }}
+        summary="每个环境的存储、发布保护和提测单开关"
+        title="环境"
+      >
+        <EntityList
+          empty={
+            <PageEmptyState
+              description="建好环境并选一份存储后，模块才能在这个环境构建和发布。"
+              icon={Layers3}
+              title="还没有环境"
             />
-          ))}
-        </section>
-      )}
+          }
+          errorTitle="环境加载失败"
+          items={environments}
+          query={query}
+        >
+          {(environment) => (
+            <EntityCard
+              actions={
+                canManage ? (
+                  <Button
+                    aria-label={`编辑 ${environment.name}`}
+                    onClick={() => setEditing(environment)}
+                    type="button"
+                    variant="outline"
+                  >
+                    <Pencil />
+                    编辑
+                  </Button>
+                ) : null
+              }
+              icon={
+                <EnvironmentIconTile
+                  icon={environment.icon}
+                  label={`${environmentIconOptions.find((option) => option.value === environment.icon)?.label ?? ""}图标，颜色${toneOptions.find((option) => option.value === environment.tone)?.label ?? ""}`}
+                  tone={environment.tone}
+                />
+              }
+              key={environment.id}
+              meta={[
+                { label: "存储", value: environment.storageConfigurationName || "还没有选" },
+                {
+                  label: "谁能发布",
+                  value: environment.protected
+                    ? "负责人、发布、发布管理员"
+                    : "有发布权限的人都可以",
+                },
+                { label: "提测单", value: environment.allowTestPlans ? "已开放" : "没有开放" },
+                { label: "默认生效时间", value: updateModeLabels[environment.defaultUpdateMode] },
+              ]}
+              status={
+                environment.protected ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-background px-2 py-0.5 text-xs">
+                    <ShieldCheck aria-hidden="true" className="size-3.5" />
+                    发布受保护
+                  </span>
+                ) : null
+              }
+              sub={
+                <>
+                  <span className="font-mono">{environment.id}</span>
+                  {environment.description ? `，${environment.description}` : ""}
+                </>
+              }
+              title={environment.name}
+            />
+          )}
+        </EntityList>
+      </PageFrame>
 
-      {drawer ? (
-        <EnvironmentFormDrawer
-          key={drawer.mode === "edit" ? drawer.environmentId : "new"}
-          environmentId={drawer.mode === "edit" ? drawer.environmentId : undefined}
-          mode={drawer.mode}
-          onBack={onCloseDrawer}
-          onCreateStorage={onCreateStorage}
-          onSaved={onCloseDrawer}
+      {isCreating && canManage && environments ? (
+        <EnvironmentDialog
+          environments={environments}
+          onClose={() => navigate(listHref("/environments"), { replace: true })}
+          onSaved={(environment) => {
+            navigate(listHref("/environments"), { replace: true });
+            showToast(`${environment.name}已创建，在应用里启用后才会出现在线上现状`);
+          }}
         />
       ) : null}
-    </div>
-  );
-}
-
-function EnvironmentCard({
-  canManageEnvironments,
-  environment,
-  isSelected,
-  onEditEnvironment,
-}: {
-  canManageEnvironments: boolean;
-  environment: RuntimeEnvironment;
-  isSelected: boolean;
-  onEditEnvironment: (environmentId: string) => void;
-}) {
-  const iconLabel =
-    environmentIconOptions.find((option) => option.value === environment.icon)?.label ??
-    environment.icon;
-  const toneLabel =
-    toneOptions.find((option) => option.value === environment.tone)?.label ?? environment.tone;
-
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      disabled={!canManageEnvironments}
-      onClick={() => onEditEnvironment(environment.id)}
-      className={cn(
-        "h-auto flex-col items-stretch justify-start gap-4 whitespace-normal rounded-2xl bg-card p-5 text-left font-normal hover:bg-hover disabled:opacity-100",
-        isSelected && "ring-2 ring-primary ring-inset",
-      )}
-    >
-      <span className="flex items-start gap-3">
-        <EnvironmentIconTile
-          icon={environment.icon}
-          label={`${iconLabel}图标，颜色${toneLabel}`}
-          tone={environment.tone}
+      {editing && environments ? (
+        <EnvironmentDialog
+          environment={editing}
+          environments={environments}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            showToast("已保存");
+          }}
         />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate font-medium text-base text-foreground">
-              {environment.name}
-            </span>
-            <span className="font-mono text-faint text-xs">{environment.id}</span>
-          </span>
-          <span className="mt-1 line-clamp-2 block text-muted-foreground text-sm">
-            {environment.description || "没有描述"}
-          </span>
-        </span>
-        <span
-          className={cn(
-            "shrink-0 rounded-md px-2 py-0.5 text-xs",
-            environment.status === "gray"
-              ? "bg-warning/14 text-warning-foreground dark:text-warning"
-              : "bg-success/12 text-success",
-          )}
-        >
-          {environmentStatusLabels[environment.status]}
-        </span>
-      </span>
-      <DetailList
-        items={[
-          { label: "存储配置", value: environment.storageConfigurationName || "未绑定" },
-          { label: "发布保护", value: environment.protected ? "受保护" : "未保护" },
-          { label: "提测单", value: environment.allowTestPlans ? "已开启" : "未开启" },
-          { label: "默认生效", value: updateModeLabels[environment.defaultUpdateMode] },
-          { label: "更新", value: environment.updatedAt },
-        ]}
-      />
-    </Button>
+      ) : null}
+    </>
   );
 }

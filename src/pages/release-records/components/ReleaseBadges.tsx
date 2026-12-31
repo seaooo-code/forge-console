@@ -1,65 +1,33 @@
-import { cn } from "@/lib/utils";
+import { StatusChip } from "@/components/common/StatusChip";
 
-import {
-  getReleaseRecordTypeLabel,
-  releaseHealthStatusMeta,
-  releaseRecordStatusClass,
-  releaseRecordStatusLabels,
-} from "../constants";
-import type { ReleasePointerRecord, ReleaseRecordStatus } from "../types";
+import { releaseHealthStatusMeta, releaseRecordStatusLabels } from "../constants";
+import type { ReleasePointerRecord } from "../types";
 
-export function ReleaseStatusBadge({ status }: { status: ReleaseRecordStatus }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-md px-2 font-medium text-xs leading-none",
-        releaseRecordStatusClass[status],
-      )}
-    >
-      <i className="size-1.5 rounded-full bg-current" />
-      {releaseRecordStatusLabels[status]}
-    </span>
-  );
-}
-
-/** 健康判定结果，status 为空（没有判定过）时不渲染。 */
-export function ReleaseHealthBadge({ status }: { status: ReleasePointerRecord["healthStatus"] }) {
-  if (!status) {
-    return null;
-  }
-  const meta = releaseHealthStatusMeta[status];
-  return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center rounded-md px-2 font-medium text-xs leading-none",
-        meta.className,
-      )}
-    >
-      {meta.label}
-    </span>
-  );
-}
-
-export function ReleaseTypeBadge({
+/** 发布状态；生效中但健康判定异常时直接显示异常。 */
+export function ReleaseStatusBadge({
+  className,
   release,
 }: {
-  release: Pick<ReleasePointerRecord, "grayPercentage" | "grayStrategy" | "releaseType">;
+  className?: string;
+  release: Pick<ReleasePointerRecord, "healthStatus" | "releaseType" | "status">;
 }) {
-  const tone =
-    release.releaseType !== "gray"
-      ? "bg-primary-soft text-primary-text"
-      : release.grayStrategy === "targeted"
-        ? "bg-muted text-muted-foreground"
-        : "bg-route-percentage-soft text-route-percentage";
-
+  if (release.status !== "active") {
+    return (
+      <span className="text-muted-foreground text-sm">
+        {releaseRecordStatusLabels[release.status]}
+      </span>
+    );
+  }
+  if (release.healthStatus === "unhealthy") {
+    return (
+      <StatusChip className={className} kind="failed">
+        {releaseHealthStatusMeta.unhealthy.label}
+      </StatusChip>
+    );
+  }
   return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center rounded-md px-2 font-medium text-xs leading-none",
-        tone,
-      )}
-    >
-      {getReleaseRecordTypeLabel(release)}
-    </span>
+    <StatusChip className={className} kind={release.releaseType === "gray" ? "gray" : "ok"}>
+      {release.releaseType === "gray" ? "灰度中" : releaseRecordStatusLabels.active}
+    </StatusChip>
   );
 }

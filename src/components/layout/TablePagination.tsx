@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -8,9 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 
-const PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
+const pageSizeOptions = [20, 50, 100];
 
 type TablePaginationProps = {
   page: number;
@@ -18,123 +18,72 @@ type TablePaginationProps = {
   total: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
-  pageSizeOptions?: ReadonlyArray<number>;
-  className?: string;
 };
 
-/**
- * List-page footer with range info, jump-to-page input, and page-size selector.
- * Replaces `ConsoleTableFooter` for new pages; the old component stays
- * available for callers that haven't migrated.
- */
+/** 列表底部的分页。只有一页且条数不多时，只写一句总数。 */
 export function TablePagination({
+  onPageChange,
+  onPageSizeChange,
   page,
   pageSize,
   total,
-  onPageChange,
-  onPageSizeChange,
-  pageSizeOptions = PAGE_SIZE_OPTIONS,
-  className,
 }: TablePaginationProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const safePage = Math.min(Math.max(1, page), totalPages);
-  const start = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const end = Math.min(safePage * pageSize, total);
 
-  // Compact window: 1 … (page-1) (page) (page+1) … last
-  const pagesAround = (() => {
-    const items: Array<number | "ellipsis"> = [];
-    const range = 1;
-    for (let p = 1; p <= totalPages; p += 1) {
-      if (p === 1 || p === totalPages || (p >= safePage - range && p <= safePage + range)) {
-        items.push(p);
-      } else if (items[items.length - 1] !== "ellipsis") {
-        items.push("ellipsis");
-      }
-    }
-    return items;
-  })();
+  // 数据变少后，当前页可能已经不存在。
+  useEffect(() => {
+    if (page > totalPages) onPageChange(totalPages);
+  }, [onPageChange, page, totalPages]);
 
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-3 px-4 py-3 text-muted-foreground text-sm md:flex-row md:items-center md:justify-between",
-        className,
-      )}
-    >
+    <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-3 text-muted-foreground text-sm tabular-nums max-lg:px-2">
       <span>
-        共 <span className="font-semibold text-foreground">{total}</span> 条 · 当前第{" "}
-        <span className="font-semibold text-foreground">
-          {start}–{end}
-        </span>{" "}
-        条
+        {totalPages === 1
+          ? `共 ${total} 条`
+          : `第 ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} 条，共 ${total} 条`}
       </span>
-
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          type="button"
-          className="size-8"
-          disabled={safePage <= 1}
-          aria-label="上一页"
-          onClick={() => onPageChange(safePage - 1)}
-        >
-          <ChevronLeft className="size-4" />
-        </Button>
-
-        {pagesAround.map((p, i) =>
-          p === "ellipsis" ? (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: static ellipsis between page buttons
-              key={`e-${i}`}
-              className="px-1 text-muted-foreground/60"
-            >
-              …
-            </span>
-          ) : (
-            <Button
-              key={p}
-              variant={p === safePage ? "default" : "outline"}
-              size="icon"
-              type="button"
-              className={cn(
-                "size-8 text-xs",
-                p === safePage && "bg-primary text-primary-foreground",
-              )}
-              aria-current={p === safePage ? "page" : undefined}
-              onClick={() => onPageChange(p)}
-            >
-              {p}
-            </Button>
-          ),
-        )}
-
-        <Button
-          variant="outline"
-          size="icon"
-          type="button"
-          className="size-8"
-          disabled={safePage >= totalPages}
-          aria-label="下一页"
-          onClick={() => onPageChange(safePage + 1)}
-        >
-          <ChevronRight className="size-4" />
-        </Button>
-
-        <Select value={String(pageSize)} onValueChange={(value) => onPageSizeChange(Number(value))}>
-          <SelectTrigger className="h-8 w-28 bg-card px-3 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {pageSizeOptions.map((size) => (
-              <SelectItem key={size} value={String(size)}>
-                {size} 条/页
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {total > pageSizeOptions[0] ? (
+        <div className="flex items-center gap-2">
+          <Select
+            onValueChange={(value) => onPageSizeChange(Number(value))}
+            value={String(pageSize)}
+          >
+            <SelectTrigger aria-label="每页条数" className="h-9 w-auto gap-2 px-3.5 max-lg:h-11">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {pageSizeOptions.map((size) => (
+                <SelectItem key={size} value={String(size)}>
+                  每页 {size} 条
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            aria-label="上一页"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+            size="icon"
+            type="button"
+            variant="outline"
+          >
+            <ChevronLeft />
+          </Button>
+          <span>
+            {page} / {totalPages}
+          </span>
+          <Button
+            aria-label="下一页"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+            size="icon"
+            type="button"
+            variant="outline"
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

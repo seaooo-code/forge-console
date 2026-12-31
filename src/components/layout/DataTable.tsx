@@ -60,7 +60,7 @@ export function DataTable<TRow>({
   }
 
   return (
-    <div className={cn("overflow-hidden rounded-2xl bg-background", className)}>
+    <div className={cn("-mx-3.5 overflow-hidden", className)}>
       <AgGridReact<TRow>
         onGridReady={(event) => {
           apiRef.current = event.api;

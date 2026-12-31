@@ -1,2 +1,2 @@
-export { BuildAdapterEditPage } from "./BuildAdapterEditPage";
+export { BuildAdapterDetailPage } from "./BuildAdapterDetailPage";
 export { BuildAdaptersPage } from "./BuildAdaptersPage";

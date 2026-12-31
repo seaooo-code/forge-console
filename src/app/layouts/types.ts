@@ -14,11 +14,8 @@ export type NavGroup = {
   items: NavItem[];
 };
 
-/** 当前路径在导航里的位置：高亮哪一项、页面叫什么、上级是谁。 */
+/** 当前路径在导航里的位置：高亮哪一项、页面叫什么。 */
 export type NavLocation = {
   navId: string;
-  parent?: { href: string; label: string };
-  /** 页面内容按当前应用筛选。 */
-  scoped: boolean;
   title: string;
 };

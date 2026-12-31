@@ -1,30 +1,33 @@
-import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { Field } from "@/components/common/Field";
-import { Modal, ModalFooter, ModalHeader } from "@/components/common/Modal";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 import type { TestPlanMemberDraft, TestPlanMemberFormState } from "../types";
-import { parseTestPlanMembers } from "../utils";
+import { parseTestPlanMembers, validateTestPlanMembers } from "../utils";
 
 type TestPlanMemberDialogProps = {
   error: string;
-  isOpen: boolean;
   isPending: boolean;
   onClose: () => void;
   onSubmit: (members: TestPlanMemberDraft[]) => void;
 };
 
 /**
- * 添加成员：成员是客户端请求 manifest 时上报的 userId（例如登录账号 ID），不是 Forge 用户。
- * 支持一次粘贴多行，每行一个 userId，后面可以跟备注。
+ * 添加测试账号：账号是客户端请求 manifest 时上报的 userId，不是 Forge 用户。
+ * 支持一次粘贴多行，每行一个，后面可以跟备注。
  */
 export function TestPlanMemberDialog({
   error,
-  isOpen,
   isPending,
   onClose,
   onSubmit,
@@ -34,84 +37,50 @@ export function TestPlanMemberDialog({
     formState: { errors },
     handleSubmit,
     register,
-    reset,
   } = useForm<TestPlanMemberFormState>({ defaultValues: { text: "" } });
-  const text = useWatch({ control, name: "text" });
-  const parsed = parseTestPlanMembers(text);
-
-  useEffect(() => {
-    if (isOpen) {
-      reset({ text: "" });
-    }
-  }, [isOpen, reset]);
+  const { members } = parseTestPlanMembers(useWatch({ control, name: "text" }));
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={isPending ? undefined : onClose}
+    <FormDialog
+      className="max-w-md"
+      describedBy="test-plan-member-description"
+      isOpen
       labelledBy="test-plan-member-title"
+      onClose={isPending ? undefined : onClose}
     >
-      <form onSubmit={handleSubmit(() => onSubmit(parsed.members))}>
-        <ModalHeader
-          title="添加成员"
+      <form
+        className="flex min-h-0 flex-1 flex-col"
+        onSubmit={handleSubmit(() => onSubmit(members))}
+      >
+        <FormDialogHeader
+          description="填 App 里的登录账号，调试面板里能看到。"
+          descriptionId="test-plan-member-description"
+          title="添加测试账号"
           titleId="test-plan-member-title"
-          description="填写客户端上报的 userId，例如测试账号的账号 ID，App 调试面板里可以看到。可以一次粘贴多行。"
         />
-        <div className="mt-5 flex flex-col gap-4">
+        <FormDialogBody className="space-y-4">
           <Field
-            label="userId"
-            required
-            htmlFor="test-plan-member-text"
-            hint="可以用换行或逗号分隔多个 userId；userId 后面跟文字是备注，例如「1001 测试同学 A」"
             error={errors.text?.message}
+            hint="每行一个，后面可以加备注"
+            htmlFor="test-plan-member-text"
+            label="账号"
           >
             <Textarea
+              aria-invalid={Boolean(errors.text)}
+              className="min-h-28"
               id="test-plan-member-text"
-              className="min-h-28 font-mono"
-              placeholder={"1001 测试同学 A\n1002, 1003"}
-              {...register("text", {
-                validate: (value) => {
-                  const result = parseTestPlanMembers(value);
-                  if (result.invalidLines.length > 0) {
-                    return `第 ${result.invalidLines.join("、")} 行格式不对：userId 是 1 到 64 位字母、数字和 . _ -`;
-                  }
-                  return result.members.length > 0 ? true : "请至少填写一个 userId";
-                },
-              })}
+              placeholder={"1001 测试号 1\n1002"}
+              {...register("text", { validate: validateTestPlanMembers })}
             />
           </Field>
-          {parsed.members.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-muted-foreground text-xs">
-                将添加 {parsed.members.length} 个成员
-              </span>
-              <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
-                {parsed.members.map((member) => (
-                  <span
-                    key={member.userId}
-                    className="rounded-md bg-muted px-2 py-0.5 text-xs"
-                    title={member.note || undefined}
-                  >
-                    <span className="font-mono">{member.userId}</span>
-                    {member.note ? (
-                      <span className="ml-1.5 text-muted-foreground">{member.note}</span>
-                    ) : null}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {error ? <Alert variant="danger">{error}</Alert> : null}
-        </div>
-        <ModalFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
-            取消
+        </FormDialogBody>
+        <FormDialogFooter message={error ? <Alert variant="danger">{error}</Alert> : null}>
+          <FormDialogCancel disabled={isPending} />
+          <Button loading={isPending} type="submit">
+            {members.length > 1 ? `添加 ${members.length} 个账号` : "添加"}
           </Button>
-          <Button type="submit" loading={isPending}>
-            {parsed.members.length > 1 ? `添加 ${parsed.members.length} 个成员` : "添加"}
-          </Button>
-        </ModalFooter>
+        </FormDialogFooter>
       </form>
-    </Modal>
+    </FormDialog>
   );
 }

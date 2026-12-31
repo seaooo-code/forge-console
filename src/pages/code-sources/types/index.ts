@@ -8,10 +8,6 @@ export type CodeSourceAppManifest = APISchemas["CodeSourceAppManifest"];
 
 export type CodeSourceConnection = APISchemas["CodeSourceConnection"];
 
-export type CodeSourceConnectionProvider = CodeSourceConnection["provider"];
-
-export type CodeSourceConnectionStatus = CodeSourceConnection["status"];
-
 export type CodeSourceConnectionCreateRequest = APISchemas["CodeSourceConnectionCreateRequest"];
 
 export type CodeSourceConnectionUpdateRequest = APISchemas["CodeSourceConnectionUpdateRequest"];
@@ -28,6 +24,3 @@ export type GitLabConnectionFormValues = {
   name: string;
   webBaseUrl: string;
 };
-
-/** 连接行上正在执行的操作，用于按行禁用按钮和展示进行中文案。 */
-export type CodeSourceConnectionAction = "delete" | "status" | "verify";

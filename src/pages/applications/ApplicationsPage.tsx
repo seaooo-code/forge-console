@@ -1,289 +1,132 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { MonitorSmartphone, Plus, RefreshCw } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Plus, Search, Smartphone } from "lucide-react";
+import { useNavigate } from "react-router";
 
-import { searchAssignableUsers } from "@/api/feishu-user-search";
-import {
-  ConsoleClearableFilterSelect,
-  ConsoleOwnerSearchFilter,
-  ConsoleSearchInput,
-} from "@/components/common/ConsoleControls";
-import {
-  DataTable,
-  ErrorMessage,
-  FilterBar,
-  ListHeader,
-  SummaryStats,
-  TablePagination,
-} from "@/components/layout";
+import { ConsoleSearchInput } from "@/components/common/ConsoleControls";
+import { StatusChip } from "@/components/common/StatusChip";
+import { EntityCard, PageEmptyState, PageErrorState, PageFrame } from "@/components/layout";
 import { Button } from "@/components/ui/button";
+import { listHref, useListParams } from "@/hooks/use-list-params";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
+import { showToast } from "@/store/use-toast-store";
+import { formatTime } from "@/utils";
 
-import { applicationsRootQueryKey } from "./api/application-list-filters";
-import { deleteApplication, updateApplicationStatus } from "./api/applications-snapshot";
-import { ApplicationDeleteDialog } from "./components/ApplicationDeleteDialog";
-import { ApplicationStatusDialog } from "./components/ApplicationStatusDialog";
-import { buildApplicationColumnDefs } from "./components/ApplicationsGridColumns";
-import { useApplicationDeleteCheck, useApplicationsListState } from "./hooks";
-import type { ApplicationStatusCode, HostApplication } from "./types";
+import { applicationsAllQueryKey } from "./api/application-list-filters";
+import { fetchAllApplicationsSnapshot } from "./api/applications-snapshot";
+import { ApplicationFormDialog } from "./components/ApplicationFormDialog";
+import { applicationStatusChipKinds } from "./constants";
 
-type ApplicationsPageProps = {
-  onConfigureApplication: (applicationSlug: string) => void;
-  onCreateApplication: () => void;
-  onOpenApplication: (applicationSlug: string) => void;
-};
+/** 应用不多时一眼看完，超过这个数才显示搜索框。 */
+const searchThreshold = 6;
 
-export function ApplicationsPage({
-  onConfigureApplication,
-  onCreateApplication,
-  onOpenApplication,
-}: ApplicationsPageProps) {
-  const queryClient = useQueryClient();
+export function ApplicationsPage({ isCreating = false }: { isCreating?: boolean }) {
+  const navigate = useNavigate();
   const { can } = usePermission();
-  const canCreateApplication = can("application:create");
-  const {
-    error,
-    filters,
-    isError,
-    isFetching,
-    keywordInput,
-    page,
-    pageSize,
-    platformFilterOptions,
-    refetch,
-    setKeywordInput,
-    setPage,
-    setPageSize,
-    snapshot,
-    updateFilters,
-  } = useApplicationsListState();
-  const [statusActionTarget, setStatusActionTarget] = useState<HostApplication | null>(null);
-  const [statusActionError, setStatusActionError] = useState("");
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<HostApplication | null>(null);
-  const [deleteError, setDeleteError] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-  const {
-    data: deleteCheck,
-    isError: isDeleteCheckError,
-    isFetching: isCheckingDelete,
-  } = useApplicationDeleteCheck(deleteTarget?.slug);
-
-  const handleRequestUpdateApplicationStatus = useCallback((application: HostApplication) => {
-    setStatusActionTarget(application);
-    setStatusActionError("");
-  }, []);
-  const handleRequestDeleteApplication = useCallback((application: HostApplication) => {
-    setDeleteTarget(application);
-    setDeleteError("");
-  }, []);
-
-  const columnDefs = useMemo(
-    () =>
-      buildApplicationColumnDefs({
-        can,
-        onConfigureApplication,
-        onRequestDeleteApplication: handleRequestDeleteApplication,
-        onRequestUpdateApplicationStatus: handleRequestUpdateApplicationStatus,
-      }),
-    [
-      can,
-      handleRequestDeleteApplication,
-      handleRequestUpdateApplicationStatus,
-      onConfigureApplication,
-    ],
+  const { filters, setFilters } = useListParams({ q: "" });
+  const { data, error, refetch } = useQuery({
+    queryFn: () => fetchAllApplicationsSnapshot(),
+    queryKey: applicationsAllQueryKey,
+  });
+  const applications = data?.applications;
+  const keyword = filters.q.trim().toLowerCase();
+  const visibleApplications = applications?.filter((application) =>
+    [application.name, application.slug, application.owner].some((text) =>
+      text.toLowerCase().includes(keyword),
+    ),
+  );
+  const canCreate = can("application:create");
+  const createButton = (
+    <Button onClick={() => navigate("/apps/new")} size="lg" type="button">
+      <Plus />
+      新建应用
+    </Button>
   );
 
-  const header = (
-    <ListHeader
-      title="应用"
-      summary={
-        <SummaryStats
-          activeId={filters.status}
-          items={[
-            { id: "", label: "全部", value: snapshot?.summary.total ?? "-" },
-            {
-              id: "running",
-              label: "运行中",
-              tone: "success",
-              value: snapshot?.summary.running ?? "-",
-            },
-            {
-              id: "maintenance",
-              label: "维护中",
-              tone: "warning",
-              value: snapshot?.summary.maintenance ?? "-",
-            },
-            { id: "offline", label: "已下线", value: snapshot?.summary.offline ?? "-" },
-          ]}
-          onSelect={(status) => updateFilters({ status: status as ApplicationStatusCode | "" })}
-        />
-      }
-      actions={
-        <>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="刷新应用列表"
-            disabled={isFetching}
-            onClick={() => {
-              void refetch();
-            }}
-          >
-            <RefreshCw className={cn(isFetching && "animate-spin")} />
+  let content = <div className="h-110 animate-pulse rounded-[22px] bg-card" />;
+  if (error && !applications) {
+    content = (
+      <PageErrorState message={error.message} onRetry={() => void refetch()} title="应用加载失败" />
+    );
+  } else if (applications?.length === 0) {
+    content = (
+      <PageEmptyState
+        action={canCreate ? createButton : undefined}
+        description="先登记你的 App，再给它添加模块。"
+        icon={Smartphone}
+        title="还没有应用"
+      />
+    );
+  } else if (visibleApplications?.length === 0) {
+    content = (
+      <PageEmptyState
+        action={
+          <Button onClick={() => setFilters({ q: "" })} type="button" variant="outline">
+            清除搜索
           </Button>
-          <Button disabled={!canCreateApplication} onClick={onCreateApplication}>
-            <Plus />
-            新建应用
-          </Button>
-        </>
-      }
-    />
-  );
-
-  if (isError && !snapshot) {
-    return (
-      <div className="flex flex-col gap-5">
-        {header}
-        <ErrorMessage error={error} onRetry={() => void refetch()} />
-      </div>
+        }
+        description="换个词试试，可以搜名称、标识和负责人。"
+        icon={Search}
+        title={`没有找到“${filters.q.trim()}”`}
+      />
+    );
+  } else if (visibleApplications) {
+    content = (
+      <ul className="m-0 grid list-none gap-3 p-0">
+        {visibleApplications.map((application) => (
+          <EntityCard
+            href={`/apps/${encodeURIComponent(application.slug)}`}
+            icon={Smartphone}
+            key={application.id}
+            meta={[
+              { label: "平台", value: application.platform },
+              { label: "模块", value: `${application.moduleCount} 个` },
+              { label: "负责人", value: application.owner || "没有" },
+              { label: "创建时间", value: formatTime(application.createdAt) },
+            ]}
+            status={
+              <StatusChip
+                className="bg-background"
+                kind={applicationStatusChipKinds[application.status]}
+              >
+                {application.status}
+              </StatusChip>
+            }
+            sub={<code className="font-mono">{application.slug}</code>}
+            title={application.name}
+          />
+        ))}
+      </ul>
     );
   }
-
-  if (!snapshot) {
-    return (
-      <div className="flex flex-col gap-5">
-        {header}
-        <div className="h-96 animate-pulse rounded-xl bg-muted" />
-      </div>
-    );
-  }
-
-  const { applications } = snapshot;
-  const nextStatus: ApplicationStatusCode =
-    statusActionTarget?.status === "已下线" ? "running" : "offline";
 
   return (
-    <div className="flex flex-col gap-5">
-      {header}
-
-      <FilterBar
-        primary={
-          <>
-            <ConsoleClearableFilterSelect
-              icon={MonitorSmartphone}
-              label="平台"
-              value={filters.platform}
-              options={platformFilterOptions}
-              clearLabel="清空平台筛选"
-              onClear={() => updateFilters({ platform: "" })}
-              onValueChange={(value) => updateFilters({ platform: value })}
-            />
-            <ConsoleOwnerSearchFilter
-              value={filters.owner}
-              searchUsers={searchAssignableUsers}
-              onValueChange={(owner) => updateFilters({ owner })}
-            />
+    <>
+      <PageFrame
+        actions={canCreate && applications?.length ? createButton : null}
+        summary={applications ? `${applications.length} 个应用，每个应用对应一个 App` : "正在加载"}
+        title="应用"
+        toolbar={
+          applications && applications.length > searchThreshold ? (
             <ConsoleSearchInput
-              value={keywordInput}
-              placeholder="搜索应用名称"
-              onChange={setKeywordInput}
+              className="max-lg:w-full"
+              onChange={(q) => setFilters({ q })}
+              placeholder="搜索名称、标识、负责人"
+              value={filters.q}
             />
-          </>
+          ) : null
         }
-      />
-
-      <div className="overflow-hidden rounded-xl bg-card shadow-edge">
-        <DataTable
-          className="rounded-none shadow-none"
-          rows={applications}
-          columnDefs={columnDefs}
-          getRowId={({ data }) => data.id}
-          rowActionSelector="[data-application-row-action]"
-          onRowClicked={(event) => {
-            if (event.data) {
-              onOpenApplication(event.data.slug);
-            }
+      >
+        {content}
+      </PageFrame>
+      {isCreating ? (
+        <ApplicationFormDialog
+          onClose={() => navigate(listHref("/apps"), { replace: true })}
+          onSaved={(application) => {
+            showToast(`${application.name} 已创建，接着给它添加模块`);
+            navigate(`/apps/${encodeURIComponent(application.slug)}`, { replace: true });
           }}
         />
-        <TablePagination
-          page={page}
-          pageSize={pageSize}
-          total={snapshot.pagination.total}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-        />
-      </div>
-
-      <ApplicationStatusDialog
-        isPending={isUpdatingStatus}
-        statusActionError={statusActionError}
-        target={statusActionTarget}
-        onCancel={() => {
-          if (isUpdatingStatus) {
-            return;
-          }
-          setStatusActionTarget(null);
-          setStatusActionError("");
-        }}
-        onConfirm={() => {
-          void (async () => {
-            if (!statusActionTarget) {
-              return;
-            }
-
-            const statusActionLabel = statusActionTarget.status === "已下线" ? "上线" : "下线";
-            setIsUpdatingStatus(true);
-            setStatusActionError("");
-            try {
-              await updateApplicationStatus(statusActionTarget.slug, nextStatus);
-              await queryClient.invalidateQueries({ queryKey: applicationsRootQueryKey });
-              setStatusActionTarget(null);
-            } catch (error) {
-              setStatusActionError(
-                error instanceof Error ? error.message : `${statusActionLabel}应用失败，请稍后重试`,
-              );
-            } finally {
-              setIsUpdatingStatus(false);
-            }
-          })();
-        }}
-      />
-      <ApplicationDeleteDialog
-        deleteCheck={deleteCheck}
-        deleteError={deleteError}
-        isCheckingDelete={isCheckingDelete}
-        isDeleteCheckError={isDeleteCheckError}
-        isPending={isDeleting}
-        target={deleteTarget}
-        onCancel={() => {
-          if (isDeleting) {
-            return;
-          }
-          setDeleteTarget(null);
-          setDeleteError("");
-        }}
-        onConfirm={() => {
-          void (async () => {
-            if (!deleteTarget || deleteCheck?.deletable !== true) {
-              return;
-            }
-
-            setIsDeleting(true);
-            setDeleteError("");
-            try {
-              await deleteApplication(deleteTarget.slug);
-              await queryClient.invalidateQueries({ queryKey: applicationsRootQueryKey });
-              setDeleteTarget(null);
-            } catch (error) {
-              setDeleteError(error instanceof Error ? error.message : "删除应用失败，请稍后重试");
-            } finally {
-              setIsDeleting(false);
-            }
-          })();
-        }}
-      />
-    </div>
+      ) : null}
+    </>
   );
 }

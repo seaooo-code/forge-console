@@ -1,6 +1,8 @@
 import type { APISchemas } from "@/api/client";
+import type { PickedUser } from "@/components/common/UserPicker";
 import type { BuildMode } from "@/types/build-adapters";
-import type { ModuleKind } from "@/types/modules";
+import type { BuildRunRecord } from "@/types/builds";
+import type { ModuleRecord } from "@/types/modules";
 
 export type {
   BuildAdapter,
@@ -40,42 +42,37 @@ export type ModuleRepositorySelection = Pick<
   "connectionId" | "defaultBranch" | "externalRepositoryId" | "fullName" | "webUrl"
 >;
 
-export type ModuleBuildConfigFormState = {
-  autoBuildBranches: Array<{ value: string }>;
-  autoBuildEnvironment: string;
-  buildAdapterId: string;
-  /** 适配器参数值，key 为参数定义里的 key；dockerfile 模式提交时清空。 */
-  buildAdapterParams: Record<string, string>;
-  buildContext: string;
-  buildMode: BuildMode;
-  /** gitlab_ci 模式：job artifacts 里产物根目录的相对路径，默认 dist。 */
-  ciArtifactPath: string;
-  /** gitlab_ci 模式：产出构建产物的 CI job 名。 */
-  ciJob: string;
-  dockerfilePath: string;
+/** 模块列表的一行。 */
+export type ModuleRow = {
+  /** 依赖它的模块数量，只有 Common 模块会大于 0。 */
+  dependentCount: number;
+  latestBuild: BuildRunRecord | undefined;
+  module: ModuleRecord;
 };
 
 export type ModuleFormState = {
   applicationId: string;
-  buildConfig: ModuleBuildConfigFormState;
+  /** 自动构建的分支规则，多条用逗号隔开。 */
+  autoBuildBranches: string;
+  autoBuildEnvironment: string;
+  buildAdapterId: string;
+  /** 适配器参数值，key 为参数定义里的 key；其他构建方式提交时清空。 */
+  buildAdapterParams: Record<string, string>;
+  buildContext: string;
+  buildMode: BuildMode;
   /** 只在新建模块时提交，随模块一起创建；编辑模块时构建变量走详情页的独立接口。 */
   buildVariables: BuildVariableFormState[];
-  commonModuleId: string;
+  /** gitlab_ci 模式：job artifacts 里产物根目录的相对路径，默认 dist。 */
+  ciArtifactPath: string;
+  /** gitlab_ci 模式：产出构建产物的 CI job 名。 */
+  ciJob: string;
   connectionId: string;
   description: string;
+  dockerfilePath: string;
   id: string;
-  kind: ModuleKind;
   name: string;
-  owner: string;
-  ownerAvatarUrl: string;
-  ownerEmail: string;
-  ownerUserId: string;
+  owner: PickedUser;
   repository: ModuleRepositorySelection | null;
-};
-
-export type ModuleBuildFormState = {
-  branch: string;
-  environment: string;
 };
 
 export type BuildVariableFormState = {

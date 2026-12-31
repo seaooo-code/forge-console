@@ -1,7 +1,6 @@
 import { CircleCheck, Info, Percent, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-
 import { CommitComparison } from "@/components/common/CommitComparison";
 import { CommitLink } from "@/components/common/CommitInfo";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -13,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RuntimeEnvironment } from "@/pages/environments";
 import type { BuildRunRecord } from "@/types/builds";
+import { relativeTime } from "@/utils";
 
 import { useReleaseBuild, useStopRelease } from "../hooks";
 import type {
@@ -22,7 +22,7 @@ import type {
   OverviewModel,
   ReleaseComposerForm,
 } from "../types";
-import { buildName, findReleaseBlocker, relativeTime, releaseName } from "../utils";
+import { buildName, findReleaseBlocker, releaseName } from "../utils";
 import { PercentageField } from "./PercentageField";
 import { ReleaseBlockedNotice } from "./ReleaseBlockedNotice";
 import { VersionRow } from "./VersionRow";

@@ -1,9 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDownToLine, LoaderCircle, RefreshCw, ScrollText } from "lucide-react";
+import { ArrowDownToLine, LoaderCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import { buildDetailQueryKey } from "../api/builds-snapshot";
@@ -15,7 +14,7 @@ const followThresholdPx = 16;
 export function BuildLogPanel({ buildId, isLive }: { buildId: string; isLive: boolean }) {
   const queryClient = useQueryClient();
   const { data, error, isError, isFetching, refetch } = useBuildLogs(buildId);
-  const viewportRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLElement>(null);
   const [isFollowing, setIsFollowing] = useState(true);
   const content = data?.content ?? "";
   const isFinished = Boolean(data?.finished);
@@ -35,98 +34,65 @@ export function BuildLogPanel({ buildId, isLive }: { buildId: string; isLive: bo
   }, [buildId, isFinished, isLive, queryClient]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 font-medium text-foreground text-sm">
-            <ScrollText className="size-4 text-muted-foreground" />
-            构建日志
-            {isError ? (
-              <Badge variant="warning" size="sm">
-                已暂停
-              </Badge>
-            ) : isFinished ? (
-              <Badge variant="neutral" size="sm">
-                已结束
-              </Badge>
-            ) : (
-              <Badge variant="info" size="sm">
-                实时更新中
-              </Badge>
-            )}
-          </div>
-          <div className="mt-0.5 text-faint text-xs">
-            git 与 docker 的合并输出，凭证和密钥已脱敏；超过 5 MB 时，后半段在构建结束后才能看到
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {!isFollowing ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5"
-              onClick={() => setIsFollowing(true)}
-            >
-              <ArrowDownToLine className="size-3.5" />
-              跟随最新
-            </Button>
-          ) : null}
-          {isError ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5"
-              disabled={isFetching}
-              onClick={() => {
-                void refetch();
-              }}
-            >
-              <RefreshCw className="size-3.5" />
+    <div>
+      {isError ? (
+        <Alert className="mb-3 items-center" variant="danger">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            {error instanceof Error ? error.message : "日志加载失败"}
+            <Button disabled={isFetching} onClick={() => void refetch()} size="sm" type="button">
               重试
             </Button>
-          ) : null}
-        </div>
-      </div>
-
-      {isError ? (
-        <div>
-          <Alert variant="danger">
-            {error instanceof Error ? error.message : "构建日志加载失败"}
-          </Alert>
-        </div>
+          </span>
+        </Alert>
       ) : null}
-
-      <div
-        ref={viewportRef}
-        className="h-120 overflow-auto rounded-xl bg-surface-2 px-3.5 py-3"
-        onScroll={(event) => {
-          const viewport = event.currentTarget;
-          const distanceToBottom =
-            viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-          setIsFollowing(distanceToBottom < followThresholdPx);
-        }}
-      >
-        {content ? (
-          <pre className="whitespace-pre-wrap break-all font-mono text-foreground text-xs leading-5">
-            {content}
-          </pre>
-        ) : (
-          <div className="flex h-full items-center justify-center gap-2 text-muted-foreground text-sm">
-            {!data && !isError ? (
-              <>
-                <LoaderCircle className="size-4 animate-spin" />
-                正在加载日志
-              </>
-            ) : isFinished ? (
-              "该构建没有日志输出，或日志已超过保留期被清理"
-            ) : (
-              "等待构建输出日志"
-            )}
-          </div>
-        )}
+      <div className="relative">
+        {/* 日志区可以滚动，需要能用键盘聚焦。 */}
+        <section
+          ref={viewportRef}
+          aria-label="构建日志"
+          className="max-h-[min(60vh,640px)] min-h-60 overflow-auto rounded-[20px] bg-[#1d1d23] px-4 py-3.5 text-[#e8e8ee] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:bg-[#121216]"
+          onScroll={(event) => {
+            const viewport = event.currentTarget;
+            const distanceToBottom =
+              viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+            setIsFollowing(distanceToBottom < followThresholdPx);
+          }}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: 见上
+          tabIndex={0}
+        >
+          {content ? (
+            <pre className="m-0 whitespace-pre-wrap font-mono text-xs leading-6 [overflow-wrap:anywhere]">
+              {content}
+            </pre>
+          ) : (
+            <div className="flex min-h-52 items-center justify-center gap-2 text-[#b4b5c1] text-sm">
+              {!data && !isError ? (
+                <>
+                  <LoaderCircle className="size-4 animate-spin" />
+                  正在加载日志
+                </>
+              ) : isFinished ? (
+                "这次构建没有日志，或者日志已经过期清理"
+              ) : (
+                "等待构建输出日志"
+              )}
+            </div>
+          )}
+        </section>
+        {!isFollowing && !isFinished ? (
+          <Button
+            className="absolute right-4 bottom-4 bg-white text-[#17171b] hover:bg-white/90"
+            onClick={() => setIsFollowing(true)}
+            type="button"
+          >
+            <ArrowDownToLine />
+            回到最新
+          </Button>
+        ) : null}
       </div>
+      <p className="m-0 mt-2 text-muted-foreground text-xs">
+        密钥已隐藏。日志超过 5 MB 时，后半段在构建结束后才能看到。
+      </p>
     </div>
   );
 }

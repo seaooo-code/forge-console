@@ -1,15 +1,14 @@
 import { ExternalLink } from "lucide-react";
 
 import { CopyableCode } from "@/components/common/CopyableCode";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 const feishuDeveloperConsoleUrl = "https://open.feishu.cn/app";
 
 // 写成一个字符串，避免 JSX 换行在中文句子之间插入空格。
 const explanation =
-  "如果飞书页面提示“重定向 URL 有误”（错误码 20029），说明当前域名还没有加入飞书应用的重定向白名单。" +
-  "请管理员到飞书开发者后台，在应用的「开发配置 → 安全设置 → 重定向 URL」里添加下面的地址，保存后重新登录。";
+  "如果飞书提示“重定向 URL 有误”，是因为这个网站还没有加到飞书应用里。" +
+  "请管理员在飞书开发者后台的“安全设置”里，把下面的地址加到重定向 URL，再重新登录。";
 
 type FeishuRedirectNoticeProps = {
   /** 本次登录传给飞书的回调地址，需要加入飞书应用的重定向 URL 白名单。 */
@@ -23,24 +22,21 @@ type FeishuRedirectNoticeProps = {
  */
 export function FeishuRedirectNotice({ callbackUrl, onDismiss }: FeishuRedirectNoticeProps) {
   return (
-    <Alert variant="warning" className="mt-4 text-xs">
-      <div className="font-medium">上次登录没有完成？</div>
-      <p className="m-0 mt-1 leading-relaxed">{explanation}</p>
-      <CopyableCode className="mt-2" label="回调地址" value={callbackUrl} />
-      <div className="mt-2 flex items-center gap-3">
-        <a
-          className="inline-flex items-center gap-1 text-primary hover:underline"
-          href={feishuDeveloperConsoleUrl}
-          rel="noreferrer"
-          target="_blank"
-        >
-          打开飞书开发者后台
-          <ExternalLink className="size-3" />
-        </a>
-        <Button className="h-auto p-0 text-xs" onClick={onDismiss} type="button" variant="link">
+    <section className="mt-6 rounded-xl bg-card p-4 text-sm">
+      <h2 className="m-0 font-semibold text-sm">上次登录没有完成？</h2>
+      <p className="m-0 mt-1 text-muted-foreground">{explanation}</p>
+      <CopyableCode className="mt-3" label="回调地址" value={callbackUrl} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <a href={feishuDeveloperConsoleUrl} rel="noreferrer" target="_blank">
+            <ExternalLink />
+            打开飞书开发者后台
+          </a>
+        </Button>
+        <Button onClick={onDismiss} type="button" variant="ghost">
           知道了
         </Button>
       </div>
-    </Alert>
+    </section>
   );
 }

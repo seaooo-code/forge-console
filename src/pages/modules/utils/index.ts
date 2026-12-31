@@ -1,175 +1,91 @@
-import { format, isValid, parseISO } from "date-fns";
-import { updateModule } from "../api/modules-snapshot";
 import {
   buildVariableKeyPattern,
   defaultForm,
-  defaultModuleBuildConfig,
   maxAutoBuildBranches,
   reservedBuildVariablePrefix,
 } from "../constants";
-import type {
-  BuildAdapter,
-  ModuleBuildConfig,
-  ModuleFormState,
-  ModuleMutationInput,
-  ModuleRecord,
-} from "../types";
-
-export function formatCommonModule(module: ModuleRecord) {
-  if (module.kind === "Common") {
-    return "-";
-  }
-
-  return module.commonModuleName || module.commonModuleId || "-";
-}
-
-export async function updateExistingModule(
-  moduleId: string | undefined,
-  input: ModuleMutationInput,
-) {
-  if (!moduleId) {
-    throw new Error("Module id is required");
-  }
-
-  return updateModule(moduleId, input);
-}
+import type { BuildAdapter, ModuleFormState, ModuleMutationInput, ModuleRecord } from "../types";
 
 export function buildInitialForm(
-  moduleRecord?: ModuleRecord,
-  fallbackApplicationId = "",
-  fallbackConnectionId = "",
+  module: ModuleRecord | undefined,
+  defaults: Partial<ModuleFormState>,
 ): ModuleFormState {
-  if (!moduleRecord) {
-    return {
-      ...defaultForm,
-      applicationId: fallbackApplicationId,
-      buildConfig: { ...defaultModuleBuildConfig, autoBuildBranches: [], buildAdapterParams: {} },
-      buildVariables: [],
-      connectionId: fallbackConnectionId,
-    };
-  }
-
-  const { buildConfig } = moduleRecord;
+  if (!module) return { ...defaultForm, ...defaults };
+  const { buildConfig } = module;
 
   return {
-    applicationId: moduleRecord.applicationId,
-    buildConfig: {
-      autoBuildBranches: (buildConfig.autoBuildBranches ?? []).map((value) => ({ value })),
-      autoBuildEnvironment: buildConfig.autoBuildEnvironment ?? "",
-      buildAdapterId: buildConfig.buildAdapterId ?? "",
-      buildAdapterParams: { ...(buildConfig.buildAdapterParams ?? {}) },
-      buildContext: buildConfig.buildContext || defaultModuleBuildConfig.buildContext,
-      buildMode: buildConfig.buildMode ?? "dockerfile",
-      ciArtifactPath: buildConfig.ciArtifactPath || defaultModuleBuildConfig.ciArtifactPath,
-      ciJob: buildConfig.ciJob ?? "",
-      dockerfilePath: buildConfig.dockerfilePath || defaultModuleBuildConfig.dockerfilePath,
-    },
+    applicationId: module.applicationId,
+    autoBuildBranches: (buildConfig.autoBuildBranches ?? []).join(", "),
+    autoBuildEnvironment: buildConfig.autoBuildEnvironment ?? "",
+    buildAdapterId: buildConfig.buildAdapterId ?? "",
+    buildAdapterParams: { ...buildConfig.buildAdapterParams },
+    buildContext: buildConfig.buildContext || defaultForm.buildContext,
+    buildMode: buildConfig.buildMode ?? defaultForm.buildMode,
     buildVariables: [],
-    commonModuleId: moduleRecord.commonModuleId ?? "",
-    connectionId: moduleRecord.codeSourceConnectionId,
-    description: moduleRecord.description,
-    id: moduleRecord.id,
-    kind: moduleRecord.kind,
-    name: moduleRecord.name,
-    owner: moduleRecord.owner,
-    ownerAvatarUrl: moduleRecord.ownerAvatarUrl ?? "",
-    ownerEmail: moduleRecord.ownerEmail ?? "",
-    ownerUserId: moduleRecord.ownerUserId,
+    ciArtifactPath: buildConfig.ciArtifactPath || defaultForm.ciArtifactPath,
+    ciJob: buildConfig.ciJob ?? "",
+    connectionId: module.codeSourceConnectionId,
+    description: module.description,
+    dockerfilePath: buildConfig.dockerfilePath || defaultForm.dockerfilePath,
+    id: module.id,
+    name: module.name,
+    owner: { id: module.ownerUserId, name: module.owner },
     repository: {
-      connectionId: moduleRecord.codeSourceConnectionId,
-      defaultBranch: moduleRecord.defaultBranch,
-      externalRepositoryId: moduleRecord.repositoryId,
-      fullName: moduleRecord.repositoryFullName,
-      webUrl: moduleRecord.repositoryWebUrl,
+      connectionId: module.codeSourceConnectionId,
+      defaultBranch: module.defaultBranch,
+      externalRepositoryId: module.repositoryId,
+      fullName: module.repositoryFullName,
+      webUrl: module.repositoryWebUrl,
     },
   };
 }
 
+/** 拆开逗号、空格或换行隔开的分支规则，去掉重复的。 */
+export const parseBranchRules = (text: string) => [
+  ...new Set(text.split(/[,，、\s]+/).filter(Boolean)),
+];
+
 /**
  * adapter 为当前选中的构建适配器：参数只保留它声明过的 key 且去掉空值（后端拒绝未声明的参数）。
- * dockerfile 模式不能带适配器字段，提交时整体清掉；只有 gitlab_ci 模式才带 CI 字段。
+ * 只有对应的构建方式才带适配器或 CI 字段。
+ * commonModuleId 为空表示这个模块自己就是应用的通用模块。
  */
 export function buildModuleInput(
   form: ModuleFormState,
+  commonModuleId: string,
   adapter?: BuildAdapter,
 ): ModuleMutationInput {
-  const { buildConfig } = form;
-  const autoBuildBranches = [
-    ...new Set(buildConfig.autoBuildBranches.map((branch) => branch.value.trim()).filter(Boolean)),
-  ];
-  const isAdapterMode = buildConfig.buildMode === "adapter";
-  const isCIMode = buildConfig.buildMode === "gitlab_ci";
+  const isAdapterMode = form.buildMode === "adapter";
+  const isCIMode = form.buildMode === "gitlab_ci";
+  const autoBuildBranches = parseBranchRules(form.autoBuildBranches);
 
   return {
     applicationId: form.applicationId,
     buildConfig: {
       autoBuildBranches,
-      autoBuildEnvironment: buildConfig.autoBuildEnvironment,
-      buildAdapterId: isAdapterMode ? buildConfig.buildAdapterId : undefined,
+      autoBuildEnvironment: autoBuildBranches.length ? form.autoBuildEnvironment : "",
+      buildAdapterId: isAdapterMode ? form.buildAdapterId : undefined,
       buildAdapterParams: isAdapterMode
-        ? pickAdapterParams(buildConfig.buildAdapterParams, adapter)
+        ? pickAdapterParams(form.buildAdapterParams, adapter)
         : undefined,
-      buildContext: buildConfig.buildContext.trim(),
-      buildMode: buildConfig.buildMode,
-      ciArtifactPath: isCIMode ? buildConfig.ciArtifactPath.trim() : undefined,
-      ciJob: isCIMode ? buildConfig.ciJob.trim() : undefined,
-      dockerfilePath: buildConfig.dockerfilePath.trim(),
+      buildContext: form.buildContext.trim(),
+      buildMode: form.buildMode,
+      ciArtifactPath: isCIMode ? form.ciArtifactPath.trim() : undefined,
+      ciJob: isCIMode ? form.ciJob.trim() : undefined,
+      dockerfilePath: form.dockerfilePath.trim(),
     },
-    buildVariables: form.buildVariables.length
-      ? form.buildVariables.map((variable) => ({
-          environmentCode: variable.environmentCode,
-          isSecret: variable.isSecret,
-          key: variable.key.trim(),
-          value: variable.value,
-        }))
-      : undefined,
-    commonModuleId: form.kind === "Feature" ? form.commonModuleId.trim() : undefined,
+    buildVariables: form.buildVariables.length ? form.buildVariables : undefined,
+    commonModuleId: commonModuleId || undefined,
     description: form.description.trim(),
     id: form.id.trim(),
-    kind: form.kind,
+    kind: commonModuleId ? "Feature" : "Common",
     name: form.name.trim(),
-    ownerUserId: form.ownerUserId.trim(),
+    ownerUserId: form.owner.id,
     repository: {
       connectionId: form.repository?.connectionId ?? "",
       externalRepositoryId: form.repository?.externalRepositoryId ?? "",
     },
   };
-}
-
-export function validateModuleInput(input: ModuleMutationInput) {
-  if (!input.id) {
-    return "请填写模块 ID";
-  }
-
-  if (/\s/.test(input.id)) {
-    return "模块 ID 不能包含空格";
-  }
-
-  if (!input.name) {
-    return "请填写模块名称";
-  }
-
-  if (!input.applicationId) {
-    return "请选择关联应用";
-  }
-
-  if (input.kind === "Feature" && !input.commonModuleId) {
-    return "请选择当前应用的通用模块";
-  }
-
-  if (!input.ownerUserId) {
-    return "请从搜索结果中选择负责人";
-  }
-
-  if (!input.repository.connectionId) {
-    return "请选择代码源连接";
-  }
-
-  if (!input.repository.externalRepositoryId) {
-    return "请从搜索结果中选择仓库";
-  }
-
-  return validateBuildConfig(input.buildConfig ?? {});
 }
 
 export function pickAdapterParams(
@@ -185,58 +101,22 @@ export function pickAdapterParams(
   );
 }
 
-function validateBuildConfig(config: ModuleBuildConfig) {
-  const dockerfilePath = config.dockerfilePath ?? "";
-  const buildContext = config.buildContext ?? "";
+/** 仓库内的相对路径，用作 React Hook Form 的 validate。 */
+export const validateRepositoryPath = (value: string) => {
+  const path = value.trim();
+  return path.length > 255 ||
+    path.startsWith("/") ||
+    path.includes("\\") ||
+    path.split("/").includes("..")
+    ? "写仓库里的相对路径，不能以 / 开头，也不能包含 .."
+    : true;
+};
 
-  if (config.buildMode === "adapter" && !config.buildAdapterId) {
-    return "请选择构建适配器";
-  }
-
-  const ciJob = config.ciJob ?? "";
-  const ciArtifactPath = config.ciArtifactPath ?? "";
-  if (config.buildMode === "gitlab_ci" && !ciJob) {
-    return "请填写 CI job 名";
-  }
-  if (config.buildMode === "gitlab_ci" && (ciJob.length > 255 || /[\r\n]/.test(ciJob))) {
-    return "CI job 名不能超过 255 个字符，也不能包含换行";
-  }
-
-  // 适配器和 GitLab CI 模式不使用 Dockerfile 路径，留空时后端回填默认值。
-  if (config.buildMode === "dockerfile" && !dockerfilePath) {
-    return "请填写 Dockerfile 路径";
-  }
-
-  for (const [label, value] of [
-    ["Dockerfile 路径", dockerfilePath],
-    ["构建上下文", buildContext],
-    ["产物目录", ciArtifactPath],
-  ] as const) {
-    if (
-      value.length > 255 ||
-      value.startsWith("/") ||
-      value.includes("\\") ||
-      value.split("/").includes("..")
-    ) {
-      return `${label}必须是仓库内的相对路径，不能以 / 开头或包含 ..`;
-    }
-  }
-
-  const branches = config.autoBuildBranches ?? [];
-  if (branches.length > maxAutoBuildBranches) {
-    return `自动构建分支最多 ${maxAutoBuildBranches} 条`;
-  }
-
-  if (branches.some((branch) => !isBalancedGlob(branch))) {
-    return "自动构建分支 glob 格式无效，请检查 [ ] 是否成对";
-  }
-
-  if (branches.length > 0 && !config.autoBuildEnvironment) {
-    return "填写了自动构建分支时，请选择自动构建环境";
-  }
-
-  return "";
-}
+export const validateBranchRules = (value: string) => {
+  const rules = parseBranchRules(value);
+  if (rules.length > maxAutoBuildBranches) return `最多写 ${maxAutoBuildBranches} 条`;
+  return rules.every(isBalancedGlob) || "分支规则写错了，请检查 [ ] 是否成对";
+};
 
 /** 后端用 Go path.Match 校验 glob，这里只拦截最常见的括号不成对问题，其余以后端为准。 */
 function isBalancedGlob(pattern: string) {
@@ -256,15 +136,6 @@ function isBalancedGlob(pattern: string) {
   }
 
   return !inClass && !pattern.endsWith("\\");
-}
-
-export function formatDateTime(value: string | undefined) {
-  if (!value) {
-    return "-";
-  }
-
-  const date = parseISO(value);
-  return isValid(date) ? format(date, "yyyy-MM-dd HH:mm:ss") : value;
 }
 
 /**
@@ -292,11 +163,17 @@ export function parseBuildVariablesText(text: string) {
       value = value.slice(1, -1);
     }
     if (!buildVariableKeyPattern.test(key)) {
-      invalid.push({ line: index + 1, reason: "key 需以大写字母开头，只含大写字母、数字和下划线" });
+      invalid.push({
+        line: index + 1,
+        reason: "名称要以大写字母开头，只能用大写字母、数字和下划线",
+      });
       return;
     }
     if (key.startsWith(reservedBuildVariablePrefix)) {
-      invalid.push({ line: index + 1, reason: `${reservedBuildVariablePrefix} 前缀由平台保留` });
+      invalid.push({
+        line: index + 1,
+        reason: `${reservedBuildVariablePrefix} 开头的名称留给平台使用`,
+      });
       return;
     }
     variables.set(key, value);

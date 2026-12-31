@@ -1,11 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Plus } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-
+import { useMemo, useState } from "react";
 import { buildsRootQueryKey, createBuild } from "@/api/builds";
-import { ApplicationSwitcher } from "@/components/common/ApplicationSwitcher";
 import { EnvironmentIconGlyph } from "@/components/common/EnvironmentIcon";
-import { Canvas, PageCrumb, PageEmptyState, PageErrorState } from "@/components/layout";
+import { PageEmptyState, PageErrorState, PageFrame } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { phoneLayoutQuery, useMediaQuery } from "@/hooks/use-media-query";
 import { usePermission } from "@/hooks/use-permission";
@@ -13,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { BuildCreateDialog } from "@/pages/builds";
 import { useOpenTestPlans } from "@/pages/test-plans";
 import { useApplicationScopeStore } from "@/store/use-application-scope-store";
+import { showToast } from "@/store/use-toast-store";
+import { relativeTime } from "@/utils";
 
 import { CellDialog } from "./components/CellDialog";
 import { OverviewSummary } from "./components/OverviewSummary";
@@ -28,7 +28,6 @@ import {
   cellId,
   collectRuntimeGroups,
   orderModules,
-  relativeTime,
   splitRuntimeGroups,
 } from "./utils";
 
@@ -63,7 +62,6 @@ export function OverviewPage({
     moduleId?: string;
   } | null>(null);
   const [buildError, setBuildError] = useState("");
-  const [toast, setToast] = useState("");
 
   const { history, leading } = useMemo(
     () => splitRuntimeGroups(model ? collectRuntimeGroups(model) : []),
@@ -72,39 +70,33 @@ export function OverviewPage({
   const rows = useMemo(() => orderModules(model?.modules ?? []), [model]);
   const cells = useMemo(() => (model ? buildRouteCells(model) : new Map()), [model]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 3200);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
   if (!applicationId) {
     return (
-      <OverviewFrame isPhone={isPhone} summary="线上现状按应用展示，先选一个应用。">
+      <PageFrame scoped title="线上现状" summary="线上现状按应用展示，先选一个应用。">
         <PickApplication
           onCreateApplication={onCreateApplication}
           onCreateEnvironment={onCreateEnvironment}
           onCreateStorage={onCreateStorage}
         />
-      </OverviewFrame>
+      </PageFrame>
     );
   }
   if (error) {
     return (
-      <OverviewFrame isPhone={isPhone}>
+      <PageFrame scoped title="线上现状">
         <PageErrorState
           message={error instanceof Error ? error.message : undefined}
           onRetry={() => void refetch()}
           title="线上现状加载失败"
         />
-      </OverviewFrame>
+      </PageFrame>
     );
   }
   if (isLoading || !model) {
     return (
-      <OverviewFrame isPhone={isPhone} summary="正在加载">
+      <PageFrame scoped title="线上现状" summary="正在加载">
         <div className="h-110 animate-pulse rounded-[22px] bg-card" />
-      </OverviewFrame>
+      </PageFrame>
     );
   }
 
@@ -180,8 +172,10 @@ export function OverviewPage({
 
   return (
     <>
-      <OverviewFrame
-        action={
+      <PageFrame
+        scoped
+        title="线上现状"
+        actions={
           canCreateBuild && hasContent ? (
             <Button onClick={() => setBuildDefaults({})} size="lg" type="button">
               <Plus />
@@ -190,7 +184,7 @@ export function OverviewPage({
           ) : null
         }
         filters={
-          hasContent
+          hasContent && isPhone
             ? environments.map((environment) => {
                 const failedCount = modules.filter(
                   (module) =>
@@ -223,7 +217,6 @@ export function OverviewPage({
               })
             : null
         }
-        isPhone={isPhone}
         summary={
           hasContent ? (
             <OverviewSummary
@@ -279,7 +272,7 @@ export function OverviewPage({
           />
         )}
         <RecentReleases applicationId={applicationId} environments={environments} />
-      </OverviewFrame>
+      </PageFrame>
 
       {dialog ? (
         <CellDialog
@@ -290,7 +283,7 @@ export function OverviewPage({
           rows={rows}
           onChange={setDialog}
           onCreateBuild={setBuildDefaults}
-          onNotice={setToast}
+          onNotice={showToast}
         />
       ) : null}
 
@@ -317,7 +310,7 @@ export function OverviewPage({
           try {
             await createBuild(form);
             setBuildDefaults(null);
-            setToast(
+            showToast(
               `已开始构建 ${modules.find((module) => module.id === form.moduleId)?.name ?? ""}`,
             );
             await queryClient.invalidateQueries({ queryKey: buildsRootQueryKey });
@@ -328,68 +321,6 @@ export function OverviewPage({
           }
         }}
       />
-
-      <output
-        aria-live="polite"
-        className={cn(
-          "pointer-events-none fixed bottom-24 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-foreground px-5 py-2.5 text-background text-sm shadow-raise transition-all motion-reduce:transition-none lg:bottom-8",
-          toast ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
-        )}
-      >
-        {toast}
-      </output>
     </>
-  );
-}
-
-/** 页面框架：电脑上标题在白色主区里；手机上标题和环境切换在渐变底上，下面是白色内容区。 */
-function OverviewFrame({
-  action,
-  children,
-  filters,
-  isPhone,
-  summary,
-}: {
-  action?: ReactNode;
-  children: ReactNode;
-  /** 手机上的环境切换。 */
-  filters?: ReactNode;
-  isPhone: boolean;
-  summary?: ReactNode;
-}) {
-  if (isPhone) {
-    return (
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="px-5 pt-3 pb-3">
-          <div className="flex min-h-11 items-center gap-2">
-            <h1 className="m-0 flex-1 font-semibold text-2xl tracking-tight">线上现状</h1>
-            <ApplicationSwitcher className="-mr-3" />
-          </div>
-          {summary ? <p className="m-0 text-muted-foreground text-sm">{summary}</p> : null}
-        </header>
-        {filters ? (
-          <div className="flex gap-2 overflow-x-auto px-4 pt-0.5 pb-3 [scrollbar-width:none]">
-            {filters}
-          </div>
-        ) : null}
-        <Canvas className="px-3 pt-3">
-          {action ? <div className="mb-3 grid px-1 pt-1">{action}</div> : null}
-          {children}
-        </Canvas>
-      </div>
-    );
-  }
-  return (
-    <Canvas>
-      <PageCrumb scoped title="线上现状" />
-      <header className="mb-5 flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="m-0 font-semibold text-2xl tracking-tight">线上现状</h1>
-          {summary ? <p className="m-0 mt-1 text-muted-foreground text-sm">{summary}</p> : null}
-        </div>
-        {action}
-      </header>
-      {children}
-    </Canvas>
   );
 }

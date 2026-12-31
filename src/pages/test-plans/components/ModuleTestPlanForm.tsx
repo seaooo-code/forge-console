@@ -7,7 +7,6 @@ import { Field } from "@/components/common/Field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { RuntimeEnvironment } from "@/pages/environments";
 import type { ModuleRecord } from "@/types/modules";
@@ -21,8 +20,9 @@ import {
   testPlansRootQueryKey,
 } from "../api";
 import type { ModuleTestPlanFormState } from "../types";
-import { expiresAtAfterDays, parseTestPlanMembers } from "../utils";
+import { expiresAtAfterDays, parseTestPlanMembers, validateTestPlanMembers } from "../utils";
 import { TestPlanConflictDialog } from "./TestPlanConflictDialog";
+import { TestPlanTtlField } from "./TestPlanTtlField";
 
 type ModuleTestPlanFormProps = {
   environment: RuntimeEnvironment;
@@ -139,34 +139,14 @@ export function ModuleTestPlanForm({
           className="min-h-22"
           id="module-test-plan-members"
           placeholder={"1001 测试号 1\n1002"}
-          {...register("members", {
-            validate: (value) => {
-              const parsed = parseTestPlanMembers(value);
-              if (parsed.invalidLines.length) {
-                return `第 ${parsed.invalidLines.join("、")} 行格式不对，账号只能用字母、数字和 . _ -`;
-              }
-              return parsed.members.length > 0 ? true : "至少填一个账号";
-            },
-          })}
+          {...register("members", { validate: validateTestPlanMembers })}
         />
       </Field>
-      <Field label="多久后失效">
-        <Controller
-          control={control}
-          name="ttlDays"
-          render={({ field }) => (
-            <Tabs onValueChange={field.onChange} value={field.value}>
-              <TabsList aria-label="多久后失效" className="w-full">
-                {["3", "7", "14", "30"].map((days) => (
-                  <TabsTrigger key={days} value={days}>
-                    {days} 天
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          )}
-        />
-      </Field>
+      <Controller
+        control={control}
+        name="ttlDays"
+        render={({ field }) => <TestPlanTtlField onChange={field.onChange} value={field.value} />}
+      />
       {errors.root ? <Alert variant="danger">{errors.root.message}</Alert> : null}
       <div className="flex gap-2 [&>*]:flex-1">
         <Button disabled={isSubmitting} onClick={onCancel} type="button" variant="outline">

@@ -1,18 +1,6 @@
-import type {
-  ApplicationEnvironmentRecord,
-  ApplicationEnvironmentStatus,
-  ApplicationEnvironmentStatusCode,
-  ApplicationListFilters,
-  ApplicationModuleRecord,
-  ApplicationStatus,
-  ApplicationStatusCode,
-} from "../types";
+import type { APISchemas } from "@/api/client";
 
-export const applicationStatusCodes: ReadonlySet<ApplicationStatusCode> = new Set([
-  "running",
-  "maintenance",
-  "offline",
-]);
+import type { ApplicationStatus, ApplicationStatusCode } from "../types";
 
 export const applicationStatusCodeByLabel: Record<ApplicationStatus, ApplicationStatusCode> = {
   已下线: "offline",
@@ -26,59 +14,48 @@ export const applicationStatusLabelByCode: Record<ApplicationStatusCode, Applica
   running: "运行中",
 };
 
-export const emptyApplicationListFilters: ApplicationListFilters = {
-  keyword: "",
-  owner: "",
-  platform: "",
-  status: "",
-};
+export const applicationStatusChipKinds = {
+  已下线: "canceled",
+  维护中: "waiting",
+  运行中: "ok",
+} as const;
 
-export const applicationStatusClass: Record<ApplicationStatus, string> = {
-  已下线: "bg-muted text-muted-foreground",
-  维护中: "bg-warning/14 text-warning",
-  运行中: "bg-success/12 text-success",
-};
+/** 应用标识，和后端 IsValidApplicationSlug 保持一致。 */
+export const applicationSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export const applicationEnvironmentStatusClass: Record<
-  ApplicationEnvironmentRecord["status"],
-  string
-> = {
-  健康: "bg-success/12 text-success",
-  灰度中: "bg-warning/14 text-warning",
-  维护中: "bg-muted text-muted-foreground",
-};
-
-export const applicationEnvironmentStatusLabelByCode: Record<
-  ApplicationEnvironmentStatusCode,
-  ApplicationEnvironmentStatus
-> = {
-  gray: "灰度中",
-  healthy: "健康",
-  maintenance: "维护中",
-};
-
-export const applicationModuleKindClass: Record<ApplicationModuleRecord["kind"], string> = {
-  Common: "bg-warning/14 text-warning",
-  Feature: "bg-info-soft text-info",
-};
+/** 渠道标识：小写字母开头，最长 32 个字符。 */
+export const channelCodePattern = /^[a-z][a-z0-9-]{0,31}$/;
 
 /** 只允许飞书群自定义机器人的 Webhook，和后端 IsValidFeishuBotWebhookURL 保持一致。 */
 export const feishuBotWebhookPattern =
   /^https:\/\/open\.feishu\.cn\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9-]{8,128}$/;
 
-export const notificationEventHealthUnhealthy = "release.health_unhealthy" as const;
-export const notificationEventAutoDeactivated = "release.auto_deactivated" as const;
-export const notificationEventRoleRequestCreated = "role_request.created" as const;
+type NotificationEvent = APISchemas["NotificationChannel"]["events"][number];
 
-export const notificationEventLabels: Record<string, string> = {
-  [notificationEventAutoDeactivated]: "灰度自动停用",
-  [notificationEventHealthUnhealthy]: "启动失败率不健康",
-  [notificationEventRoleRequestCreated]: "权限申请",
-};
+export const notificationEvents: { hint: string; id: NotificationEvent; label: string }[] = [
+  {
+    hint: "发布从正常变成异常时发一次，提醒模块负责人",
+    id: "release.health_unhealthy",
+    label: "启动失败率变高",
+  },
+  {
+    hint: "灰度因为异常被自动停掉时",
+    id: "release.auto_deactivated",
+    label: "灰度自动停止",
+  },
+  {
+    hint: "提醒应用负责人去审批",
+    id: "role_request.created",
+    label: "有人申请这个应用的权限",
+  },
+];
+
+export const notificationEventLabel = (id: string) =>
+  notificationEvents.find((event) => event.id === id)?.label ?? id;
 
 export const notificationDeliveryStatusLabels: Record<string, string> = {
-  failed: "已放弃",
+  failed: "没有送达",
   pending: "等待重试",
-  sending: "发送中",
-  sent: "已发送",
+  sending: "正在发送",
+  sent: "已送达",
 };

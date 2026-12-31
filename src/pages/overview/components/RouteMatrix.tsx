@@ -2,11 +2,10 @@ import { ChevronRight } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 import { EnvironmentIconTile } from "@/components/common/EnvironmentIcon";
+import { DependencyLine, ModuleIcon } from "@/components/common/ModuleTree";
 import { Button } from "@/components/ui/button";
-
 import type { CellActions, CellKey, ModuleRow, OverviewModel } from "../types";
 import { cellId } from "../utils";
-import { DependencyLine, ModuleIcon } from "./ModuleTree";
 import { RouteCard } from "./RouteCard";
 
 type RouteMatrixProps = {

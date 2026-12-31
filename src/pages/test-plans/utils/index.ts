@@ -1,8 +1,10 @@
+import { formatTime } from "@/utils";
+
 import type { TestPlanEventRecord } from "../api";
 import { testPlanEventLabels } from "../constants";
 import type { TestPlanMemberDraft } from "../types";
 
-const testPlanUserIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
+export const testPlanUserIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
 
 /**
  * 解析批量粘贴的成员。按换行、逗号、分号和空白切分：
@@ -38,23 +40,23 @@ export function parseTestPlanMembers(text: string) {
   return { invalidLines, members };
 }
 
-export function formatDateTime(value: string) {
-  if (!value) {
-    return "-";
+/** 校验账号文本框，react-hook-form 的 validate 用。 */
+export function validateTestPlanMembers(text: string) {
+  const { invalidLines, members } = parseTestPlanMembers(text);
+  if (invalidLines.length > 0) {
+    return `第 ${invalidLines.join("、")} 行格式不对，账号只能用字母、数字和 . _ -`;
   }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return new Intl.DateTimeFormat("zh-CN", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "2-digit",
-  }).format(date);
+  return members.length > 0 || "至少填一个账号";
 }
 
-/** 有效期还剩多久，例如「剩 3 天」「剩 5 小时」；已过期返回空字符串。 */
+/** 需求链接可以不填，填了必须是 http(s) 地址。 */
+export function validateTestPlanLink(value: string) {
+  return (
+    !value.trim() || /^https?:\/\/\S+$/.test(value.trim()) || "链接要以 http:// 或 https:// 开头"
+  );
+}
+
+/** 有效期还剩多久，例如「3 天后到期」「5 小时后到期」；已过期返回空字符串。 */
 export function formatRemaining(expiresAt: string, now = Date.now()) {
   const remaining = new Date(expiresAt).getTime() - now;
   if (!Number.isFinite(remaining) || remaining <= 0) {
@@ -62,37 +64,38 @@ export function formatRemaining(expiresAt: string, now = Date.now()) {
   }
   const hours = Math.floor(remaining / 3_600_000);
   return hours >= 24
-    ? `剩 ${Math.round(remaining / 86_400_000)} 天`
-    : `剩 ${Math.max(hours, 1)} 小时`;
+    ? `${Math.round(remaining / 86_400_000)} 天后到期`
+    : `${Math.max(hours, 1)} 小时后到期`;
 }
 
 export function expiresAtAfterDays(days: string) {
   return new Date(Date.now() + Number(days) * 24 * 3_600_000).toISOString();
 }
 
-export function shortSha(sha: string) {
-  return sha.slice(0, 8);
-}
-
-/** 操作记录的一行说明：动作 + 关键字段。 */
-export function describeTestPlanEvent(event: TestPlanEventRecord) {
+/** 操作记录的一行说明：动作 + 关键字段。moduleNames 是模块 ID 到名称的映射。 */
+export function describeTestPlanEvent(
+  event: TestPlanEventRecord,
+  moduleNames: Record<string, string>,
+) {
   const detail = event.detail as Record<string, unknown>;
   const label = testPlanEventLabels[event.kind] ?? event.kind;
   const text = (key: string) => (typeof detail[key] === "string" ? (detail[key] as string) : "");
+  const module = moduleNames[text("moduleId")] ?? text("moduleId");
   switch (event.kind) {
     case "item_set":
-      return `${label}：${text("moduleId")} · ${text("branch")}`;
+      return `${module} 改用 ${text("branch")} 分支`;
     case "item_deleted":
-      return `${label}：${text("moduleId")}`;
+      return `移除了模块 ${module}`;
     case "item_followed":
-      return `${label}：${text("moduleId")} · ${text("branch")} #${String(detail.buildNumber ?? "")}`;
+      return `${module} 自动换到构建 ${String(detail.buildNumber ?? "")}`;
     case "member_added":
+      return `添加了账号 ${text("userId")}`;
     case "member_removed":
-      return `${label}：${text("userId")}`;
+      return `移出了账号 ${text("userId")}`;
     case "member_removed_by_conflict":
-      return `${label}：${text("userId")} 加入了「${text("causedByTestPlanName")}」`;
+      return `账号 ${text("userId")} 换到了「${text("causedByTestPlanName")}」`;
     case "extended":
-      return `${label}：${formatDateTime(text("expiresAt"))}`;
+      return `到期时间改为 ${formatTime(text("expiresAt"))}`;
     default:
       return label;
   }

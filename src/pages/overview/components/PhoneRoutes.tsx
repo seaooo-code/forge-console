@@ -1,10 +1,8 @@
 import { ChevronRight } from "lucide-react";
-
+import { DependencyLine } from "@/components/common/ModuleTree";
 import { Button } from "@/components/ui/button";
 import type { RuntimeEnvironment } from "@/pages/environments";
-
 import type { CellActions, ModuleRow, OverviewModel } from "../types";
-import { DependencyLine } from "./ModuleTree";
 import { RouteCard } from "./RouteCard";
 
 type PhoneRoutesProps = {

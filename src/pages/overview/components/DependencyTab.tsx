@@ -1,14 +1,13 @@
 import { ChevronRight, CircleCheck, History } from "lucide-react";
 
 import { EnvironmentIconGlyph } from "@/components/common/EnvironmentIcon";
+import { DependencyLine, ModuleIcon } from "@/components/common/ModuleTree";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RuntimeEnvironment } from "@/pages/environments";
 import type { ModuleRecord } from "@/types/modules";
-
 import type { CellActions, CellKey, ModuleRow } from "../types";
 import { bundledCommonNumber, releaseName } from "../utils";
-import { DependencyLine, ModuleIcon } from "./ModuleTree";
 
 type DependencyTabProps = {
   actions: CellActions;

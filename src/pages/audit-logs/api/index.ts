@@ -6,9 +6,9 @@ export const auditLogsQueryKey = ["audit-logs"] as const;
 export const auditLogDetailQueryKey = (logId: string) => ["audit-log-detail", logId] as const;
 
 const auditAPIErrorMessages: Record<string, string> = {
-  "audit log not found": "审计日志不存在，可能已过保留期",
-  forbidden: "没有查看审计日志的权限",
-  "invalid audit log filter": "筛选条件无效",
+  "audit log not found": "没有找到这条日志，可能已经超过 365 天",
+  forbidden: "你没有查看审计日志的权限",
+  "invalid audit log filter": "筛选条件不对，请清除筛选后再试",
 };
 
 export class AuditAPIError extends Error {

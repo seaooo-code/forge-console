@@ -1,7 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
-import type { FieldPath } from "react-hook-form";
 import type { APISchemas } from "@/api/client";
+import type { PickedUser } from "@/components/common/UserPicker";
 import type { PaginationMeta, PaginationParams } from "@/types/pagination";
 
 export type ApplicationStatus = "运行中" | "维护中" | "已下线";
@@ -11,31 +9,10 @@ export type HostApplication = Omit<APISchemas["Application"], "status"> & {
   status: ApplicationStatus;
 };
 
-export type ApplicationMetricTone = APISchemas["ApplicationMetric"]["tone"];
-
-export type ApplicationDetailMetric = APISchemas["ApplicationMetric"];
-
-export type ApplicationEnvironmentStatus = "健康" | "灰度中" | "维护中";
-export type ApplicationEnvironmentStatusCode = APISchemas["ApplicationEnvironment"]["status"];
-
-export type ApplicationEnvironmentRecord = Omit<APISchemas["ApplicationEnvironment"], "status"> & {
-  status: ApplicationEnvironmentStatus;
-};
-
-export type ApplicationModuleRecord = APISchemas["ApplicationModule"];
-
 /** 应用成员就是该应用的应用级授权，见后端 docs/permissions.md。 */
 export type ApplicationMemberRecord = APISchemas["RoleBinding"];
 
-export type ClientIntegrationField = APISchemas["ApplicationClientIntegrationField"];
-
-export type ClientIntegrationEndpoint = APISchemas["ApplicationClientIntegrationEndpoint"];
-
-export type ClientIntegrationInfo = APISchemas["ApplicationClientIntegration"];
-
-export type ApplicationDetail = Omit<APISchemas["ApplicationDetail"], "environments"> & {
-  environments: ApplicationEnvironmentRecord[];
-};
+export type ApplicationDetail = APISchemas["ApplicationDetail"];
 
 export type ApplicationSummary = APISchemas["ApplicationSummary"];
 
@@ -46,10 +23,6 @@ export type ApplicationsSnapshot = {
   summary: ApplicationSummary;
 };
 
-export type ApplicationDeleteDependency = APISchemas["ApplicationDeleteDependency"];
-
-export type ApplicationDeleteCheck = APISchemas["ApplicationDeleteCheck"];
-
 export type ApplicationListFilters = {
   keyword: string;
   owner: string;
@@ -59,76 +32,22 @@ export type ApplicationListFilters = {
 
 export type ApplicationListRequest = ApplicationListFilters & PaginationParams;
 
-export type ApplicationEnvironmentInput = APISchemas["ApplicationEnvironmentRequest"];
-
-export type ApplicationOption = APISchemas["ApplicationOption"];
-
 export type ApplicationOptions = APISchemas["ApplicationOptions"];
 
 export type ApplicationMutationInput = APISchemas["ApplicationCreateRequest"];
 
-export type ApplicationCreatePageProps = {
-  applicationSlug?: string;
-  mode?: "create" | "edit";
-  onBack: () => void;
-  /** 没有可接入的环境时，引导去创建环境。 */
-  onCreateEnvironment?: () => void;
-  onSaved?: (applicationSlug: string) => void;
-};
-
-export type EnvironmentCode = ApplicationEnvironmentInput["environment"];
-
-export type EnvironmentFormState = Record<string, boolean>;
-
 export type ApplicationFormState = {
   description: string;
-  environments: EnvironmentFormState;
+  environments: string[];
   name: string;
-  owner: string;
-  ownerAvatarUrl: string;
-  ownerEmail: string;
-  ownerUserId: string;
+  owner: PickedUser;
   platforms: string[];
   slug: string;
-  status: ApplicationStatusCode | "";
+  status: ApplicationStatusCode;
 };
 
-export type ApplicationEditFormSource = {
-  application: HostApplication;
-  detail: ApplicationDetail;
-};
-
-export type ApplicationEnvironmentFieldPath = FieldPath<ApplicationFormState>;
-
-export type ApplicationFormFeedbackProps = {
-  onBack: () => void;
-};
-
-export type SectionHeaderProps = {
-  description: string;
-  icon: LucideIcon;
-  title: string;
-};
-
-export type FieldProps = {
-  children: ReactNode;
-  className?: string;
-  label: string;
-};
-
-export type CheckOptionProps = {
-  checked?: boolean;
-  label: string;
-  onCheckedChange?: (checked: boolean) => void;
-};
-
-export type ApplicationMemberFormState = {
-  memberName: string;
-  roleKey: string;
-  userId: string;
-  /** 0 表示永久。 */
-  durationDays: number;
-};
+/** 编辑应用时表单的来源。 */
+export type ApplicationWithDetail = { application: HostApplication; detail: ApplicationDetail };
 
 export type ReleaseChannelFormState = {
   code: string;
@@ -148,14 +67,9 @@ export type ReleaseHealthPolicyFormState = {
 
 /** 通知通道表单。编辑时 webhookUrl、secret 留空表示沿用已保存的值。 */
 export type NotificationFormState = {
-  name: string;
-  webhookUrl: string;
-  secret: string;
-  unhealthy: boolean;
-  autoDeactivated: boolean;
-  roleRequest: boolean;
   enabled: boolean;
+  events: APISchemas["NotificationChannel"]["events"];
+  name: string;
+  secret: string;
+  webhookUrl: string;
 };
-
-/** 通知区块顶部的操作结果提示。 */
-export type NotificationNotice = { tone: "success" | "danger"; text: string };

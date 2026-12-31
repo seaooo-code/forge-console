@@ -1,18 +1,10 @@
 import type { RoleRequestStatus } from "@/api/roles";
+import type { StatusChipKind } from "@/components/common/StatusChip";
 
-export const roleRequestStatusLabels: Record<RoleRequestStatus, string> = {
-  approved: "已通过",
-  canceled: "已撤回",
-  pending: "待审批",
-  rejected: "已驳回",
-};
-
-export const roleRequestStatusVariants: Record<
-  RoleRequestStatus,
-  "success" | "neutral" | "warning" | "destructive"
-> = {
-  approved: "success",
-  canceled: "neutral",
-  pending: "warning",
-  rejected: "destructive",
-};
+export const roleRequestStatus: Record<RoleRequestStatus, { kind: StatusChipKind; label: string }> =
+  {
+    approved: { kind: "ok", label: "已通过" },
+    canceled: { kind: "canceled", label: "已撤回" },
+    pending: { kind: "waiting", label: "待审批" },
+    rejected: { kind: "failed", label: "没有通过" },
+  };

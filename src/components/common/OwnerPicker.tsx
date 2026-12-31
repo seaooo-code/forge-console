@@ -14,8 +14,10 @@ export type OwnerSearchUser = {
 
 type OwnerPickerProps<TUser extends OwnerSearchUser> = {
   className?: string;
+  id?: string;
   inputName?: string;
   inputRef?: Ref<HTMLInputElement>;
+  invalid?: boolean;
   onBlur?: () => void;
   onChange: (value: string) => void;
   onSelect?: (user: TUser) => void;
@@ -26,8 +28,10 @@ type OwnerPickerProps<TUser extends OwnerSearchUser> = {
 
 export function OwnerPicker<TUser extends OwnerSearchUser>({
   className,
+  id,
   inputName,
   inputRef,
+  invalid,
   onBlur,
   onChange,
   onSelect,
@@ -102,7 +106,7 @@ export function OwnerPicker<TUser extends OwnerSearchUser>({
         <Button
           type="button"
           variant="outline"
-          className="h-9 w-full justify-start gap-2 px-3 font-normal text-foreground hover:bg-card hover:text-foreground"
+          className="h-10 w-full justify-start gap-2 pr-4 pl-2 font-normal"
           onClick={() => {
             setSelectedOwner(null);
             setIsOpen(true);
@@ -115,7 +119,9 @@ export function OwnerPicker<TUser extends OwnerSearchUser>({
         // 占位文字含“邮箱或账号”，会被 1Password 误认成登录框，标记后不再弹出填充菜单。
         <Input
           autoComplete="off"
+          aria-invalid={invalid || undefined}
           data-1p-ignore
+          id={id}
           name={inputName}
           ref={inputRef}
           value={value}

@@ -1,11 +1,11 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-
 import { EnvironmentLabel } from "@/components/common/EnvironmentIcon";
 import type { RuntimeEnvironment } from "@/pages/environments";
+import { relativeTime } from "@/utils";
 
 import { useRecentReleases } from "../hooks";
-import { relativeTime, releaseName } from "../utils";
+import { releaseName } from "../utils";
 
 type RecentReleasesProps = {
   applicationId: string;

@@ -1,5 +1,5 @@
 import type { APISchemas } from "@/api/client";
-import type { BuildAdapterParameter, BuildAdapterStatus } from "@/types/build-adapters";
+import type { BuildAdapterParameter } from "@/types/build-adapters";
 
 export type {
   BuildAdapter,
@@ -15,32 +15,35 @@ export type BuildAdapterUpdateRequest = APISchemas["BuildAdapterUpdateRequest"];
 
 export type BuildAdapterDraftPreviewRequest = APISchemas["BuildAdapterDraftRenderPreviewRequest"];
 
-export type BuildAdapterStatusFilter = "" | BuildAdapterStatus;
-
 /** 辅助文件在表单里用数组维护，提交时再转成 {path: content}。 */
 export type BuildAdapterFileFormState = {
   content: string;
   path: string;
 };
 
-export type BuildAdapterFormState = {
-  description: string;
+/** 详情页上可以改的内容，改完一起保存成新的一版。 */
+export type BuildAdapterDraft = {
   dockerfileTemplate: string;
   files: BuildAdapterFileFormState[];
-  name: string;
   parameters: BuildAdapterParameter[];
 };
 
-/** 渲染预览面板的输入：可选模块与示例参数，不随适配器保存。 */
+export type BuildAdapterInfoFormState = {
+  description: string;
+  name: string;
+  /** 新建时从哪个适配器复制。 */
+  sourceId: string;
+};
+
+/** 预览用的模块和参数，不随适配器保存。 */
 export type BuildAdapterPreviewFormState = {
   moduleId: string;
   params: Record<string, string>;
 };
 
-/** 标注在编辑器旁的模板错误：template 是 "Dockerfile" 或辅助文件路径，line 从 1 开始，0 表示未知。 */
+/** 步骤或文件里的错误：template 是 "Dockerfile" 或辅助文件路径，line 从 1 开始，0 表示未知。 */
 export type BuildAdapterTemplateError = {
   line: number;
   message: string;
-  source: "preview" | "save";
   template: string;
 };

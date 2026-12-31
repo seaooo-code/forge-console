@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import { Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type PageEmptyStateProps = {
@@ -15,7 +14,7 @@ type PageEmptyStateProps = {
 
 /**
  * Empty state for a whole page. Used when no data exists yet for the current
- * filters / page. Pair with `PageErrorState` / `PageSkeleton`.
+ * filters / page. Pair with `PageErrorState`.
  */
 export function PageEmptyState({
   icon: Icon = Inbox,
@@ -40,14 +39,5 @@ export function PageEmptyState({
       </div>
       {action}
     </div>
-  );
-}
-
-/** Convenience: convert an action handler into a primary button node. */
-export function pageEmptyAction(label: string, onClick: () => void) {
-  return (
-    <Button type="button" className="bg-primary hover:bg-primary/90" onClick={onClick}>
-      {label}
-    </Button>
   );
 }

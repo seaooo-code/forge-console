@@ -3,6 +3,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
+  Clock,
   LoaderCircle,
   type LucideIcon,
   Percent,
@@ -11,7 +12,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-type StatusChipKind = "canceled" | "failed" | "gray" | "none" | "ok" | "running";
+export type StatusChipKind = "canceled" | "failed" | "gray" | "none" | "ok" | "running" | "waiting";
 
 const kinds: Record<StatusChipKind, { icon: LucideIcon; iconClass: string }> = {
   canceled: { icon: Ban, iconClass: "text-muted-foreground" },
@@ -20,6 +21,7 @@ const kinds: Record<StatusChipKind, { icon: LucideIcon; iconClass: string }> = {
   none: { icon: CircleDashed, iconClass: "text-muted-foreground" },
   ok: { icon: CircleCheck, iconClass: "text-success" },
   running: { icon: LoaderCircle, iconClass: "animate-spin text-info motion-reduce:animate-none" },
+  waiting: { icon: Clock, iconClass: "text-warning" },
 };
 
 /** 状态标签：图标加文字，不单靠颜色区分。 */
@@ -37,6 +39,7 @@ export function StatusChip({
     <span
       className={cn(
         "inline-flex h-6.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary pr-2.5 pl-2 font-medium text-foreground text-xs",
+        kind === "failed" && "bg-destructive-soft",
         className,
       )}
     >

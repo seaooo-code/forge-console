@@ -1,21 +1,14 @@
 import { Rocket, ScrollText, Users } from "lucide-react";
 import type { KeyboardEvent } from "react";
-
 import { StatusChip } from "@/components/common/StatusChip";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { RuntimeEnvironment } from "@/pages/environments";
 import type { ModuleRecord } from "@/types/modules";
+import { relativeTime } from "@/utils";
 
 import type { CellActions, CellKey, OverviewModel } from "../types";
-import {
-  buildName,
-  cellId,
-  findReleaseBlocker,
-  quickReleaseBuild,
-  relativeTime,
-  releaseName,
-} from "../utils";
+import { buildName, cellId, findReleaseBlocker, quickReleaseBuild, releaseName } from "../utils";
 
 export type RouteCardProps = {
   actions: CellActions;

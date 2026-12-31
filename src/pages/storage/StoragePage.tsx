@@ -1,394 +1,163 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ColDef, ICellRendererParams } from "ag-grid-community";
-import {
-  CheckCircle2,
-  Cloud,
-  Copy,
-  Pencil,
-  Plus,
-  RotateCw,
-  Trash2,
-  TriangleAlert,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchStorageConfigurationsSnapshot } from "@/api/storage-configurations";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import {
-  DataTable,
-  ErrorMessage,
-  ListHeader,
-  SummaryStats,
-  TablePagination,
-} from "@/components/layout";
-import { Alert } from "@/components/ui/alert";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { HardDrive, Pencil, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { fetchAllStorageConfigurationsSnapshot } from "@/api/storage-configurations";
+import { DeleteDialog } from "@/components/common/DeleteDialog";
+import { StatusChip } from "@/components/common/StatusChip";
+import { EntityCard, EntityList, PageEmptyState, PageFrame } from "@/components/layout";
 import { Button } from "@/components/ui/button";
-import { usePagination } from "@/hooks/use-pagination";
+import { listHref } from "@/hooks/use-list-params";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
-import type { StorageConfigRecord, StorageStatus } from "@/types/storage";
+import { environmentsSnapshotQueryKey, fetchEnvironmentsSnapshot } from "@/pages/environments";
+import { showToast } from "@/store/use-toast-store";
+import type { StorageConfigRecord } from "@/types/storage";
 
-import { storagePageQueryKey, storageSnapshotQueryKey } from "./api/storage-query-keys";
-import { deleteStorageConfiguration } from "./api/storage-snapshot";
-import { adapterToneClass, statusClass, statusLabel } from "./constants";
-import { StorageFormDrawer } from "./StorageCreatePage";
+import { deleteStorageConfiguration, storageSnapshotQueryKey } from "./api/storage-snapshot";
+import { StorageDialog } from "./components/StorageDialog";
 
-type StoragePageProps = {
-  /** 新建或编辑时在列表之上打开的抽屉；undefined 表示不打开。 */
-  drawer?: { mode: "create" } | { mode: "edit"; storageId: string };
-  onCloseDrawer: () => void;
-  onCreateStorage: () => void;
-  onEditStorage: (storageId: string) => void;
-};
-
-export function StoragePage({
-  drawer,
-  onCloseDrawer,
-  onCreateStorage,
-  onEditStorage,
-}: StoragePageProps) {
+export function StoragePage({ isCreating = false }: { isCreating?: boolean }) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const canManageStorage = usePermission().can("storage:manage");
-  const { clampPage, page, pageSize, setPage, setPageSize } = usePagination();
-  const {
-    data: snapshot,
-    error,
-    isFetching,
-    refetch,
-  } = useQuery({
-    placeholderData: keepPreviousData,
-    queryFn: () => fetchStorageConfigurationsSnapshot({ page, pageSize }),
-    queryKey: storagePageQueryKey({ page, pageSize }),
+  const canManage = usePermission().can("storage:manage");
+  const storageQuery = useQuery({
+    queryFn: fetchAllStorageConfigurationsSnapshot,
+    queryKey: storageSnapshotQueryKey,
   });
-  const [deleteTarget, setDeleteTarget] = useState<StorageConfigRecord | null>(null);
-  const [deleteError, setDeleteError] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-  const handleRequestDeleteStorage = useCallback((storage: StorageConfigRecord) => {
-    setDeleteTarget(storage);
-    setDeleteError("");
-  }, []);
-  useEffect(() => {
-    if (snapshot) {
-      clampPage(snapshot.pagination.total);
-    }
-  }, [clampPage, snapshot]);
-  const columnDefs = useMemo<ColDef<StorageConfigRecord>[]>(
-    () => [
-      {
-        cellRenderer: StorageNameCell,
-        field: "name",
-        flex: 1,
-        headerName: "配置名称",
-        minWidth: 210,
-      },
-      {
-        cellRenderer: OwnerCell,
-        field: "owner",
-        flex: 0.72,
-        headerName: "负责人",
-        minWidth: 110,
-      },
-      {
-        field: "adapter",
-        flex: 0.75,
-        headerName: "适配器",
-        minWidth: 112,
-      },
-      {
-        cellRenderer: BucketCell,
-        field: "bucket",
-        flex: 1.15,
-        headerName: "Bucket",
-        minWidth: 190,
-      },
-      {
-        field: "region",
-        flex: 0.75,
-        headerName: "Region",
-        minWidth: 116,
-      },
-      {
-        cellRenderer: EndpointCell,
-        field: "endpoint",
-        flex: 1.15,
-        headerName: "Endpoint",
-        minWidth: 210,
-      },
-      {
-        cellRenderer: PublicBaseUrlCell,
-        field: "publicBaseUrl",
-        flex: 1.2,
-        headerName: "公开访问地址",
-        minWidth: 210,
-      },
-      {
-        cellRenderer: StatusCell,
-        field: "status",
-        flex: 0.55,
-        headerName: "状态",
-        minWidth: 86,
-      },
-      {
-        field: "lastVerifiedAt",
-        flex: 0.72,
-        headerName: "最近验证",
-        minWidth: 106,
-      },
-      {
-        cellRenderer: ActionsCell,
-        cellRendererParams: {
-          canManageStorage,
-          onDeleteStorage: handleRequestDeleteStorage,
-          onEditStorage,
-        },
-        colId: "actions",
-        headerName: "操作",
-        // 操作列固定在右侧，表格横向滚动时始终可见；固定列不参与 flex 分配，用固定宽度。
-        lockPinned: true,
-        pinned: "right",
-        resizable: false,
-        width: 112,
-        sortable: false,
-      },
-    ],
-    [canManageStorage, handleRequestDeleteStorage, onEditStorage],
-  );
+  const { data: environmentsSnapshot } = useQuery({
+    queryFn: fetchEnvironmentsSnapshot,
+    queryKey: environmentsSnapshotQueryKey,
+  });
+  const [dialog, setDialog] = useState<{
+    kind: "delete" | "edit";
+    storage: StorageConfigRecord;
+  } | null>(null);
+  // 环境还没读到时为 undefined，不能当成没有环境在用。
+  const environmentsUsing = (storage: StorageConfigRecord) =>
+    environmentsSnapshot?.environments
+      .filter((environment) => environment.storageConfigurationId === storage.id)
+      .map((environment) => environment.name)
+      .join("、");
+
+  const addButton = canManage ? (
+    <Button asChild size="lg">
+      <Link to="/storage/new">
+        <Plus />
+        添加存储
+      </Link>
+    </Button>
+  ) : null;
 
   return (
     <>
-      <div className="flex flex-col gap-5">
-        <ListHeader
-          title="存储"
-          summary={
-            <SummaryStats
-              items={[
-                {
-                  id: "total",
-                  label: "份 S3 兼容存储配置，用于 Bundle 产物上传与分发",
-                  value: snapshot?.pagination.total ?? "-",
-                },
-              ]}
+      <PageFrame
+        actions={addButton}
+        parent={{ href: "/settings", label: "设置" }}
+        summary="构建出来的包放在这里，App 也从这里下载"
+        title="存储"
+      >
+        <EntityList
+          empty={
+            <PageEmptyState
+              description="先添加一份存储，才能新建环境。"
+              icon={HardDrive}
+              title="还没有存储"
             />
           }
-          actions={
-            <>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="刷新存储配置"
-                disabled={isFetching}
-                onClick={() => {
-                  void refetch();
-                }}
-              >
-                <RotateCw className={cn(isFetching && "animate-spin")} />
-              </Button>
-              <Button type="button" disabled={!canManageStorage} onClick={onCreateStorage}>
-                <Plus />
-                新建存储配置
-              </Button>
-            </>
-          }
-        />
+          errorTitle="存储加载失败"
+          items={storageQuery.data?.configurations}
+          query={storageQuery}
+        >
+          {(storage) => {
+            const usedBy = environmentsUsing(storage);
+            return (
+              <EntityCard
+                actions={
+                  canManage ? (
+                    <>
+                      <Button
+                        onClick={() => setDialog({ kind: "edit", storage })}
+                        type="button"
+                        variant="outline"
+                      >
+                        <Pencil />
+                        编辑
+                      </Button>
+                      <Button
+                        aria-label={`删除 ${storage.name}`}
+                        onClick={() => setDialog({ kind: "delete", storage })}
+                        size="icon"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Trash2 />
+                      </Button>
+                    </>
+                  ) : null
+                }
+                icon={HardDrive}
+                key={storage.id}
+                meta={[
+                  { label: "服务地址", value: storage.endpoint },
+                  { label: "下载地址", value: storage.publicBaseUrl || "由 Forge 转发" },
+                  { label: "负责人", value: storage.owner || "没有" },
+                  usedBy !== undefined && { label: "使用它的环境", value: usedBy || "没有" },
+                ]}
+                status={
+                  storage.status === "healthy" ? null : (
+                    <StatusChip
+                      className="bg-background"
+                      kind={storage.status === "error" ? "failed" : "canceled"}
+                    >
+                      {storage.status === "error" ? "连接异常" : "已停用"}
+                    </StatusChip>
+                  )
+                }
+                sub={`${storage.bucket}，${storage.region}`}
+                title={storage.name}
+              />
+            );
+          }}
+        </EntityList>
+      </PageFrame>
 
-        {error && !snapshot ? (
-          <ErrorMessage error={error} onRetry={() => void refetch()} />
-        ) : !snapshot ? (
-          <div className="h-96 animate-pulse rounded-xl bg-muted" />
-        ) : (
-          <div className="overflow-hidden rounded-xl bg-card shadow-edge">
-            <DataTable
-              className="rounded-none shadow-none"
-              rows={snapshot.configurations}
-              columnDefs={columnDefs}
-              getRowId={({ data }) => data.id}
-              onRowClicked={
-                canManageStorage
-                  ? (event) => {
-                      if (event.data) {
-                        onEditStorage(event.data.id);
-                      }
-                    }
-                  : undefined
-              }
-              rowActionSelector="[data-storage-row-action]"
-              selectedRowId={drawer?.mode === "edit" ? drawer.storageId : undefined}
-            />
-            <TablePagination
-              page={page}
-              pageSize={pageSize}
-              total={snapshot.pagination.total}
-              onPageChange={setPage}
-              onPageSizeChange={setPageSize}
-            />
-          </div>
-        )}
-      </div>
-      {drawer ? (
-        <StorageFormDrawer
-          key={drawer.mode === "edit" ? drawer.storageId : "new"}
-          mode={drawer.mode}
-          onBack={onCloseDrawer}
-          onSaved={onCloseDrawer}
-          storageId={drawer.mode === "edit" ? drawer.storageId : undefined}
+      {isCreating && canManage ? (
+        <StorageDialog
+          onClose={() => navigate(listHref("/storage"), { replace: true })}
+          onSaved={(storage) => {
+            navigate(listHref("/storage"), { replace: true });
+            showToast(`${storage.name} 已添加`);
+          }}
         />
       ) : null}
-      <ConfirmDialog
-        isOpen={deleteTarget !== null}
-        isPending={isDeleting}
-        title="删除存储配置"
-        description={
-          deleteTarget ? `确认删除「${deleteTarget.name}」？删除后列表将不再展示该配置。` : ""
-        }
-        confirmLabel="删除配置"
-        tone="danger"
-        onCancel={() => {
-          if (isDeleting) {
-            return;
+      {dialog?.kind === "edit" ? (
+        <StorageDialog
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            showToast("已保存");
+          }}
+          storage={dialog.storage}
+        />
+      ) : null}
+      {dialog?.kind === "delete" ? (
+        <DeleteDialog
+          blockedReason={
+            environmentsUsing(dialog.storage)
+              ? `${environmentsUsing(dialog.storage)}环境正在使用它。要先给这些环境换一份存储。`
+              : undefined
           }
-          setDeleteTarget(null);
-          setDeleteError("");
-        }}
-        onConfirm={async () => {
-          if (!deleteTarget) {
-            return;
-          }
-
-          setIsDeleting(true);
-          setDeleteError("");
-          try {
-            await deleteStorageConfiguration(deleteTarget.id);
+          description="只删除这里的配置，存储里的文件不会动。"
+          name={dialog.storage.name}
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await deleteStorageConfiguration(dialog.storage.id);
             await queryClient.invalidateQueries({ queryKey: storageSnapshotQueryKey });
-            setDeleteTarget(null);
-          } catch (_error) {
-            setDeleteError("删除存储配置失败，请稍后重试");
-          } finally {
-            setIsDeleting(false);
-          }
-        }}
-      >
-        {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
-      </ConfirmDialog>
+            setDialog(null);
+            showToast(`${dialog.storage.name} 已删除`);
+          }}
+        />
+      ) : null}
     </>
-  );
-}
-
-function StorageNameCell({ data }: ICellRendererParams<StorageConfigRecord>) {
-  if (!data) {
-    return null;
-  }
-
-  return (
-    <div className="flex h-full min-w-0 items-center gap-3">
-      <div
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-md",
-          adapterToneClass[data.adapter],
-        )}
-      >
-        <Cloud className="size-4" />
-      </div>
-      <div className="min-w-0">
-        <div className="truncate font-semibold text-foreground text-sm">{data.name}</div>
-        <div className="truncate text-muted-foreground text-xs">{data.id}</div>
-      </div>
-    </div>
-  );
-}
-
-function OwnerCell({ value }: ICellRendererParams<StorageConfigRecord, string>) {
-  return <span className="truncate text-foreground text-sm">{value || "-"}</span>;
-}
-
-function BucketCell({ value }: ICellRendererParams<StorageConfigRecord, string>) {
-  if (!value) {
-    return null;
-  }
-
-  return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <span className="truncate font-mono text-foreground text-xs">{value}</span>
-      <Button
-        variant="ghost"
-        type="button"
-        size="icon"
-        className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
-        aria-label="复制 Bucket"
-        onClick={() => void navigator.clipboard?.writeText(value)}
-      >
-        <Copy className="size-3.5" />
-      </Button>
-    </div>
-  );
-}
-
-function EndpointCell({ value }: ICellRendererParams<StorageConfigRecord, string>) {
-  return <span className="truncate font-mono text-muted-foreground text-xs">{value}</span>;
-}
-
-function PublicBaseUrlCell({ value }: ICellRendererParams<StorageConfigRecord, string>) {
-  return <span className="truncate font-mono text-muted-foreground text-xs">{value || "-"}</span>;
-}
-
-function StatusCell({ value }: ICellRendererParams<StorageConfigRecord, StorageStatus>) {
-  if (!value) {
-    return null;
-  }
-
-  const Icon = value === "error" ? TriangleAlert : value === "healthy" ? CheckCircle2 : RotateCw;
-
-  return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-md px-2 font-medium text-xs leading-none",
-        statusClass[value],
-      )}
-    >
-      <Icon className="size-3" />
-      {statusLabel[value]}
-    </span>
-  );
-}
-
-type ActionsCellParams = ICellRendererParams<StorageConfigRecord> & {
-  canManageStorage?: boolean;
-  onDeleteStorage?: (storage: StorageConfigRecord) => void;
-  onEditStorage?: (storageId: string) => void;
-};
-
-function ActionsCell({
-  canManageStorage,
-  data,
-  onDeleteStorage,
-  onEditStorage,
-}: ActionsCellParams) {
-  if (!data) {
-    return null;
-  }
-
-  return (
-    <div className="flex h-full items-center gap-1" data-storage-row-action="true">
-      <Button
-        variant="ghost"
-        type="button"
-        size="icon"
-        className="size-8 text-muted-foreground hover:text-primary"
-        aria-label="编辑存储配置"
-        disabled={!canManageStorage}
-        onClick={() => onEditStorage?.(data.id)}
-      >
-        <Pencil className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        type="button"
-        size="icon"
-        className="size-8 text-muted-foreground hover:text-destructive"
-        aria-label="删除存储配置"
-        disabled={!canManageStorage}
-        onClick={() => onDeleteStorage?.(data)}
-      >
-        <Trash2 className="size-4" />
-      </Button>
-    </div>
   );
 }

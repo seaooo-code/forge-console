@@ -1,15 +1,10 @@
-import type { TenantFormState, TenantStatus } from "../types";
-
-export const tenantStatusLabels: Record<TenantStatus, string> = {
-  active: "启用中",
-  disabled: "已停用",
-};
+import type { TenantFormState } from "../types";
 
 export const defaultTenantForm: TenantFormState = {
   feishuAppId: "",
   feishuAppSecret: "",
   id: "",
+  isActive: true,
   name: "",
   sortOrder: "0",
-  status: "active",
 };

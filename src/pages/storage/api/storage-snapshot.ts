@@ -1,8 +1,8 @@
 import { type APIErrorPayload, type APISchemas, createFetchClient } from "@/api/client";
-import type { StorageConfigRecord, StorageSnapshot } from "@/types/storage";
+import type { StorageConfigRecord } from "@/types/storage";
 import type { StorageMutationInput, StorageTestResult } from "../types";
 
-export { storageEditQueryKey, storageSnapshotQueryKey } from "./storage-query-keys";
+export const storageSnapshotQueryKey = ["storage-snapshot"] as const;
 
 type StorageConfigurationAPIResponse = APISchemas["StorageConfigurationDetailResponse"];
 
@@ -21,21 +21,6 @@ export class StorageAPIError extends Error {
 const fetchJSON = createFetchClient(
   (path, status, payload) => new StorageAPIError(path, status, payload),
 );
-
-export async function fetchStorageDetailSnapshot(storageId: string): Promise<StorageSnapshot> {
-  const payload = await fetchJSON<StorageConfigurationAPIResponse>(
-    `/api/v1/storage/configurations/${encodeURIComponent(storageId)}`,
-  );
-
-  return {
-    configurations: [payload.configuration],
-    pagination: {
-      page: 1,
-      pageSize: 1,
-      total: 1,
-    },
-  };
-}
 
 export async function createStorageConfiguration(
   input: StorageMutationInput,
@@ -88,12 +73,13 @@ export async function deleteStorageConfiguration(storageId: string): Promise<Sto
 }
 
 const storageAPIErrorMessages: Record<string, string> = {
-  forbidden: "当前账号无权限执行此操作",
+  forbidden: "你没有管理存储的权限",
   "internal server error": "服务端内部错误，请稍后重试",
-  "invalid storage configuration request": "存储配置参数无效，请检查表单",
-  "storage configuration already exists": "存储配置已存在，请更换标识后重试",
-  "storage configuration is referenced by environments": "存储配置已被环境引用，不能删除",
-  "storage configuration not found": "存储配置不存在",
+  "invalid storage configuration request": "填写的内容不对，请检查后再试",
+  "storage configuration already exists": "已经有同名的存储，换一个名称",
+  "storage configuration is referenced by environments": "还有环境在用它，现在不能删除",
+  "storage configuration not found": "这份存储已经不存在了",
+  "storage configuration test failed": "没有连上，请检查填写的内容",
   "storage service unavailable": "存储服务暂不可用",
 };
 

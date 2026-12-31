@@ -11,11 +11,11 @@ type TenantDetailAPIResponse = APISchemas["TenantDetailResponse"];
 const tenantAPIErrorMessages: Record<string, string> = {
   "at least one tenant must stay active": "至少要保留一个启用中的租户，否则没人能登录",
   "feishu app id already used by another tenant": "这个 App ID 已经被其他租户使用",
-  "tenant id already exists": "租户 ID 已存在",
-  "tenant not found": "租户不存在",
-  forbidden: "只有 SuperAdmin 可以管理租户",
+  "tenant id already exists": "这个标识已经用过了",
+  "tenant not found": "这个租户已经不存在了",
+  forbidden: "只有平台的超级管理员可以管理租户",
   "internal server error": "服务端内部错误，请稍后重试",
-  "invalid tenant request": "租户参数无效，请检查表单",
+  "invalid tenant request": "填写的内容不对，请检查后再试",
 };
 
 export class TenantAPIError extends Error {

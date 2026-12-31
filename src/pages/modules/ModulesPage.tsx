@@ -1,233 +1,153 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
-import { searchFeishuUsers } from "@/api/feishu-user-search";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { ConsoleOwnerSearchFilter, ConsoleSearchInput } from "@/components/common/ConsoleControls";
+import { AppWindow, Plus, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+
+import { ConsoleSearchInput } from "@/components/common/ConsoleControls";
+import { ModuleIcon } from "@/components/common/ModuleTree";
 import {
   DataTable,
-  ErrorMessage,
-  FilterBar,
-  ListHeader,
-  SummaryStats,
-  TablePagination,
+  PageEmptyState,
+  PageErrorState,
+  PageFrame,
+  RecordRow,
 } from "@/components/layout";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { usePagination } from "@/hooks/use-pagination";
+import { useApplicationScope } from "@/hooks/use-application-scope";
+import { listHref, useListParams } from "@/hooks/use-list-params";
+import { phoneLayoutQuery, useMediaQuery } from "@/hooks/use-media-query";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
-import { applicationsRootQueryKey } from "@/pages/applications";
-import { useApplicationScopeStore } from "@/store/use-application-scope-store";
+import { BuildStatusBadge } from "@/pages/builds";
+import { showToast } from "@/store/use-toast-store";
 
-import {
-  deleteModule,
-  fetchModulesSnapshot,
-  modulesRootQueryKey,
-  modulesSnapshotQueryKey,
-} from "./api/modules-snapshot";
-import { buildModuleColumns } from "./components/ModulesTableCells";
-import type { ModuleKind, ModuleListFilters, ModuleRecord } from "./types";
+import { ModuleBuildDialog } from "./components/ModuleBuildDialog";
+import { ModuleFormDialog } from "./components/ModuleFormDialog";
+import { buildModulesColumnDefs, describeDependency } from "./components/ModulesColumns";
+import { useModuleRows } from "./hooks";
+import type { ModuleRecord } from "./types";
 
-type ModulesPageProps = {
-  onCreateModule: () => void;
-  onEditModule: (moduleId: string) => void;
-  onOpenModule: (moduleId: string) => void;
-};
-
-export function ModulesPage({ onCreateModule, onEditModule, onOpenModule }: ModulesPageProps) {
-  const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
-  const storedApplicationId = useApplicationScopeStore((state) => state.applicationId);
-  const setStoredApplicationId = useApplicationScopeStore((state) => state.setApplicationId);
-  const initialApplicationId = searchParams.get("applicationId")?.trim() || storedApplicationId;
+/** 模块列表：Common 模块排在前面，每行写明依赖关系和最近一次构建。 */
+export function ModulesPage({ isCreating = false }: { isCreating?: boolean }) {
+  const navigate = useNavigate();
+  const isPhone = useMediaQuery(phoneLayoutQuery);
+  const applicationId = useApplicationScope();
   const { can, canAnywhere } = usePermission();
-  const canCreateModule = canAnywhere("module:create");
-  const [filters, setFilters] = useState<ModuleListFilters>({
-    applicationId: initialApplicationId,
-    keyword: "",
-    kind: "",
-    owner: "",
-  });
-  const { clampPage, page, pageSize, resetPage, setPage, setPageSize } = usePagination();
-  const [deleteTarget, setDeleteTarget] = useState<ModuleRecord | null>(null);
-  const [deleteError, setDeleteError] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-  const {
-    data: snapshot,
-    error,
-    isFetching,
-    refetch,
-  } = useQuery({
-    placeholderData: keepPreviousData,
-    queryFn: () => fetchModulesSnapshot({ ...filters, page, pageSize }),
-    queryKey: modulesSnapshotQueryKey({ ...filters, page, pageSize }),
-  });
-
-  useEffect(() => {
-    const queryApplicationId = searchParams.get("applicationId")?.trim() ?? "";
-    const nextApplicationId = queryApplicationId || storedApplicationId;
-
-    setFilters((current) =>
-      current.applicationId === nextApplicationId
-        ? current
-        : { ...current, applicationId: nextApplicationId },
-    );
-    resetPage();
-    setStoredApplicationId(nextApplicationId);
-  }, [resetPage, searchParams, setStoredApplicationId, storedApplicationId]);
-
-  useEffect(() => {
-    if (snapshot) {
-      clampPage(snapshot.pagination.total);
-    }
-  }, [clampPage, snapshot]);
-
+  const { filters, setFilters } = useListParams({ q: "" });
+  const { error, refetch, rows } = useModuleRows(applicationId);
+  const [buildTarget, setBuildTarget] = useState<ModuleRecord | null>(null);
   const columnDefs = useMemo(
     () =>
-      buildModuleColumns({
-        can,
-        onDeleteModule: setDeleteTarget,
-        onEditModule,
+      buildModulesColumnDefs({
+        canBuild: (module) => can("build:create", module.applicationId),
+        onBuild: setBuildTarget,
+        showApplication: !applicationId,
       }),
-    [can, onEditModule],
+    [applicationId, can],
   );
 
-  const modules = snapshot?.modules ?? [];
-  const updateFilters = (patch: Partial<ModuleListFilters>) => {
-    setFilters((current) => ({ ...current, ...patch }));
-    resetPage();
-  };
+  const keyword = filters.q.trim().toLowerCase();
+  const visibleRows = rows?.filter(({ module }) =>
+    [module.name, module.id, module.description, module.repositoryFullName, module.owner].some(
+      (text) => text?.toLowerCase().includes(keyword),
+    ),
+  );
+
+  let content = <div className="h-110 animate-pulse rounded-[22px] bg-card" />;
+  if (error && !rows) {
+    content = (
+      <PageErrorState message={error.message} onRetry={() => void refetch()} title="模块加载失败" />
+    );
+  } else if (rows?.length === 0) {
+    content = (
+      <PageEmptyState
+        description="登记代码仓库和构建方式，就能开始构建和发布。"
+        icon={AppWindow}
+        title="还没有模块"
+      />
+    );
+  } else if (visibleRows?.length === 0) {
+    content = (
+      <PageEmptyState
+        action={
+          <Button onClick={() => setFilters({ q: "" })} type="button" variant="outline">
+            清除搜索
+          </Button>
+        }
+        description="换个词试试，可以搜模块、仓库和负责人。"
+        icon={Search}
+        title={`没有找到“${filters.q.trim()}”`}
+      />
+    );
+  } else if (visibleRows) {
+    content = isPhone ? (
+      <ul className="m-0 list-none p-0">
+        {visibleRows.map((row) => (
+          <RecordRow
+            key={row.module.id}
+            leading={
+              <span className="flex w-12 shrink-0 justify-center">
+                <ModuleIcon isCommon={row.module.kind === "Common"} />
+              </span>
+            }
+            sub={`${row.module.description || "没有描述"}，${describeDependency(row)}`}
+            title={row.module.name}
+            to={`/modules/${encodeURIComponent(row.module.id)}`}
+            trailing={row.latestBuild ? <BuildStatusBadge status={row.latestBuild.status} /> : null}
+          />
+        ))}
+      </ul>
+    ) : (
+      <DataTable
+        columnDefs={columnDefs}
+        getRowId={({ data }) => data.module.id}
+        onRowClicked={({ data }) =>
+          data && navigate(`/modules/${encodeURIComponent(data.module.id)}`)
+        }
+        rowActionSelector="[data-module-row-action], a"
+        rows={visibleRows}
+      />
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5">
-      <ListHeader
-        title="模块"
-        summary={
-          <SummaryStats
-            activeId={filters.kind}
-            items={[
-              { id: "", label: "全部", value: snapshot?.summary.total ?? "-" },
-              {
-                id: "Common",
-                label: "通用模块",
-                tone: "warning",
-                value: snapshot?.summary.common ?? "-",
-              },
-              {
-                id: "Feature",
-                label: "功能模块",
-                tone: "info",
-                value: snapshot?.summary.feature ?? "-",
-              },
-            ]}
-            onSelect={(kind) => updateFilters({ kind: kind as ModuleKind | "" })}
-          />
-        }
+    <>
+      <PageFrame
         actions={
-          <>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="刷新模块列表"
-              disabled={isFetching}
-              onClick={() => {
-                void refetch();
-              }}
-            >
-              <RefreshCw className={cn(isFetching && "animate-spin")} />
-            </Button>
-            <Button disabled={!canCreateModule} onClick={onCreateModule}>
+          canAnywhere("module:create") ? (
+            <Button onClick={() => navigate("/modules/new")} size="lg" type="button">
               <Plus />
               新建模块
             </Button>
-          </>
+          ) : null
         }
-      />
-
-      <FilterBar
-        primary={
-          <>
-            <ConsoleOwnerSearchFilter
-              value={filters.owner}
-              searchUsers={searchFeishuUsers}
-              onValueChange={(owner) => updateFilters({ owner })}
-            />
+        scoped
+        summary={rows ? `${rows.length} 个模块，每个模块单独构建和发布` : "正在加载"}
+        title="模块"
+        toolbar={
+          rows?.length ? (
             <ConsoleSearchInput
-              value={filters.keyword}
-              placeholder="搜索模块 / 描述 / 仓库 / 应用"
-              onChange={(keyword) => updateFilters({ keyword })}
+              className="max-lg:w-full"
+              onChange={(q) => setFilters({ q })}
+              placeholder="搜索模块、仓库、负责人"
+              value={filters.q}
             />
-          </>
+          ) : null
         }
-      />
-
-      {error && !snapshot ? (
-        <ErrorMessage error={error} onRetry={() => void refetch()} />
-      ) : !snapshot ? (
-        <div className="h-96 animate-pulse rounded-xl bg-muted" />
-      ) : (
-        <div className="overflow-hidden rounded-xl bg-card shadow-edge">
-          <DataTable
-            className="rounded-none shadow-none"
-            rows={modules}
-            columnDefs={columnDefs}
-            getRowId={({ data }) => data.id}
-            rowActionSelector="[data-module-row-action]"
-            onRowClicked={(event) => {
-              if (event.data) {
-                onOpenModule(event.data.id);
-              }
-            }}
-          />
-          <TablePagination
-            page={page}
-            pageSize={pageSize}
-            total={snapshot.pagination.total}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        </div>
-      )}
-
-      <ConfirmDialog
-        isOpen={deleteTarget !== null}
-        isPending={isDeleting}
-        title="删除模块"
-        description={
-          deleteTarget ? `确认删除「${deleteTarget.name}」？删除后应用关联模块数会同步更新。` : ""
-        }
-        confirmLabel="删除模块"
-        tone="danger"
-        onCancel={() => {
-          if (isDeleting) {
-            return;
-          }
-          setDeleteTarget(null);
-          setDeleteError("");
-        }}
-        onConfirm={async () => {
-          if (!deleteTarget) {
-            return;
-          }
-
-          setIsDeleting(true);
-          setDeleteError("");
-          try {
-            await deleteModule(deleteTarget.id);
-            await queryClient.invalidateQueries({ queryKey: modulesRootQueryKey });
-            await queryClient.invalidateQueries({ queryKey: applicationsRootQueryKey });
-            setDeleteTarget(null);
-          } catch (error) {
-            setDeleteError(error instanceof Error ? error.message : "删除模块失败，请稍后重试");
-          } finally {
-            setIsDeleting(false);
-          }
-        }}
       >
-        {deleteError ? <Alert variant="danger">{deleteError}</Alert> : null}
-      </ConfirmDialog>
-    </div>
+        {content}
+      </PageFrame>
+      {isCreating ? (
+        <ModuleFormDialog
+          applicationId={applicationId}
+          onClose={() => navigate(listHref("/modules"), { replace: true })}
+          onSaved={(module) => {
+            showToast(`${module.name} 已创建，可以开始构建了`);
+            navigate(`/modules/${encodeURIComponent(module.id)}`, { replace: true });
+          }}
+        />
+      ) : null}
+      {buildTarget ? (
+        <ModuleBuildDialog module={buildTarget} onClose={() => setBuildTarget(null)} />
+      ) : null}
+    </>
   );
 }
