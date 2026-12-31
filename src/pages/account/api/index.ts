@@ -3,11 +3,11 @@ import { toAuthSession } from "@/api/feishu-auth";
 import type { AuthSession } from "@/types/auth";
 
 const accountErrorMessages: Record<string, string> = {
-  "invalid credentials": "当前密码不正确",
+  "invalid credentials": "现在的密码不对",
   "invalid local account input": "用户名或新密码不符合要求",
-  "local identity required": "当前会话不是本地账号，不能在这里修改",
-  "local username conflict": "该用户名已被当前租户中的其他账号使用",
-  unauthorized: "登录状态已失效，请重新登录",
+  "local identity required": "你不是用本地账号登录的，不能在这里改",
+  "local username conflict": "这个用户名已经有人用了",
+  unauthorized: "登录已经过期，请重新登录",
 };
 
 const fetchAccountJSON = createFetchClient(

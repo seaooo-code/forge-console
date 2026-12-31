@@ -183,7 +183,7 @@ function ConsoleRoutes() {
     <Routes>
       <Route element={<ConsoleLayout />}>
         <Route index element={<OverviewRoute />} />
-        <Route path="account" element={<AccountRoute />} />
+        <Route path="account" element={<AccountPage />} />
         <Route path="apps" element={<ApplicationsPage />} />
         <Route path="apps/new" element={<ApplicationsPage isCreating />} />
         <Route path="apps/:applicationSlug" element={<ApplicationDetailRoute />} />
@@ -207,14 +207,12 @@ function ConsoleRoutes() {
         <Route path="storage/new" element={<StoragePage isCreating />} />
         <Route path="environments" element={<EnvironmentsPage />} />
         <Route path="environments/new" element={<EnvironmentsPage isCreating />} />
-        <Route path="tenants" element={<TenantsRoute />} />
-        <Route path="tenants/new" element={<TenantsRoute />} />
-        <Route path="tenants/:tenantId/edit" element={<TenantsRoute />} />
+        <Route path="tenants" element={<TenantsPage />} />
+        <Route path="tenants/new" element={<TenantsPage isCreating />} />
         <Route path="access-tokens" element={<AccessTokensPage />} />
         <Route path="roles" element={<RolesPage />} />
         <Route path="access-requests" element={<AccessRequestsPage />} />
-        <Route path="audit-logs" element={<AuditLogsRoute />} />
-        <Route path="audit-logs/:logId" element={<AuditLogsRoute />} />
+        <Route path="audit-logs/:logId?" element={<AuditLogsPage />} />
         <Route path="*" element={<ConsoleRouteNotFound />} />
       </Route>
     </Routes>
@@ -223,11 +221,6 @@ function ConsoleRoutes() {
 
 function SettingsRoute() {
   return <SettingsPage pendingRequestCount={usePendingRequestCount()} />;
-}
-
-function AccountRoute() {
-  const navigate = useNavigate();
-  return <AccountPage onBack={() => navigate(-1)} />;
 }
 
 function OverviewRoute() {
@@ -285,42 +278,6 @@ function DeploymentDetailRedirect() {
     <Navigate
       to={releaseId ? `/release-records/${encodeURIComponent(releaseId)}` : "/release-records"}
       replace
-    />
-  );
-}
-
-function AuditLogsRoute() {
-  const navigate = useNavigate();
-  const { logId } = useParams<{ logId: string }>();
-
-  return (
-    <AuditLogsPage
-      selectedLogId={logId}
-      onSelectLog={(nextLogId: string | null) =>
-        navigate(nextLogId ? `/audit-logs/${encodeURIComponent(nextLogId)}` : "/audit-logs")
-      }
-    />
-  );
-}
-
-function TenantsRoute() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { tenantId } = useParams<{ tenantId: string }>();
-  const dialog = tenantId
-    ? { mode: "edit" as const, tenantId }
-    : location.pathname === "/tenants/new"
-      ? { mode: "create" as const }
-      : undefined;
-
-  return (
-    <TenantsPage
-      dialog={dialog}
-      onCloseDialog={() => navigate("/tenants")}
-      onCreateTenant={() => navigate("/tenants/new")}
-      onEditTenant={(nextTenantId: string) =>
-        navigate(`/tenants/${encodeURIComponent(nextTenantId)}/edit`)
-      }
     />
   );
 }

@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { FormSectionField } from "@/components/common/FormSectionHeader";
+import { Field } from "@/components/common/Field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { validatePassword, validateUsername } from "@/utils/local-account";
+
 import { fetchSetupRequired, setupFirstTenant, setupStatusQueryKey } from "./api";
+import { AuthCard } from "./components/AuthCard";
 
 type SetupFormState = {
   adminEmail: string;
@@ -22,7 +24,7 @@ type SetupFormState = {
 };
 
 /**
- * 平台首次初始化：用服务启动日志里的令牌原子创建第一个租户和本地 SuperAdmin。
+ * 平台首次初始化：用服务启动日志里的令牌创建第一个租户和本地管理员。
  */
 export function SetupPage() {
   const {
@@ -34,9 +36,9 @@ export function SetupPage() {
     queryKey: setupStatusQueryKey,
   });
   const [done, setDone] = useState(false);
-  const [formError, setFormError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const {
-    formState: { isSubmitting },
+    formState: { errors, isSubmitting },
     handleSubmit,
     register,
   } = useForm<SetupFormState>({
@@ -53,170 +55,177 @@ export function SetupPage() {
   });
 
   const onSubmit = async (form: SetupFormState) => {
-    const input = {
-      adminEmail: form.adminEmail.trim(),
-      adminName: form.adminName.trim(),
-      adminPassword: form.adminPassword,
-      adminUsername: form.adminUsername.trim().toLowerCase(),
-      id: form.id.trim(),
-      name: form.name.trim(),
-      token: form.token.trim(),
-    };
-    if (!input.token || !input.id || !input.name || !input.adminUsername || !input.adminName) {
-      setFormError("请填写全部字段");
-      return;
-    }
-    if (!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(input.adminUsername)) {
-      setFormError("管理员用户名需为 3～64 位小写字母、数字、点、下划线或中划线");
-      return;
-    }
-    if (
-      Array.from(input.adminPassword).length < 12 ||
-      Array.from(input.adminPassword).length > 128
-    ) {
-      setFormError("管理员密码需为 12～128 个字符");
-      return;
-    }
-    if (input.adminPassword !== form.adminPasswordConfirm) {
-      setFormError("两次输入的密码不一致");
-      return;
-    }
-    setFormError("");
+    setSubmitError("");
     try {
-      await setupFirstTenant(input);
+      await setupFirstTenant({
+        adminEmail: form.adminEmail.trim(),
+        adminName: form.adminName.trim(),
+        adminPassword: form.adminPassword,
+        adminUsername: form.adminUsername.trim().toLowerCase(),
+        id: form.id.trim(),
+        name: form.name.trim(),
+        token: form.token.trim(),
+      });
       setDone(true);
-    } catch (caught) {
-      setFormError(caught instanceof Error ? caught.message : "初始化失败，请稍后重试");
+    } catch (cause) {
+      setSubmitError(cause instanceof Error ? cause.message : "没有初始化成功，请重试");
     }
   };
 
-  // 整页跳转，让登录页重新读取租户列表。
-  const goLogin = () => window.location.assign("/login");
+  if (error) {
+    return (
+      <AuthCard title="初始化平台">
+        <Alert
+          action={
+            <Button onClick={() => void refetch()} type="button" variant="outline">
+              重试
+            </Button>
+          }
+          variant="danger"
+        >
+          没有读到初始化状态：{error.message}
+        </Alert>
+      </AuthCard>
+    );
+  }
+  if (setupRequired === undefined) {
+    return (
+      <AuthCard title="初始化平台">
+        <div className="h-64 animate-pulse rounded-xl bg-card" />
+      </AuthCard>
+    );
+  }
+  if (done || !setupRequired) {
+    return (
+      <AuthCard
+        description={
+          done ? "现在可以用刚才的管理员账号登录。" : "已经有租户和管理员，不能再初始化。"
+        }
+        title={done ? "初始化完成" : "已经初始化过"}
+      >
+        {/* 整页跳转，让登录页重新读取租户列表。 */}
+        <Button asChild className="w-full" size="lg">
+          <a href="/login">去登录</a>
+        </Button>
+      </AuthCard>
+    );
+  }
 
+  const required = (message: string) => (value: string) => Boolean(value.trim()) || message;
   return (
-    <main className="flex min-h-screen bg-shell p-2 text-foreground">
-      <div className="flex flex-1 items-center justify-center rounded-2xl bg-background px-6 py-10 shadow-edge">
-        <div className="w-full max-w-lg rounded-2xl bg-card p-8 shadow-raise">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground text-xs">
-              F
-            </span>
-            <span className="font-semibold text-sm">Forge</span>
-          </div>
+    <AuthCard description="创建第一个租户和管理员，只需要做一次" title="初始化平台">
+      <form className="space-y-5" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Field
+          error={errors.token?.message}
+          hint="在服务的启动日志里找 setupToken"
+          htmlFor="setup-token"
+          label="初始化令牌"
+        >
+          <Input
+            aria-invalid={errors.token ? true : undefined}
+            autoComplete="off"
+            id="setup-token"
+            type="password"
+            {...register("token", { validate: required("请填写初始化令牌") })}
+          />
+        </Field>
 
-          {error ? (
-            <div className="mt-6 space-y-3">
-              <Alert variant="danger">读取初始化状态失败：{error.message}</Alert>
-              <Button variant="outline" type="button" onClick={() => void refetch()}>
-                重试
-              </Button>
-            </div>
-          ) : setupRequired === undefined ? (
-            <div className="mt-6 h-64 animate-pulse rounded-xl bg-muted" />
-          ) : done || !setupRequired ? (
-            <div className="mt-6">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-success/12 text-success">
-                <CheckCircle2 className="size-4.5" />
-              </span>
-              <h1 className="m-0 mt-5 font-semibold text-xl tracking-tight">
-                {done ? "初始化完成" : "平台已经初始化"}
-              </h1>
-              <p className="m-0 mt-2 text-muted-foreground text-sm leading-relaxed">
-                {done
-                  ? "现在可以使用刚创建的本地管理员账号登录。飞书可在租户设置里按需配置。"
-                  : "平台已经有租户和管理员，初始化入口已关闭。"}
-              </p>
-              <Button
-                className="mt-6 h-11 w-full justify-between rounded-xl px-4"
-                type="button"
-                onClick={goLogin}
-              >
-                前往登录
-                <ArrowRight />
-              </Button>
-            </div>
-          ) : (
-            <form className="mt-6 space-y-5" onSubmit={handleSubmit(onSubmit)}>
-              <div>
-                <h1 className="m-0 font-semibold text-xl tracking-tight">初始化平台</h1>
-                <p className="m-0 mt-2 text-muted-foreground text-sm leading-relaxed">
-                  创建第一个租户和本地管理员。管理员会立即获得 SuperAdmin 权限，不需要飞书应用。
-                </p>
-              </div>
-              {formError ? <Alert variant="danger">{formError}</Alert> : null}
+        <h2 className="pt-2 font-semibold text-base">第一个租户</h2>
+        <Field
+          error={errors.name?.message}
+          hint="会显示在登录页"
+          htmlFor="setup-tenant-name"
+          label="名称"
+        >
+          <Input
+            aria-invalid={errors.name ? true : undefined}
+            id="setup-tenant-name"
+            {...register("name", { validate: required("请填写租户名称") })}
+          />
+        </Field>
+        <Field
+          error={errors.id?.message}
+          hint="小写字母开头，建好后不能改"
+          htmlFor="setup-tenant-id"
+          label="标识"
+        >
+          <Input
+            aria-invalid={errors.id ? true : undefined}
+            className="font-mono"
+            id="setup-tenant-id"
+            {...register("id", {
+              validate: (value) =>
+                /^[a-z][a-z0-9-]{1,31}$/.test(value.trim()) ||
+                "以小写字母开头，只能用小写字母、数字和 -，2 到 32 个字符",
+            })}
+          />
+        </Field>
 
-              <FormSectionField label="初始化令牌" required>
-                <Input
-                  type="password"
-                  autoComplete="off"
-                  placeholder="服务启动日志里 setupToken 的值"
-                  {...register("token")}
-                />
-              </FormSectionField>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormSectionField label="租户 ID" required>
-                  <Input placeholder="例如：xiaomi" {...register("id")} />
-                </FormSectionField>
-                <FormSectionField label="租户名称" required>
-                  <Input placeholder="例如：小米" {...register("name")} />
-                </FormSectionField>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormSectionField label="管理员用户名" required>
-                  <Input
-                    autoCapitalize="none"
-                    autoComplete="username"
-                    placeholder="admin"
-                    {...register("adminUsername")}
-                  />
-                </FormSectionField>
-                <FormSectionField label="管理员名称" required>
-                  <Input placeholder="平台管理员" {...register("adminName")} />
-                </FormSectionField>
-              </div>
-              <FormSectionField label="管理员邮箱">
-                <Input
-                  autoComplete="email"
-                  placeholder="admin@example.com（可选）"
-                  type="email"
-                  {...register("adminEmail")}
-                />
-              </FormSectionField>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FormSectionField label="管理员密码" required>
-                  <Input
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="至少 12 个字符"
-                    {...register("adminPassword")}
-                  />
-                </FormSectionField>
-                <FormSectionField label="确认密码" required>
-                  <Input
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="再次输入密码"
-                    {...register("adminPasswordConfirm")}
-                  />
-                </FormSectionField>
-              </div>
-              <div className="rounded-xl bg-muted px-4 py-3 text-muted-foreground text-xs leading-relaxed">
-                密码使用 Argon2id 哈希保存。初始化完成后，飞书登录可以在「平台 →
-                租户」中作为可选身份源配置。
-              </div>
-
-              <Button
-                className="h-11 w-full justify-between rounded-xl px-4"
-                loading={isSubmitting}
-                type="submit"
-              >
-                完成初始化
-                <ArrowRight />
-              </Button>
-            </form>
-          )}
-        </div>
-      </div>
-    </main>
+        <h2 className="pt-2 font-semibold text-base">管理员</h2>
+        <Field error={errors.adminName?.message} htmlFor="setup-admin-name" label="姓名">
+          <Input
+            aria-invalid={errors.adminName ? true : undefined}
+            autoComplete="name"
+            id="setup-admin-name"
+            {...register("adminName", { validate: required("请填写姓名") })}
+          />
+        </Field>
+        <Field htmlFor="setup-admin-email" label="邮箱（选填）">
+          <Input
+            autoComplete="email"
+            id="setup-admin-email"
+            type="email"
+            {...register("adminEmail")}
+          />
+        </Field>
+        <Field
+          error={errors.adminUsername?.message}
+          hint="登录时用"
+          htmlFor="setup-admin-username"
+          label="用户名"
+        >
+          <Input
+            aria-invalid={errors.adminUsername ? true : undefined}
+            autoCapitalize="none"
+            autoComplete="username"
+            id="setup-admin-username"
+            {...register("adminUsername", { validate: validateUsername })}
+          />
+        </Field>
+        <Field
+          error={errors.adminPassword?.message}
+          hint="至少 12 个字符"
+          htmlFor="setup-admin-password"
+          label="密码"
+        >
+          <Input
+            aria-invalid={errors.adminPassword ? true : undefined}
+            autoComplete="new-password"
+            id="setup-admin-password"
+            type="password"
+            {...register("adminPassword", { validate: validatePassword })}
+          />
+        </Field>
+        <Field
+          error={errors.adminPasswordConfirm?.message}
+          htmlFor="setup-admin-password-confirm"
+          label="再输一次密码"
+        >
+          <Input
+            aria-invalid={errors.adminPasswordConfirm ? true : undefined}
+            autoComplete="new-password"
+            id="setup-admin-password-confirm"
+            type="password"
+            {...register("adminPasswordConfirm", {
+              validate: (value, form) => value === form.adminPassword || "两次输入的密码不一样",
+            })}
+          />
+        </Field>
+        {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+        <Button className="w-full" loading={isSubmitting} size="lg" type="submit">
+          完成初始化
+        </Button>
+      </form>
+    </AuthCard>
   );
 }

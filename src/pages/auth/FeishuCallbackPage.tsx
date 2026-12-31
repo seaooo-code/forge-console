@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -7,8 +7,11 @@ import {
   completeFeishuAuthorization,
   takeStoredAuthRedirectPath,
 } from "@/api/feishu-auth";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/use-auth-store";
+
+import { AuthCard } from "./components/AuthCard";
 
 export function FeishuCallbackPage() {
   const navigate = useNavigate();
@@ -24,11 +27,11 @@ export function FeishuCallbackPage() {
     const state = searchParams.get("state");
 
     if (denied) {
-      setError("飞书授权已取消");
+      setError("你在飞书里取消了授权，可以重新登录。");
       return;
     }
     if (!code || !state) {
-      setError("飞书回调参数不完整");
+      setError("飞书返回的内容不完整，请重新登录。");
       return;
     }
 
@@ -49,7 +52,7 @@ export function FeishuCallbackPage() {
           return;
         }
 
-        setError(caughtError instanceof Error ? caughtError.message : "飞书登录失败");
+        setError(caughtError instanceof Error ? caughtError.message : "没有登录成功，请重试");
       });
 
     return () => {
@@ -57,41 +60,24 @@ export function FeishuCallbackPage() {
     };
   }, [navigate, searchParams, setSession]);
 
-  return (
-    <main className="flex min-h-screen bg-shell p-2 text-foreground">
-      <div className="flex flex-1 items-center justify-center rounded-2xl bg-background shadow-edge">
-        <div className="w-full max-w-sm rounded-2xl bg-card p-8 shadow-raise">
-          <span
-            className={
-              error
-                ? "flex size-9 items-center justify-center rounded-xl bg-destructive-soft text-destructive"
-                : "flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"
-            }
-          >
-            {error ? (
-              <AlertTriangle className="size-4.5" />
-            ) : (
-              <Loader2 className="size-4.5 animate-spin" />
-            )}
-          </span>
-          <h1 className="m-0 mt-5 font-semibold text-xl tracking-tight">
-            {error ? "登录没有完成" : "正在登录"}
-          </h1>
-          <p className="m-0 mt-2 text-muted-foreground text-sm leading-relaxed">
-            {error || "正在校验飞书授权并同步你的账号信息。"}
-          </p>
-          {error ? (
-            <Button
-              className="mt-6 w-full"
-              onClick={() => navigate("/login", { replace: true })}
-              type="button"
-              variant="outline"
-            >
-              返回登录页
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </main>
+  return error ? (
+    <AuthCard title="登录没有完成">
+      <Alert variant="danger">{error}</Alert>
+      <Button
+        className="mt-4 w-full"
+        onClick={() => navigate("/login", { replace: true })}
+        size="lg"
+        type="button"
+      >
+        返回登录页
+      </Button>
+    </AuthCard>
+  ) : (
+    <AuthCard title="正在登录">
+      <p className="m-0 flex items-center gap-2 text-muted-foreground text-sm" role="status">
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
+        正在向飞书确认你的身份
+      </p>
+    </AuthCard>
   );
 }

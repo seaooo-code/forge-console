@@ -9,9 +9,9 @@ export const setupStatusQueryKey = ["auth", "setup-status"] as const;
 const setupAPIErrorMessages: Record<string, string> = {
   "feishu tenant app id already exists": "这个 App ID 已经被使用",
   "internal server error": "服务端内部错误，请稍后重试",
-  "invalid setup request": "参数无效，请检查租户、管理员用户名和密码",
-  "invalid setup token": "初始化令牌不正确，请从服务启动日志里复制 setupToken",
-  "platform setup already completed": "平台已经初始化过，请直接登录",
+  "invalid setup request": "填写的内容不对，请检查后再试",
+  "invalid setup token": "初始化令牌不正确，到服务的启动日志里找 setupToken",
+  "platform setup already completed": "已经初始化过了，直接登录就行",
 };
 
 class SetupAPIError extends Error {

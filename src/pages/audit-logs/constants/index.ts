@@ -8,6 +8,9 @@ export const auditResourceTypeLabels: Record<string, string> = {
   environment: "环境",
   module: "模块",
   release: "发布",
+  role: "角色",
+  role_binding: "授权",
+  role_request: "权限申请",
   storage: "存储",
   tenant: "租户",
   test_plan: "提测单",
@@ -18,7 +21,7 @@ export const auditResourceTypeOptions = Object.entries(auditResourceTypeLabels).
   ([value, label]) => ({ label, value }),
 );
 
-export const auditResultOptions = [
+export const auditResultOptions: { label: string; value: "failure" | "success" }[] = [
   { label: "成功", value: "success" },
   { label: "失败", value: "failure" },
 ];
@@ -66,7 +69,7 @@ export const auditActionLabels: Record<string, string> = {
   "notification_channel.update": "修改通知",
   "release.create": "新建发布",
   "release.deactivate": "停用发布",
-  "release.rollback": "回滚发布",
+  "release.rollback": "回退发布",
   "release.rollout_advance": "推进放量",
   "release.rollout_pause": "暂停放量",
   "release.rollout_resume": "继续放量",
@@ -74,7 +77,16 @@ export const auditActionLabels: Record<string, string> = {
   "release_channel.create": "新建渠道",
   "release_channel.delete": "删除渠道",
   "release_channel.update": "修改渠道",
-  "release_health_policy.update": "修改健康策略",
+  "release_health_policy.update": "修改发布健康",
+  "role.create": "新建角色",
+  "role.delete": "删除角色",
+  "role.update": "修改角色",
+  "role_binding.grant": "授予角色",
+  "role_binding.revoke": "收回角色",
+  "role_request.approve": "通过权限申请",
+  "role_request.cancel": "撤回权限申请",
+  "role_request.create": "申请权限",
+  "role_request.reject": "不通过权限申请",
   "signing.update": "修改签名设置",
   "signing_key.create": "新建签名密钥",
   "signing_key.delete": "删除签名密钥",

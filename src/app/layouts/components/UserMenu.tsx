@@ -2,9 +2,9 @@ import { KeyRound, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
-import { logoutAuthSession } from "@/api/feishu-auth";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useLogout } from "@/hooks/use-logout";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/use-auth-store";
 
@@ -47,7 +47,7 @@ export function UserMenu({ active, collapsed }: { active: boolean; collapsed: bo
 export function AccountPanel({ className, onDone }: { className?: string; onDone: () => void }) {
   const navigate = useNavigate();
   const session = useAuthStore((state) => state.session);
-  const clearSession = useAuthStore((state) => state.clearSession);
+  const logout = useLogout();
   const user = session?.user;
 
   if (!session || !user) {
@@ -58,16 +58,6 @@ export function AccountPanel({ className, onDone }: { className?: string; onDone
   const role = session.platformAdmin
     ? "超级管理员"
     : session.roles.map((item) => item.name).join("、") || "成员";
-
-  const handleLogout = async () => {
-    onDone();
-    try {
-      await logoutAuthSession();
-    } finally {
-      clearSession();
-      navigate("/login", { replace: true });
-    }
-  };
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
@@ -88,24 +78,25 @@ export function AccountPanel({ className, onDone }: { className?: string; onDone
         外观
         <ThemeSwitch />
       </div>
-      {session.identity.provider === "local" ? (
-        <Button
-          className="h-10 w-full justify-start gap-2.5 px-3"
-          onClick={() => {
-            onDone();
-            navigate("/account");
-          }}
-          type="button"
-          variant="ghost"
-        >
-          <KeyRound />
-          账号设置
-        </Button>
-      ) : null}
+      <Button
+        className="h-10 w-full justify-start gap-2.5 px-3"
+        onClick={() => {
+          onDone();
+          navigate("/account");
+        }}
+        type="button"
+        variant="ghost"
+      >
+        <KeyRound />
+        账号设置
+      </Button>
       <Button
         variant="ghost"
         type="button"
-        onClick={handleLogout}
+        onClick={() => {
+          onDone();
+          void logout();
+        }}
         className="h-10 w-full justify-start gap-2.5 px-3 text-destructive hover:bg-destructive-soft hover:text-destructive"
       >
         <LogOut />

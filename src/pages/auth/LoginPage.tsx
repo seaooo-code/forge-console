@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, GitCompare, Layers, Undo2 } from "lucide-react";
+import { LogIn } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -11,6 +11,7 @@ import {
   readLastLoginTenant,
   readPendingFeishuLogin,
 } from "@/api/feishu-auth";
+import { Field } from "@/components/common/Field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,66 +25,19 @@ import {
 import { useAuthStore } from "@/store/use-auth-store";
 
 import { fetchSetupRequired, setupStatusQueryKey } from "./api";
+import { AuthCard } from "./components/AuthCard";
 import { FeishuRedirectNotice } from "./components/FeishuRedirectNotice";
 
 type LoginPageProps = {
   redirectPath: string;
 };
 
-const highlights = [
-  { icon: Layers, text: "按模块和环境查看线上是哪个构建，全量与灰度一起看" },
-  { icon: GitCompare, text: "发布前对比与当前全量的提交差异" },
-  { icon: Undo2, text: "出问题时直接回退到更早的构建" },
-];
-
 export function LoginPage({ redirectPath }: LoginPageProps) {
   return (
-    <main className="flex min-h-screen bg-shell p-2 text-foreground">
-      <div className="grid w-full flex-1 overflow-hidden rounded-2xl bg-background shadow-edge lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.8fr)]">
-        <section className="flex min-w-0 flex-col px-8 py-8 sm:px-12 lg:py-10">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground text-xs">
-              F
-            </span>
-            <span className="font-semibold text-sm">Forge</span>
-          </div>
-
-          <div className="my-auto max-w-xl py-12">
-            <h1 className="m-0 font-semibold text-4xl leading-tight tracking-tight">
-              构建、灰度发布和回退
-              <br />
-              RN 业务包
-            </h1>
-            <ul className="m-0 mt-8 flex list-none flex-col gap-3.5 p-0">
-              {highlights.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-center gap-3 text-muted-foreground text-sm">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-                    <Icon className="size-3.5" />
-                  </span>
-                  {text}
-                </li>
-              ))}
-            </ul>
-
-            <RoutePreview />
-          </div>
-        </section>
-
-        <section className="flex items-center justify-center bg-shell/60 px-8 py-12 lg:bg-transparent">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-8 shadow-raise">
-            <h2 className="m-0 font-semibold text-xl tracking-tight">登录</h2>
-            <p className="m-0 mt-2 text-muted-foreground text-sm leading-relaxed">
-              使用本地账号登录；租户配置飞书后，也可以继续使用飞书授权。
-            </p>
-            <LoginAction redirectPath={redirectPath} />
-            <PendingLoginNotice />
-            <p className="m-0 mt-4 text-faint text-xs leading-relaxed">
-              登录后没有需要的权限，请联系平台管理员在应用成员里添加你。
-            </p>
-          </div>
-        </section>
-      </div>
-    </main>
+    <AuthCard title="登录 Forge">
+      <LoginAction redirectPath={redirectPath} />
+      <PendingLoginNotice />
+    </AuthCard>
   );
 }
 
@@ -111,58 +65,64 @@ function LoginAction({ redirectPath }: { redirectPath: string }) {
 
   if (error) {
     return (
-      <div className="mt-7 flex flex-col gap-3">
-        <Alert variant="danger" className="rounded-xl px-4 py-3">
-          读取登录租户失败：{error.message}
-        </Alert>
-        <Button className="w-full" variant="outline" type="button" onClick={() => void refetch()}>
-          重试
-        </Button>
-      </div>
+      <Alert
+        action={
+          <Button onClick={() => void refetch()} type="button" variant="outline">
+            重试
+          </Button>
+        }
+        variant="danger"
+      >
+        登录方式加载失败：{error.message}
+      </Alert>
     );
   }
-  if (tenants && tenants.length === 0) {
+  if (isPending) {
+    return <div className="h-52 animate-pulse rounded-xl bg-card" />;
+  }
+  if (!tenants.length) {
     return <NoTenantNotice />;
   }
 
   return (
-    <div className="mt-7 flex flex-col gap-3">
-      {tenants && tenants.length > 1 ? (
-        <Select value={selectedTenantId} onValueChange={setPickedTenantId}>
-          <SelectTrigger aria-label="选择租户" className="h-11 w-full rounded-xl px-4">
-            <SelectValue placeholder="选择租户" />
-          </SelectTrigger>
-          <SelectContent>
-            {tenants.map((tenant) => (
-              <SelectItem key={tenant.id} value={tenant.id}>
-                {tenant.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <div className="space-y-5">
+      {tenants.length > 1 ? (
+        <Field htmlFor="login-tenant" label="租户">
+          <Select onValueChange={setPickedTenantId} value={selectedTenantId}>
+            <SelectTrigger className="w-full" id="login-tenant">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {tenants.map((tenant) => (
+                <SelectItem key={tenant.id} value={tenant.id}>
+                  {tenant.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
+      {feishuEnabled ? (
+        <Button
+          className="w-full"
+          onClick={() => beginFeishuAuthorization(redirectPath, selectedTenantId)}
+          size="lg"
+          type="button"
+          variant={localEnabled ? "outline" : "default"}
+        >
+          <LogIn />
+          用飞书账号登录
+        </Button>
+      ) : null}
+      {localEnabled && feishuEnabled ? (
+        <p className="text-center text-muted-foreground text-sm">或者用本地账号</p>
       ) : null}
       {localEnabled ? (
         <LocalLoginForm redirectPath={redirectPath} tenantId={selectedTenantId} />
       ) : null}
-      {localEnabled && feishuEnabled ? (
-        <div className="flex items-center gap-3 py-1 text-faint text-xs">
-          <span className="h-px flex-1 bg-border" />
-          或
-          <span className="h-px flex-1 bg-border" />
-        </div>
-      ) : null}
-      {feishuEnabled ? (
-        <Button
-          className="h-11 w-full justify-between rounded-xl px-4"
-          disabled={isPending || !selectedTenantId}
-          onClick={() => beginFeishuAuthorization(redirectPath, selectedTenantId)}
-          type="button"
-          variant={localEnabled ? "outline" : "default"}
-        >
-          使用飞书账号登录
-          <ArrowRight />
-        </Button>
-      ) : null}
+      {localEnabled || feishuEnabled ? null : (
+        <Alert variant="warning">这个租户还没有配置登录方式，请联系管理员。</Alert>
+      )}
     </div>
   );
 }
@@ -176,7 +136,7 @@ function LocalLoginForm({ redirectPath, tenantId }: { redirectPath: string; tena
   const setSession = useAuthStore((state) => state.setSession);
   const [error, setError] = useState("");
   const {
-    formState: { isSubmitting },
+    formState: { errors, isSubmitting },
     handleSubmit,
     register,
   } = useForm<LocalLoginFormState>({ defaultValues: { password: "", username: "" } });
@@ -192,34 +152,35 @@ function LocalLoginForm({ redirectPath, tenantId }: { redirectPath: string; tena
       setSession(session);
       window.location.assign(redirectPath);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "登录失败，请稍后重试");
+      setError(caught instanceof Error ? caught.message : "没有登录成功，请重试");
     }
   };
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={handleSubmit(onSubmit)}>
+    <form className="space-y-5" noValidate onSubmit={handleSubmit(onSubmit)}>
+      <Field error={errors.username?.message} htmlFor="login-username" label="用户名">
+        <Input
+          aria-invalid={errors.username ? true : undefined}
+          autoCapitalize="none"
+          autoComplete="username"
+          id="login-username"
+          {...register("username", {
+            validate: (value) => Boolean(value.trim()) || "请填写用户名",
+          })}
+        />
+      </Field>
+      <Field error={errors.password?.message} htmlFor="login-password" label="密码">
+        <Input
+          aria-invalid={errors.password ? true : undefined}
+          autoComplete="current-password"
+          id="login-password"
+          type="password"
+          {...register("password", { required: "请填写密码" })}
+        />
+      </Field>
       {error ? <Alert variant="danger">{error}</Alert> : null}
-      <Input
-        autoCapitalize="none"
-        autoComplete="username"
-        placeholder="用户名"
-        required
-        {...register("username")}
-      />
-      <Input
-        autoComplete="current-password"
-        placeholder="密码"
-        required
-        type="password"
-        {...register("password")}
-      />
-      <Button
-        className="h-11 w-full justify-between rounded-xl px-4"
-        loading={isSubmitting}
-        type="submit"
-      >
-        使用本地账号登录
-        <ArrowRight />
+      <Button className="w-full" loading={isSubmitting} size="lg" type="submit">
+        登录
       </Button>
     </form>
   );
@@ -263,58 +224,15 @@ function NoTenantNotice() {
 
   if (setupRequired) {
     return (
-      <div className="mt-7 flex flex-col gap-4">
-        <Alert variant="info" className="rounded-xl px-4 py-3">
-          <div className="font-medium">平台还没有初始化</div>
-          <p className="m-0 mt-0.5 text-sm leading-relaxed">
-            用服务启动日志里的初始化令牌，创建第一个本地管理员。
-          </p>
-        </Alert>
-        <Button
-          className="h-11 w-full justify-between rounded-xl px-4"
-          type="button"
-          onClick={() => window.location.assign("/setup")}
-        >
-          初始化平台
-          <ArrowRight />
+      <>
+        <p className="m-0 text-muted-foreground text-sm">
+          这里还没有初始化过，先创建第一个租户和管理员。
+        </p>
+        <Button asChild className="mt-4 w-full" size="lg">
+          <a href="/setup">初始化平台</a>
         </Button>
-      </div>
+      </>
     );
   }
-  return (
-    <Alert variant="warning" className="mt-7 rounded-xl px-4 py-3">
-      没有可用的身份源，请联系平台管理员。
-    </Alert>
-  );
-}
-
-/** 一格「线上现状」的示意：全量、比例灰度和提测单同时生效。 */
-function RoutePreview() {
-  return (
-    <div aria-hidden="true" className="mt-10 max-w-sm rounded-2xl bg-card p-1.5 shadow-edge">
-      <div className="rounded-xl bg-primary-soft px-3.5 py-3 ring-2 ring-primary ring-inset">
-        <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
-          <i className="size-2 rounded-sm bg-rose-500" />
-          car-home · 生产
-        </div>
-        <div className="mt-2 flex items-baseline gap-2 text-xs">
-          <span className="font-medium text-foreground text-sm tabular-nums">#4201</span>
-          <span className="text-primary-text">全量</span>
-          <span className="ml-auto text-faint">3 天前</span>
-        </div>
-        <div className="my-1.5 flex h-1.5 gap-0.5">
-          <i className="w-4/5 rounded-full bg-primary" />
-          <i className="w-1/5 rounded-full bg-route-percentage" />
-        </div>
-        <div className="flex items-baseline gap-2 text-xs">
-          <span className="font-medium text-foreground text-sm tabular-nums">#4215</span>
-          <span className="text-route-percentage">比例 20%</span>
-        </div>
-        <div className="mt-0.5 flex items-baseline gap-2 text-xs">
-          <span className="font-medium text-foreground text-sm tabular-nums">#4219</span>
-          <span className="text-route-test-plan">提测单 登录改版</span>
-        </div>
-      </div>
-    </div>
-  );
+  return <Alert variant="warning">没有可以登录的租户，请联系管理员。</Alert>;
 }

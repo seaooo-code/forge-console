@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { ErrorMessage, SectionCard } from "@/components/layout";
+import { SectionCard } from "@/components/layout";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EnvironmentName } from "@/pages/environments";
 import { showToast } from "@/store/use-toast-store";
@@ -38,15 +39,19 @@ export function MyTestAccounts() {
       description="加入提测单时会自动用这里的账号，不同环境分开保存。"
       title="我的测试账号"
     >
-      {(error ?? remove.error) ? <ErrorMessage error={(error ?? remove.error) as Error} /> : null}
+      {(error ?? remove.error) ? (
+        <Alert className="mb-3" variant="danger">
+          {(error ?? remove.error)?.message}
+        </Alert>
+      ) : null}
       {accounts?.length === 0 ? (
-        <p className="m-0 text-muted-foreground text-sm">还没有保存测试账号。</p>
+        <p className="m-0 text-muted-foreground text-sm">还没有保存过。</p>
       ) : (
-        <ul className="m-0 grid list-none gap-1 p-0">
+        <ul className="m-0 grid list-none gap-2 p-0">
           {accounts?.map((account) => (
             <li
               key={`${account.environment}-${account.userId}`}
-              className="flex min-h-11 items-center gap-3 text-sm"
+              className="flex items-center gap-3 rounded-xl bg-background py-2 pr-1.5 pl-3.5 text-sm"
             >
               <EnvironmentName
                 className="w-20 shrink-0"
