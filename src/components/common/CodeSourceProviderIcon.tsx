@@ -1,6 +1,7 @@
+import type { APISchemas } from "@/api/client";
 import { cn } from "@/lib/utils";
 
-import type { CodeSourceProvider } from "../types";
+type CodeSourceProvider = APISchemas["CodeSourceConnection"]["provider"];
 
 // lucide-react 1.x 不再提供品牌图标，这里内置 GitHub / GitLab 标志（路径来自 Simple Icons）。
 const providerIconPaths: Record<CodeSourceProvider, string> = {

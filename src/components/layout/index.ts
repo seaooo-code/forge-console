@@ -2,6 +2,7 @@ export { Canvas, SidePanel } from "./Canvas";
 export { DataTable } from "./DataTable";
 export { DetailList, type DetailListItem } from "./DetailList";
 export { EntityCard } from "./EntityCard";
+export { EntityList } from "./EntityList";
 export { FilterBar } from "./FilterBar";
 export { FilterPills } from "./FilterPills";
 export { FormActions, FormLayout } from "./FormLayout";

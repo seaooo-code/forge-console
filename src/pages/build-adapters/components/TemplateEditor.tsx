@@ -1,4 +1,3 @@
-import { Crosshair } from "lucide-react";
 import { useRef } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 
@@ -10,41 +9,33 @@ import { cn } from "@/lib/utils";
 import type { BuildAdapterTemplateError } from "../types";
 import { formatTemplateLocation } from "../utils";
 
-type TemplateEditorProps = {
-  error?: BuildAdapterTemplateError | null;
-  field: UseFormRegisterReturn;
-  minRows?: number;
-  placeholder?: string;
-  readOnly?: boolean;
-  value: string;
-};
-
-/**
- * 等宽多行模板编辑：左侧行号随内容增长（不在编辑框内滚动，行号天然对齐），
- * 出错行在行号上标红，并可一键定位到该行。
- */
+/** 等宽多行编辑框：左边的行号随内容增长，出错的行标红，可以一键跳到那一行。 */
 export function TemplateEditor({
   error,
   field,
+  id,
   minRows = 6,
-  placeholder,
   readOnly = false,
   value,
-}: TemplateEditorProps) {
+}: {
+  error?: BuildAdapterTemplateError | null;
+  field: UseFormRegisterReturn;
+  id: string;
+  minRows?: number;
+  readOnly?: boolean;
+  value: string;
+}) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const lineCount = Math.max(minRows, (value ?? "").split("\n").length);
+  const lineCount = Math.max(minRows, value.split("\n").length);
   const errorLine = error?.line ?? 0;
 
   const focusLine = (line: number) => {
     const textarea = textareaRef.current;
-    if (!textarea || line < 1) {
-      return;
-    }
+    if (!textarea) return;
     const lines = textarea.value.split("\n");
     const start = lines.slice(0, line - 1).reduce((total, item) => total + item.length + 1, 0);
-    const end = start + (lines[line - 1]?.length ?? 0);
     textarea.focus();
-    textarea.setSelectionRange(start, end);
+    textarea.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0));
     textarea.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
@@ -52,65 +43,55 @@ export function TemplateEditor({
     <div className="space-y-2">
       <div
         className={cn(
-          "flex overflow-hidden rounded-md border border-input bg-card",
-          error && "border-destructive/60",
+          "flex overflow-hidden rounded-2xl bg-card font-mono text-base leading-6 focus-within:ring-2 focus-within:ring-ring md:text-sm md:leading-6",
+          error && "ring-1 ring-destructive",
         )}
       >
         <div
           aria-hidden="true"
-          className="shrink-0 select-none bg-surface-2 px-2 py-2 text-right font-mono text-muted-foreground text-xs leading-5"
+          className="shrink-0 select-none py-3 pr-1 pl-3 text-right text-muted-foreground max-md:text-xs max-md:leading-6"
         >
-          {Array.from({ length: lineCount }, (_, index) => {
-            const line = index + 1;
-            return (
-              <div
-                key={line}
-                className={cn(
-                  line === errorLine && "rounded-sm bg-destructive/15 text-destructive",
-                )}
-              >
-                {line}
-              </div>
-            );
-          })}
+          {Array.from({ length: lineCount }, (_, index) => index + 1).map((line) => (
+            <div
+              className={cn(
+                "rounded-sm px-1",
+                line === errorLine && "bg-destructive-soft font-medium text-destructive",
+              )}
+              key={line}
+            >
+              {line}
+            </div>
+          ))}
         </div>
         <Textarea
           {...field}
+          aria-invalid={error ? true : undefined}
+          className="field-sizing-fixed min-h-0 resize-none overflow-x-auto overflow-y-hidden rounded-none bg-transparent px-2 py-3 text-base leading-6 focus-visible:ring-0 aria-invalid:ring-0 md:text-sm md:leading-6"
+          id={id}
+          readOnly={readOnly}
           ref={(element) => {
             field.ref(element);
             textareaRef.current = element;
           }}
-          readOnly={readOnly}
           rows={lineCount}
-          wrap="off"
           spellCheck={false}
-          placeholder={placeholder}
-          aria-invalid={error ? true : undefined}
-          className="field-sizing-fixed min-h-0 resize-none overflow-x-auto overflow-y-hidden rounded-none border-0 font-mono text-xs leading-5 shadow-none focus-visible:ring-0 md:text-xs"
+          wrap="off"
         />
       </div>
       {error ? (
-        <Alert variant="danger" className="items-center">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0 break-all">
-              <span className="font-semibold">
-                {error.source === "save" ? "保存失败" : "预览错误"}：{formatTemplateLocation(error)}
-              </span>
-              <span className="ml-2">{error.message}</span>
-            </span>
-            {error.line > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7"
-                onClick={() => focusLine(error.line)}
-              >
-                <Crosshair className="size-3.5" />
-                定位到第 {error.line} 行
+        <Alert
+          action={
+            error.line > 0 ? (
+              <Button onClick={() => focusLine(error.line)} type="button" variant="outline">
+                跳到第 {error.line} 行
               </Button>
-            ) : null}
-          </div>
+            ) : null
+          }
+          variant="danger"
+        >
+          <span className="[overflow-wrap:anywhere]">
+            {formatTemplateLocation(error)}：{error.message}
+          </span>
         </Alert>
       ) : null}
     </div>

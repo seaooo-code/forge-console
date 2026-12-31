@@ -1,179 +1,112 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Blocks, Plus, RotateCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Plus, Puzzle } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router";
 
-import { EmptyState, ErrorState } from "@/components/common/StateBlock";
-import { DataTable, ListHeader, SummaryStats } from "@/components/layout";
-import { Alert } from "@/components/ui/alert";
+import { StatusChip } from "@/components/common/StatusChip";
+import { EntityCard, EntityList, PageEmptyState, PageFrame } from "@/components/layout";
 import { Button } from "@/components/ui/button";
+import { listHref } from "@/hooks/use-list-params";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
+import { showToast } from "@/store/use-toast-store";
+import { relativeTime } from "@/utils";
 
-import {
-  BuildAdapterAPIError,
-  buildAdaptersQueryKey,
-  buildAdaptersRootQueryKey,
-  fetchBuildAdapters,
-  setBuildAdapterStatus,
-} from "./api/build-adapters-snapshot";
+import { buildAdaptersQueryKey, fetchBuildAdapters } from "./api/build-adapters-snapshot";
+import { BuildAdapterInfoDialog } from "./components/BuildAdapterInfoDialog";
 import { BuildAdapterStatusDialog } from "./components/BuildAdapterStatusDialog";
-import { buildBuildAdaptersColumnDefs } from "./components/BuildAdaptersColumns";
-import { buildAdapterStatusFilterOptions } from "./constants";
-import type { BuildAdapter, BuildAdapterStatusFilter } from "./types";
+import type { BuildAdapter } from "./types";
 
-type BuildAdaptersPageProps = {
-  onCreateBuildAdapter: () => void;
-  onOpenBuildAdapter: (adapterId: string) => void;
-};
-
-export function BuildAdaptersPage({
-  onCreateBuildAdapter,
-  onOpenBuildAdapter,
-}: BuildAdaptersPageProps) {
-  const queryClient = useQueryClient();
+export function BuildAdaptersPage({ isCreating = false }: { isCreating?: boolean }) {
+  const navigate = useNavigate();
   const canManage = usePermission().can("build_adapter:manage");
-  const [statusFilter, setStatusFilter] = useState<BuildAdapterStatusFilter>("");
-  const adaptersQuery = useQuery({
-    placeholderData: keepPreviousData,
-    queryFn: () => fetchBuildAdapters(statusFilter),
-    queryKey: buildAdaptersQueryKey(statusFilter),
+  const query = useQuery({
+    queryFn: () => fetchBuildAdapters(""),
+    queryKey: buildAdaptersQueryKey(""),
   });
-  const [message, setMessage] = useState("");
   const [statusTarget, setStatusTarget] = useState<BuildAdapter | null>(null);
-  const [statusError, setStatusError] = useState("");
-  const [isStatusPending, setIsStatusPending] = useState(false);
-  const columnDefs = useMemo(
-    () =>
-      buildBuildAdaptersColumnDefs({
-        canManage,
-        onOpen: onOpenBuildAdapter,
-        onToggleStatus: (adapter) => {
-          setMessage("");
-          setStatusError("");
-          setStatusTarget(adapter);
-        },
-      }),
-    [canManage, onOpenBuildAdapter],
-  );
-  const adapters = adaptersQuery.data ?? [];
-
-  const handleToggleStatus = async (adapter: BuildAdapter) => {
-    setIsStatusPending(true);
-    setStatusError("");
-    try {
-      const updated = await setBuildAdapterStatus(
-        adapter.id,
-        adapter.status === "active" ? "disable" : "enable",
-      );
-      await queryClient.invalidateQueries({ queryKey: buildAdaptersRootQueryKey });
-      setMessage(`适配器「${updated.name}」已${updated.status === "active" ? "启用" : "停用"}。`);
-      setStatusTarget(null);
-    } catch (error) {
-      setStatusError(error instanceof Error ? error.message : "操作失败，请稍后重试");
-    } finally {
-      setIsStatusPending(false);
-    }
-  };
 
   return (
     <>
-      <div className="flex flex-col gap-5">
-        <ListHeader
-          title="构建适配器"
-          summary={
-            <SummaryStats
-              activeId={statusFilter}
-              items={buildAdapterStatusFilterOptions.map((option) => ({
-                id: option.value,
-                label: option.label,
-                tone: option.value === "active" ? ("success" as const) : undefined,
-                value: option.value === statusFilter ? adapters.length : "",
-              }))}
-              onSelect={(value) => setStatusFilter(value as BuildAdapterStatusFilter)}
+      <PageFrame
+        actions={
+          canManage ? (
+            <Button onClick={() => navigate("/build-adapters/new")} size="lg" type="button">
+              <Plus />
+              新建适配器
+            </Button>
+          ) : null
+        }
+        parent={{ href: "/settings", label: "设置" }}
+        summary="写好一份构建步骤，多个模块共用，仓库里不用再放 Dockerfile"
+        title="构建适配器"
+      >
+        <EntityList
+          empty={
+            <PageEmptyState
+              description="新建一个，模块就可以选用它来构建。"
+              icon={Puzzle}
+              title="还没有适配器"
             />
           }
-          actions={
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                aria-label="刷新构建适配器"
-                disabled={adaptersQuery.isFetching}
-                onClick={() => void adaptersQuery.refetch()}
-              >
-                <RotateCw className={cn(adaptersQuery.isFetching && "animate-spin")} />
-              </Button>
-              <Button type="button" disabled={!canManage} onClick={onCreateBuildAdapter}>
-                <Plus />
-                新建适配器
-              </Button>
-            </>
-          }
-        />
-        <p className="-mt-2 m-0 max-w-3xl text-muted-foreground text-sm">
-          平台维护的可复用构建配方：Dockerfile
-          模板、辅助文件和参数定义。模块选用适配器后，仓库里不用再放 Dockerfile。
-        </p>
-
-        {!canManage ? (
-          <Alert variant="info">
-            当前账号只能查看和选用构建适配器，新建、编辑、停用和启用需要平台管理员权限。
-          </Alert>
-        ) : null}
-        {message ? <Alert variant="success">{message}</Alert> : null}
-
-        {adaptersQuery.isError && !adaptersQuery.data ? (
-          <ErrorState
-            title="构建适配器读取失败"
-            message={
-              adaptersQuery.error instanceof BuildAdapterAPIError &&
-              adaptersQuery.error.status === 403
-                ? "当前账号无权查看构建适配器，需要平台管理员，或任一应用的 Owner。"
-                : adaptersQuery.error instanceof Error
-                  ? adaptersQuery.error.message
-                  : "请稍后重试"
-            }
-            onRetry={() => void adaptersQuery.refetch()}
-          />
-        ) : adaptersQuery.isPending ? (
-          <div className="h-96 animate-pulse rounded-xl bg-muted" />
-        ) : (
-          <DataTable
-            rows={adapters}
-            columnDefs={columnDefs}
-            getRowId={({ data }) => data.id}
-            rowActionSelector=".build-adapter-row-actions"
-            onRowClicked={(event) => {
-              if (event.data) {
-                onOpenBuildAdapter(event.data.id);
-              }
-            }}
-            emptyState={
-              <EmptyState
-                icon={Blocks}
-                title={statusFilter ? "没有符合条件的适配器" : "暂无构建适配器"}
-                description={
-                  canManage ? "新建一个适配器，模块即可选用它来构建" : "等待平台管理员创建适配器"
+          errorTitle="适配器加载失败"
+          items={query.data}
+          query={query}
+        >
+          {(adapter) => {
+            const isActive = adapter.status === "active";
+            return (
+              <EntityCard
+                actions={
+                  canManage ? (
+                    <Button
+                      onClick={() => setStatusTarget(adapter)}
+                      type="button"
+                      variant="outline"
+                    >
+                      {isActive ? "停用" : "启用"}
+                    </Button>
+                  ) : null
                 }
+                href={`/build-adapters/${encodeURIComponent(adapter.id)}`}
+                icon={Puzzle}
+                key={adapter.id}
+                meta={[
+                  { label: "版本", value: `第 ${adapter.version} 版` },
+                  {
+                    label: "使用它的模块",
+                    value: adapter.moduleCount ? `${adapter.moduleCount} 个` : "没有",
+                  },
+                  {
+                    label: "更新",
+                    value: [adapter.updatedBy?.name, relativeTime(adapter.updatedAt)]
+                      .filter(Boolean)
+                      .join("，"),
+                  },
+                ]}
+                status={
+                  <StatusChip className="bg-background" kind={isActive ? "ok" : "canceled"}>
+                    {isActive ? "已启用" : "已停用"}
+                  </StatusChip>
+                }
+                sub={adapter.description || "没有说明"}
+                title={adapter.name}
               />
-            }
-          />
-        )}
-      </div>
-
-      <BuildAdapterStatusDialog
-        adapter={statusTarget}
-        error={statusError}
-        isPending={isStatusPending}
-        onCancel={() => {
-          if (!isStatusPending) {
-            setStatusTarget(null);
-            setStatusError("");
-          }
-        }}
-        onConfirm={(adapter) => void handleToggleStatus(adapter)}
-      />
+            );
+          }}
+        </EntityList>
+      </PageFrame>
+      {isCreating ? (
+        <BuildAdapterInfoDialog
+          onClose={() => navigate(listHref("/build-adapters"), { replace: true })}
+          onSaved={(adapter) => {
+            showToast(`${adapter.name} 已创建，接着改构建步骤`);
+            navigate(`/build-adapters/${encodeURIComponent(adapter.id)}`, { replace: true });
+          }}
+        />
+      ) : null}
+      {statusTarget ? (
+        <BuildAdapterStatusDialog adapter={statusTarget} onClose={() => setStatusTarget(null)} />
+      ) : null}
     </>
   );
 }

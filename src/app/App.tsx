@@ -29,8 +29,8 @@ const BuildAdaptersPage = lazy(async () => ({
   default: (await import("@/pages/build-adapters")).BuildAdaptersPage,
 }));
 
-const BuildAdapterEditPage = lazy(async () => ({
-  default: (await import("@/pages/build-adapters")).BuildAdapterEditPage,
+const BuildAdapterDetailPage = lazy(async () => ({
+  default: (await import("@/pages/build-adapters")).BuildAdapterDetailPage,
 }));
 
 const BuildDetailPage = lazy(async () => ({
@@ -200,9 +200,9 @@ function ConsoleRoutes() {
         <Route path="deployments/:releaseId" element={<DeploymentDetailRedirect />} />
         <Route path="settings" element={<SettingsRoute />} />
         <Route path="code-sources" element={<CodeSourcesPage />} />
-        <Route path="build-adapters" element={<BuildAdaptersRoute />} />
-        <Route path="build-adapters/new" element={<BuildAdapterCreateRoute />} />
-        <Route path="build-adapters/:adapterId" element={<BuildAdapterEditRoute />} />
+        <Route path="build-adapters" element={<BuildAdaptersPage />} />
+        <Route path="build-adapters/new" element={<BuildAdaptersPage isCreating />} />
+        <Route path="build-adapters/:adapterId" element={<BuildAdapterDetailRoute />} />
         <Route path="storage" element={<StorageRoute />} />
         <Route path="storage/new" element={<StorageRoute />} />
         <Route path="storage/:storageId/edit" element={<StorageRoute />} />
@@ -255,47 +255,9 @@ function ApplicationDetailRoute() {
   );
 }
 
-function BuildAdaptersRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <BuildAdaptersPage
-      onCreateBuildAdapter={() => navigate("/build-adapters/new")}
-      onOpenBuildAdapter={(adapterId: string) =>
-        navigate(`/build-adapters/${encodeURIComponent(adapterId)}`)
-      }
-    />
-  );
-}
-
-function BuildAdapterCreateRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <BuildAdapterEditPage
-      onBack={() => navigate("/build-adapters")}
-      onCreated={(adapterId: string) =>
-        navigate(`/build-adapters/${encodeURIComponent(adapterId)}`, { replace: true })
-      }
-    />
-  );
-}
-
-function BuildAdapterEditRoute() {
-  const navigate = useNavigate();
-  const { adapterId } = useParams<{ adapterId: string }>();
-
-  if (!adapterId) {
-    return <Navigate to="/build-adapters" replace />;
-  }
-
-  return (
-    <BuildAdapterEditPage
-      key={adapterId}
-      adapterId={adapterId}
-      onBack={() => navigate("/build-adapters")}
-    />
-  );
+function BuildAdapterDetailRoute() {
+  const { adapterId = "" } = useParams<{ adapterId: string }>();
+  return <BuildAdapterDetailPage key={adapterId} adapterId={adapterId} />;
 }
 
 function ModuleDetailRoute() {

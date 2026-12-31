@@ -3,15 +3,14 @@ import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 
 import { buildAdapterDetailQueryKey, fetchBuildAdapter } from "@/api/build-adapters";
+import { CodeSourceProviderIcon } from "@/components/common/CodeSourceProviderIcon";
 import { KeyValues, RecordRow, RecordTile, SectionCard } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { BuildStatusBadge } from "@/pages/builds";
 import type { BuildRunRecord } from "@/types/builds";
 import { relativeTime } from "@/utils";
-
 import { buildModeLabels } from "../constants";
 import type { ModuleRecord } from "../types";
-import { CodeSourceProviderIcon } from "./CodeSourceProviderIcon";
 import { ModuleDependencyCard } from "./ModuleDependencyCard";
 
 const linkClass =

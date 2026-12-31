@@ -1,14 +1,16 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { GitBranch, Plus, RotateCw } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink, GitBranch, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
-
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { ErrorState } from "@/components/common/StateBlock";
-import { ListHeader, SummaryStats } from "@/components/layout";
+import { fetchAllModulesSnapshot, modulesAllQueryKey } from "@/api/modules";
+import { CodeSourceProviderIcon } from "@/components/common/CodeSourceProviderIcon";
+import { DeleteDialog } from "@/components/common/DeleteDialog";
+import { StatusChip } from "@/components/common/StatusChip";
+import { EntityCard, EntityList, PageEmptyState, PageFrame } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { usePermission } from "@/hooks/use-permission";
+import { showToast } from "@/store/use-toast-store";
+import { formatTime, relativeTime } from "@/utils";
 
 import {
   CodeSourceAPIError,
@@ -23,411 +25,347 @@ import {
   updateCodeSourceConnection,
   verifyCodeSourceConnection,
 } from "./api/code-sources-snapshot";
-import { CodeSourceConnectionRow } from "./components/CodeSourceConnectionRow";
-import { GitHubAppCard } from "./components/GitHubAppCard";
 import { GitLabConnectionDialog } from "./components/GitLabConnectionDialog";
-import { credentialExpiryWarningDays } from "./constants";
-import type {
-  CodeSourceApp,
-  CodeSourceConnection,
-  CodeSourceConnectionAction,
-  GitLabConnectionFormValues,
-} from "./types";
+import { providerLabel } from "./constants";
+import type { CodeSourceConnection } from "./types";
 import {
   buildGitLabCreatePayload,
   buildGitLabUpdatePayload,
   getCredentialExpiryLevel,
 } from "./utils";
 
+type OpenDialog = { connection?: CodeSourceConnection; kind: "delete" | "form" | "status" } | null;
+
 export function CodeSourcesPage() {
   const queryClient = useQueryClient();
   const canManage = usePermission().can("code_source:manage");
-  const appsQuery = useQuery({
-    queryFn: fetchCodeSourcesSnapshot,
-    queryKey: codeSourcesSnapshotQueryKey,
-  });
   const connectionsQuery = useQuery({
     queryFn: fetchCodeSourceConnections,
     queryKey: codeSourceConnectionsQueryKey,
   });
-  const [message, setMessage] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
-  const [isOpeningGitHub, setIsOpeningGitHub] = useState(false);
-  const [dialogConnection, setDialogConnection] = useState<CodeSourceConnection | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [dialogError, setDialogError] = useState("");
-  const [pending, setPending] = useState<{ action: CodeSourceConnectionAction; id: string } | null>(
-    null,
-  );
-  const [disableTarget, setDisableTarget] = useState<CodeSourceConnection | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<CodeSourceConnection | null>(null);
-  const [deleteError, setDeleteError] = useState("");
-
-  const connections = connectionsQuery.data ?? [];
-  const expiringConnections = connections.filter(
-    (connection) =>
-      connection.status === "active" &&
-      getCredentialExpiryLevel(connection.credentialExpiresAt) !== "none",
-  );
-
-  const clearFeedback = () => {
-    setMessage("");
-    setErrorMessage("");
-  };
-
-  const refreshAll = () =>
+  const { data: sources } = useQuery({
+    queryFn: fetchCodeSourcesSnapshot,
+    queryKey: codeSourcesSnapshotQueryKey,
+  });
+  // 只用来数每个代码源有几个模块在用；读不到时不显示。
+  const { data: moduleSnapshot } = useQuery({
+    queryFn: () => fetchAllModulesSnapshot(),
+    queryKey: modulesAllQueryKey(),
+    retry: false,
+  });
+  const [dialog, setDialog] = useState<OpenDialog>(null);
+  const githubApp = sources?.apps.find((app) => app.provider === "github");
+  const connections = connectionsQuery.data;
+  const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: codeSourceConnectionsQueryKey }),
       queryClient.invalidateQueries({ queryKey: codeSourcesSnapshotQueryKey }),
     ]);
+  const countModules = (connection: CodeSourceConnection) =>
+    moduleSnapshot?.modules.filter((module) => module.codeSourceConnectionId === connection.id)
+      .length;
 
-  const openGitHubManifest = async () => {
-    const manifest = await fetchGitHubAppManifest();
-    submitGitHubAppManifest(manifest.actionUrl, manifest.manifest);
-  };
+  const verify = useMutation({
+    mutationFn: (connection: CodeSourceConnection) => verifyCodeSourceConnection(connection.id),
+    onSuccess: async (connection) => {
+      await refresh();
+      showToast(`${connection.name} 连接正常`);
+    },
+  });
+  // 成功后浏览器会离开这个页面，所以只需要处理失败。
+  const openGitHub = useMutation({ mutationFn: () => goToGitHub(githubApp?.configurationStatus) });
+  const actionError = verify.error ?? openGitHub.error;
 
-  const handleInstallGitHub = async (app: CodeSourceApp) => {
-    setIsOpeningGitHub(true);
-    clearFeedback();
-    try {
-      if (app.configurationStatus === "notConfigured") {
-        await openGitHubManifest();
-        return;
-      }
-      const installURL = await fetchGitHubInstallURL();
-      window.location.assign(installURL.url);
-    } catch (error) {
-      // App 配置被清空时安装地址返回 503，回退到创建 App 流程。
-      if (
-        error instanceof CodeSourceAPIError &&
-        error.status === 503 &&
-        error.payload?.error === "code source auth not configured"
-      ) {
-        try {
-          await openGitHubManifest();
-          return;
-        } catch (manifestError) {
-          setErrorMessage(
-            manifestError instanceof Error
-              ? manifestError.message
-              : "创建 GitHub App 失败，请稍后重试",
-          );
-          setIsOpeningGitHub(false);
-          return;
-        }
-      }
-      setErrorMessage(error instanceof Error ? error.message : "获取安装地址失败，请稍后重试");
-      setIsOpeningGitHub(false);
-    }
-  };
-
-  const openDialog = (connection: CodeSourceConnection | null) => {
-    clearFeedback();
-    setDialogError("");
-    setDialogConnection(connection);
-    setIsDialogOpen(true);
-  };
-
-  const handleDialogSubmit = async (values: GitLabConnectionFormValues) => {
-    setDialogError("");
-    try {
-      if (dialogConnection) {
-        const payload = buildGitLabUpdatePayload(values, dialogConnection);
-        if (Object.keys(payload).length > 0) {
-          const updated = await updateCodeSourceConnection(dialogConnection.id, payload);
-          setMessage(`连接「${updated.name}」已更新。`);
-        }
-      } else {
-        const created = await createCodeSourceConnection(buildGitLabCreatePayload(values));
-        setMessage(
-          `GitLab 连接「${created.name}」已创建并校验通过${created.externalAccount ? `，令牌所属账号 ${created.externalAccount}` : ""}。`,
-        );
-      }
-      await refreshAll();
-      setIsDialogOpen(false);
-    } catch (error) {
-      setDialogError(error instanceof Error ? error.message : "保存连接失败，请稍后重试");
-    }
-  };
-
-  const runConnectionAction = async (
-    connection: CodeSourceConnection,
-    action: CodeSourceConnectionAction,
-    request: () => Promise<string>,
-  ) => {
-    setPending({ action, id: connection.id });
-    clearFeedback();
-    try {
-      setMessage(await request());
-      await refreshAll();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "操作失败，请稍后重试");
-    } finally {
-      setPending(null);
-    }
-  };
-
-  const handleVerify = (connection: CodeSourceConnection) =>
-    void runConnectionAction(connection, "verify", async () => {
-      const verified = await verifyCodeSourceConnection(connection.id);
-      return `连接「${verified.name}」校验通过。`;
-    });
-
-  const handleToggleStatus = (connection: CodeSourceConnection) => {
-    if (connection.status === "active") {
-      setDisableTarget(connection);
-      return;
-    }
-    applyStatus(connection);
-  };
-
-  const applyStatus = (connection: CodeSourceConnection) => {
-    const nextStatus = connection.status === "active" ? "disabled" : "active";
-    void runConnectionAction(connection, "status", async () => {
-      const updated = await updateCodeSourceConnection(connection.id, { status: nextStatus });
-      return `连接「${updated.name}」已${nextStatus === "active" ? "启用" : "停用"}。`;
-    });
-  };
-
-  const handleDelete = async () => {
-    if (!deleteTarget) {
-      return;
-    }
-    setPending({ action: "delete", id: deleteTarget.id });
-    setDeleteError("");
-    try {
-      await deleteCodeSourceConnection(deleteTarget.id);
-      await refreshAll();
-      setMessage(`连接「${deleteTarget.name}」已删除。`);
-      setDeleteTarget(null);
-    } catch (error) {
-      setDeleteError(
-        error instanceof CodeSourceAPIError && error.status === 409
-          ? "仍有模块使用该连接，无法删除。请先调整这些模块的代码源，或改为停用该连接。"
-          : error instanceof Error
-            ? error.message
-            : "删除连接失败，请稍后重试",
-      );
-    } finally {
-      setPending(null);
-    }
-  };
-
-  const isDeleting = pending?.action === "delete";
-  const githubApp = appsQuery.data?.apps.find((app) => app.provider === "github");
+  const githubButton = canManage ? (
+    <Button
+      disabled={!githubApp}
+      loading={openGitHub.isPending}
+      onClick={() => {
+        verify.reset();
+        openGitHub.mutate();
+      }}
+      size="lg"
+      type="button"
+    >
+      <ExternalLink />
+      {githubApp?.configurationStatus === "notConfigured"
+        ? "创建 GitHub App"
+        : githubApp?.connectionCount
+          ? "装到其他 GitHub 账号"
+          : "安装 GitHub App"}
+    </Button>
+  ) : null;
 
   return (
     <>
-      <div className="flex flex-col gap-6">
-        <ListHeader
-          title="代码源"
-          summary={
-            <SummaryStats
-              items={[
-                {
-                  id: "total",
-                  label: "个连接",
-                  value: connectionsQuery.data ? connectionsQuery.data.length : "-",
-                },
-                {
-                  id: "active",
-                  label: "个启用中",
-                  tone: "success",
-                  value: connectionsQuery.data
-                    ? connectionsQuery.data.filter((item) => item.status === "active").length
-                    : "-",
-                },
-              ]}
-            />
-          }
-          actions={
+      <PageFrame
+        actions={
+          canManage ? (
             <>
               <Button
+                onClick={() => setDialog({ kind: "form" })}
+                size="lg"
                 type="button"
                 variant="outline"
-                size="icon"
-                aria-label="刷新代码源"
-                onClick={() => {
-                  void appsQuery.refetch();
-                  void connectionsQuery.refetch();
-                }}
               >
-                <RotateCw />
-              </Button>
-              <Button type="button" disabled={!canManage} onClick={() => openDialog(null)}>
                 <Plus />
-                新建 GitLab 连接
+                连接 GitLab
               </Button>
+              {githubButton}
             </>
-          }
-        />
-        <p className="-mt-2 m-0 text-muted-foreground text-sm">
-          模块通过这里的连接选择仓库并拉取代码。
-        </p>
-
-        {!canManage ? (
-          <Alert variant="info">
-            当前账号只能查看和使用代码源连接，创建、编辑、停用和删除需要平台管理员权限。
-          </Alert>
-        ) : null}
-        {message ? <Alert variant="info">{message}</Alert> : null}
-        {errorMessage ? <Alert variant="danger">{errorMessage}</Alert> : null}
-        {expiringConnections.length > 0 ? (
-          <Alert variant="warning">
-            以下连接的凭证已过期或将在 {credentialExpiryWarningDays} 天内过期，请及时更换：
-            {expiringConnections.map((connection) => connection.name).join("、")}
-          </Alert>
-        ) : null}
-
-        {githubApp ? (
-          <GitHubAppCard
-            app={githubApp}
-            canManage={canManage}
-            isOpening={isOpeningGitHub}
-            onInstall={(app) => void handleInstallGitHub(app)}
-          />
-        ) : appsQuery.isError ? (
-          <ErrorState
-            title="GitHub App 状态读取失败"
-            message={appsQuery.error instanceof Error ? appsQuery.error.message : "请稍后重试"}
-            onRetry={() => void appsQuery.refetch()}
-          />
-        ) : appsQuery.isPending ? (
-          <Card className="h-24 animate-pulse rounded-xl bg-card" />
-        ) : null}
-
-        <section className="overflow-hidden rounded-xl bg-card shadow-edge">
-          <div className="flex items-center gap-2 px-4 py-3">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <GitBranch className="size-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-semibold text-foreground text-sm">代码源连接</h2>
-              <p className="text-muted-foreground text-xs">
-                {connectionsQuery.data ? `共 ${connections.length} 条连接` : "GitHub 与 GitLab"}
-              </p>
-            </div>
-          </div>
-
-          {connectionsQuery.isError && !connectionsQuery.data ? (
-            <div className="p-4">
-              <ErrorState
-                title="代码源连接读取失败"
-                message={
-                  connectionsQuery.error instanceof Error
-                    ? connectionsQuery.error.message
-                    : "请稍后重试"
-                }
-                onRetry={() => void connectionsQuery.refetch()}
-              />
-            </div>
-          ) : connectionsQuery.isPending ? (
-            <div className="space-y-3 p-4">
-              {["first", "second"].map((item) => (
-                <div key={item} className="h-14 animate-pulse rounded-md bg-muted" />
-              ))}
-            </div>
-          ) : connections.length === 0 ? (
-            <div className="px-4 py-12 text-center">
-              <div className="mx-auto flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                <GitBranch className="size-5" />
-              </div>
-              <div className="mt-3 font-medium text-foreground text-sm">暂无代码源连接</div>
-              <p className="mt-1 text-muted-foreground text-xs">
-                安装 GitHub App 或新建 GitLab 连接后，连接会显示在这里
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1 p-1">
-              {connections.map((connection) => (
-                <CodeSourceConnectionRow
-                  key={connection.id}
-                  canManage={canManage}
-                  connection={connection}
-                  pendingAction={pending?.id === connection.id ? pending.action : undefined}
-                  onDelete={(target) => {
-                    clearFeedback();
-                    setDeleteError("");
-                    setDeleteTarget(target);
-                  }}
-                  onEdit={openDialog}
-                  onToggleStatus={handleToggleStatus}
-                  onVerify={handleVerify}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-
-      <GitLabConnectionDialog
-        connection={dialogConnection}
-        isOpen={isDialogOpen}
-        submitError={dialogError}
-        onClose={() => setIsDialogOpen(false)}
-        onSubmit={handleDialogSubmit}
-      />
-
-      <ConfirmDialog
-        isOpen={disableTarget !== null}
-        title="停用代码源连接"
-        description={
-          disableTarget
-            ? `停用「${disableTarget.name}」后，使用它的模块无法再拉取代码和触发构建，之后可以重新启用。`
-            : ""
+          ) : null
         }
-        confirmLabel="停用连接"
-        tone="danger"
-        onCancel={() => setDisableTarget(null)}
-        onConfirm={() => {
-          if (disableTarget) {
-            applyStatus(disableTarget);
-          }
-          setDisableTarget(null);
-        }}
-      />
-      <ConfirmDialog
-        isOpen={deleteTarget !== null}
-        isPending={isDeleting}
-        title="删除代码源连接"
-        description={
-          deleteTarget
-            ? deleteTarget.provider === "github"
-              ? `确认删除「${deleteTarget.name}」？GitHub 侧的 App 安装不会被移除，如需彻底解除请到 GitHub 设置中卸载。`
-              : `确认删除「${deleteTarget.name}」？删除后无法恢复；仍有模块使用该连接时不能删除。`
-            : ""
-        }
-        confirmLabel="删除连接"
-        tone="danger"
-        onCancel={() => {
-          if (!isDeleting) {
-            setDeleteTarget(null);
-            setDeleteError("");
-          }
-        }}
-        onConfirm={() => void handleDelete()}
+        parent={{ href: "/settings", label: "设置" }}
+        summary="Forge 从这里拉取代码"
+        title="代码源"
       >
-        {deleteError ? (
-          <Alert variant="danger" className="px-3 py-2">
-            {deleteError}
+        {actionError ? (
+          <Alert className="mb-3" variant="danger">
+            {actionError.message}
           </Alert>
         ) : null}
-      </ConfirmDialog>
+        {connections?.map((connection) => {
+          const level = getCredentialExpiryLevel(connection.credentialExpiresAt);
+          if (connection.status !== "active" || level === "none") return null;
+          return (
+            <Alert
+              action={
+                canManage && connection.provider === "gitlab" ? (
+                  <Button
+                    onClick={() => setDialog({ connection, kind: "form" })}
+                    type="button"
+                    variant="outline"
+                  >
+                    更换令牌
+                  </Button>
+                ) : null
+              }
+              className="mb-3"
+              key={connection.id}
+              variant={level === "expired" ? "danger" : "warning"}
+            >
+              {level === "expired"
+                ? `${connection.name} 的令牌已经到期，用它的模块现在不能构建。`
+                : `${connection.name} 的令牌${relativeTime(connection.credentialExpiresAt ?? "")}到期，到期后用它的模块不能构建。`}
+            </Alert>
+          );
+        })}
+        <EntityList
+          empty={
+            <PageEmptyState
+              description="先连接 GitHub 或 GitLab，才能登记模块。"
+              icon={GitBranch}
+              title="还没有代码源"
+            />
+          }
+          errorTitle="代码源加载失败"
+          items={connections}
+          query={connectionsQuery}
+        >
+          {(connection) => {
+            const isActive = connection.status === "active";
+            const moduleCount = countModules(connection);
+            return (
+              <EntityCard
+                actions={
+                  canManage ? (
+                    <>
+                      <Button
+                        loading={verify.isPending && verify.variables.id === connection.id}
+                        onClick={() => {
+                          openGitHub.reset();
+                          verify.mutate(connection);
+                        }}
+                        type="button"
+                        variant="outline"
+                      >
+                        <RefreshCw />
+                        测试连接
+                      </Button>
+                      <Button
+                        onClick={() => setDialog({ connection, kind: "status" })}
+                        type="button"
+                        variant="outline"
+                      >
+                        {isActive ? "停用" : "启用"}
+                      </Button>
+                      {connection.provider === "gitlab" ? (
+                        <Button
+                          aria-label={`编辑 ${connection.name}`}
+                          onClick={() => setDialog({ connection, kind: "form" })}
+                          size="icon"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Pencil />
+                        </Button>
+                      ) : null}
+                      <Button
+                        aria-label={`删除 ${connection.name}`}
+                        onClick={() => setDialog({ connection, kind: "delete" })}
+                        size="icon"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Trash2 />
+                      </Button>
+                    </>
+                  ) : null
+                }
+                icon={
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-background">
+                    <CodeSourceProviderIcon className="size-5" provider={connection.provider} />
+                  </span>
+                }
+                key={connection.id}
+                meta={[
+                  { label: "地址", value: connection.webBaseUrl },
+                  {
+                    label: "令牌到期",
+                    value: connection.credentialExpiresAt
+                      ? formatTime(connection.credentialExpiresAt)
+                      : "不会到期",
+                  },
+                  {
+                    label: "上次测试",
+                    value: relativeTime(connection.lastVerifiedAt ?? "") || "还没有测试过",
+                  },
+                  moduleCount !== undefined && {
+                    label: "使用它的模块",
+                    value: moduleCount ? `${moduleCount} 个` : "没有",
+                  },
+                ]}
+                status={
+                  <StatusChip className="bg-background" kind={isActive ? "ok" : "canceled"}>
+                    {isActive ? "已启用" : "已停用"}
+                  </StatusChip>
+                }
+                sub={
+                  connection.externalAccount
+                    ? `${providerLabel[connection.provider]}，账号 ${connection.externalAccount}`
+                    : providerLabel[connection.provider]
+                }
+                title={connection.name}
+              />
+            );
+          }}
+        </EntityList>
+      </PageFrame>
+
+      {dialog?.kind === "form" ? (
+        <GitLabConnectionDialog
+          connection={dialog.connection}
+          onClose={() => setDialog(null)}
+          onSubmit={async (values) => {
+            if (dialog.connection) {
+              const payload = buildGitLabUpdatePayload(values, dialog.connection);
+              if (Object.keys(payload).length) {
+                await updateCodeSourceConnection(dialog.connection.id, payload);
+              }
+            } else {
+              await createCodeSourceConnection(buildGitLabCreatePayload(values));
+            }
+            await refresh();
+            setDialog(null);
+            showToast(dialog.connection ? "已保存" : `${values.name.trim()} 已连接`);
+          }}
+        />
+      ) : null}
+      {dialog?.kind === "status" && dialog.connection ? (
+        <ConnectionStatusDialog
+          connection={dialog.connection}
+          moduleCount={countModules(dialog.connection)}
+          onClose={() => setDialog(null)}
+          refresh={refresh}
+        />
+      ) : null}
+      {dialog?.kind === "delete" && dialog.connection ? (
+        <DeleteDialog
+          blockedReason={
+            countModules(dialog.connection)
+              ? `还有 ${countModules(dialog.connection)} 个模块在用。要先把这些模块换到别的代码源，或者只停用它。`
+              : undefined
+          }
+          description={
+            dialog.connection.provider === "github"
+              ? "GitHub 上的 App 不会一起卸载，要到 GitHub 设置里自己卸载。"
+              : "删除后不能恢复，需要时要重新连接。"
+          }
+          name={dialog.connection.name}
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            const { id = "", name } = dialog.connection ?? {};
+            await deleteCodeSourceConnection(id);
+            await refresh();
+            setDialog(null);
+            showToast(`${name} 已删除`);
+          }}
+        />
+      ) : null}
     </>
   );
 }
 
-function submitGitHubAppManifest(actionURL: string, manifest: string) {
-  const form = document.createElement("form");
-  form.action = actionURL;
-  form.method = "post";
+function ConnectionStatusDialog({
+  connection,
+  moduleCount,
+  onClose,
+  refresh,
+}: {
+  connection: CodeSourceConnection;
+  moduleCount: number | undefined;
+  onClose: () => void;
+  refresh: () => Promise<unknown>;
+}) {
+  const isActive = connection.status === "active";
+  return (
+    <DeleteDialog
+      confirmLabel={isActive ? "停用" : "启用"}
+      description={
+        isActive
+          ? `使用它的${moduleCount ? ` ${moduleCount} 个` : ""}模块会不能构建，线上的版本不受影响。`
+          : "使用它的模块可以重新构建。"
+      }
+      name={connection.name}
+      onClose={onClose}
+      onConfirm={async () => {
+        await updateCodeSourceConnection(connection.id, {
+          status: isActive ? "disabled" : "active",
+        });
+        await refresh();
+        onClose();
+        showToast(`${connection.name} 已${isActive ? "停用" : "启用"}`);
+      }}
+      tone={isActive ? "danger" : "default"}
+    />
+  );
+}
 
+/** 去 GitHub 安装 App；还没有创建 App 时，先去创建。 */
+async function goToGitHub(configurationStatus: string | undefined) {
+  if (configurationStatus !== "notConfigured") {
+    try {
+      const { url } = await fetchGitHubInstallURL();
+      window.location.assign(url);
+      return;
+    } catch (error) {
+      // App 配置被清空时安装地址返回 503，改走创建 App 的流程。
+      const isNotConfigured =
+        error instanceof CodeSourceAPIError &&
+        error.payload?.error === "code source auth not configured";
+      if (!isNotConfigured) throw error;
+    }
+  }
+  // GitHub 要求用表单提交 App 的配置。
+  const { actionUrl, manifest } = await fetchGitHubAppManifest();
+  const form = document.createElement("form");
+  form.action = actionUrl;
+  form.method = "post";
   const input = document.createElement("input");
   input.name = "manifest";
   input.type = "hidden";
   input.value = manifest;
   form.appendChild(input);
-
   document.body.appendChild(form);
   form.submit();
 }

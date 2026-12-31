@@ -3,7 +3,7 @@ import { GitFork } from "lucide-react";
 import { useState } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { Link } from "react-router";
-
+import { CodeSourceProviderIcon } from "@/components/common/CodeSourceProviderIcon";
 import { Field } from "@/components/common/Field";
 import {
   FormDialog,
@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/select";
 import { applicationsRootQueryKey } from "@/pages/applications";
 import { useAuthStore } from "@/store/use-auth-store";
-
 import {
   createModule,
   ModuleAPIError,
@@ -37,7 +36,6 @@ import { useCommonModule, useModuleFormOptions } from "../hooks";
 import type { ModuleFormState, ModuleRecord } from "../types";
 import { buildInitialForm, buildModuleInput } from "../utils";
 import { BuildVariableDialog } from "./BuildVariableDialog";
-import { CodeSourceProviderIcon } from "./CodeSourceProviderIcon";
 import { ModuleBuildFields } from "./ModuleBuildFields";
 import { ModuleFormVariables } from "./ModuleFormVariables";
 import { RepositoryPicker } from "./RepositoryPicker";

@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-
+import { fetchAllModulesSnapshot, modulesAllQueryKey } from "@/api/modules";
 import { CopyableCode } from "@/components/common/CopyableCode";
 import { ModuleIcon } from "@/components/common/ModuleTree";
 import { StatusChip } from "@/components/common/StatusChip";
 import { KeyValues, SectionCard } from "@/components/layout";
 import { EnvironmentName } from "@/pages/environments";
-import { fetchAllModulesSnapshot, modulesAllQueryKey } from "@/pages/modules";
 import { fetchAllReleaseRecordsSnapshot, releaseRecordsAllQueryKey } from "@/pages/release-records";
 import { formatTime } from "@/utils";
 

@@ -23,28 +23,11 @@ export function getCredentialExpiryLevel(value?: string, now = Date.now()): Cred
   return time - now <= credentialExpiryWarningDays * dayMilliseconds ? "expiring" : "none";
 }
 
-export function formatDisplayTime(value?: string) {
-  if (!value) {
-    return "-";
-  }
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) {
-    return value;
-  }
-  return new Intl.DateTimeFormat("zh-CN", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(time));
-}
-
 /** 校验实例地址：与后端一致，只接受不带账号、查询串和锚点的 http(s) 地址。 */
 export function validateInstanceURL(value: string) {
   const trimmed = value.trim();
   if (!trimmed) {
-    return "请输入实例地址";
+    return "请填写地址";
   }
   try {
     const parsed = new URL(trimmed);
@@ -55,10 +38,10 @@ export function validateInstanceURL(value: string) {
       parsed.search ||
       parsed.hash
     ) {
-      return "请输入 http(s) 地址，不要包含账号、查询参数或锚点";
+      return "要填 http 或 https 开头的地址，不要带账号和参数";
     }
   } catch {
-    return "实例地址格式不正确";
+    return "要填完整的地址，例如 https://gitlab.com";
   }
   return true;
 }

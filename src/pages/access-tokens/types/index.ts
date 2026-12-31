@@ -11,3 +11,9 @@ export type AccessTokensSnapshot = {
 export type ArtifactAccessTokenCreateInput = APISchemas["ArtifactAccessTokenCreateRequest"];
 
 export type ArtifactAccessTokenGenerateResult = APISchemas["ArtifactAccessTokenGenerateResponse"];
+
+export type AccessTokenFormState = {
+  /** 多少天后到期，0 表示不会到期。 */
+  durationDays: number;
+  name: string;
+};

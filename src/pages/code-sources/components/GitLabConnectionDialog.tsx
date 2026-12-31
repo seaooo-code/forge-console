@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
+
 import { Field } from "@/components/common/Field";
 import {
   FormDialog,
@@ -12,133 +13,122 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { connectionNameMaxLength, defaultGitLabConnectionForm } from "../constants";
+import { connectionNameMaxLength } from "../constants";
 import type { CodeSourceConnection, GitLabConnectionFormValues } from "../types";
 import { validateInstanceURL } from "../utils";
 
-/** connection 为空时新建 GitLab 连接，否则编辑该连接的名称和 Access Token。 */
+/** 新建 GitLab 连接，或者编辑它的名称和令牌。保存时后端会先用令牌连一次 GitLab。 */
 export function GitLabConnectionDialog({
   connection,
-  isOpen,
   onClose,
   onSubmit,
-  submitError,
 }: {
-  connection: CodeSourceConnection | null;
-  isOpen: boolean;
+  connection?: CodeSourceConnection;
   onClose: () => void;
   onSubmit: (values: GitLabConnectionFormValues) => Promise<void>;
-  submitError: string;
 }) {
-  const isEdit = connection !== null;
+  const [submitError, setSubmitError] = useState("");
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
-    reset,
-  } = useForm<GitLabConnectionFormValues>({ defaultValues: defaultGitLabConnectionForm });
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    reset(
-      connection
-        ? { credential: "", name: connection.name, webBaseUrl: connection.webBaseUrl }
-        : defaultGitLabConnectionForm,
-    );
-  }, [connection, isOpen, reset]);
-
-  const handleClose = () => {
-    if (!isSubmitting) {
-      onClose();
-    }
-  };
+  } = useForm<GitLabConnectionFormValues>({
+    defaultValues: {
+      credential: "",
+      name: connection?.name ?? "",
+      webBaseUrl: connection?.webBaseUrl ?? "",
+    },
+  });
 
   return (
     <FormDialog
-      isOpen={isOpen}
-      onClose={handleClose}
-      labelledBy="gitlab-connection-dialog-title"
-      describedBy="gitlab-connection-dialog-description"
-      className="max-w-lg"
+      describedBy="gitlab-connection-description"
+      isOpen
+      labelledBy="gitlab-connection-title"
+      onClose={isSubmitting ? undefined : onClose}
     >
-      <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(onSubmit)}>
-        <FormDialogHeader
-          title={isEdit ? "编辑 GitLab 连接" : "新建 GitLab 连接"}
-          description={
-            isEdit
-              ? "可修改名称或更换 Access Token；填写新令牌后保存时会重新校验。"
-              : "使用 Group 或 Project Access Token，保存时会自动校验。只用 Dockerfile 或适配器构建时，scope 需包含 read_api 和 read_repository；要用 GitLab CI 构建，还需要 api scope，并且令牌在项目上至少是 Developer 角色。"
+      <form
+        className="flex min-h-0 flex-1 flex-col"
+        onSubmit={handleSubmit(async (values) => {
+          setSubmitError("");
+          try {
+            await onSubmit(values);
+          } catch (cause) {
+            setSubmitError(cause instanceof Error ? cause.message : "没有保存成功，请重试");
           }
-          titleId="gitlab-connection-dialog-title"
-          descriptionId="gitlab-connection-dialog-description"
+        })}
+      >
+        <FormDialogHeader
+          description={
+            connection
+              ? "换了令牌的话，会先测试能不能连上再保存"
+              : "用项目或群组的访问令牌，保存前会先测试能不能连上"
+          }
+          descriptionId="gitlab-connection-description"
+          title={connection ? `编辑 ${connection.name}` : "连接 GitLab"}
+          titleId="gitlab-connection-title"
         />
-
         <FormDialogBody className="space-y-5">
-          <Field
-            label="名称"
-            htmlFor="gitlab-connection-name"
-            required
-            error={errors.name?.message}
-          >
+          <Field error={errors.name?.message} htmlFor="gitlab-connection-name" label="名称">
             <Input
+              aria-invalid={errors.name ? true : undefined}
               id="gitlab-connection-name"
               placeholder="例如：公司 GitLab"
-              aria-invalid={Boolean(errors.name)}
               {...register("name", {
                 maxLength: {
-                  message: `名称不能超过 ${connectionNameMaxLength} 个字符`,
+                  message: `名称最多 ${connectionNameMaxLength} 个字符`,
                   value: connectionNameMaxLength,
                 },
-                validate: (value) => value.trim() !== "" || "请输入连接名称",
+                validate: (value) => Boolean(value.trim()) || "请填写名称",
               })}
             />
           </Field>
           <Field
-            label="实例地址"
-            htmlFor="gitlab-connection-web-base-url"
-            required={!isEdit}
-            hint={isEdit ? "实例地址创建后不可修改" : "例如 https://gitlab.com 或自建实例地址"}
             error={errors.webBaseUrl?.message}
+            hint={connection ? "建好后不能改" : "公司自己的 GitLab 就填它的首页地址"}
+            htmlFor="gitlab-connection-url"
+            label="地址"
           >
             <Input
-              id="gitlab-connection-web-base-url"
-              placeholder="https://gitlab.example.com"
-              disabled={isEdit}
-              aria-invalid={Boolean(errors.webBaseUrl)}
-              {...register("webBaseUrl", { validate: isEdit ? undefined : validateInstanceURL })}
+              aria-invalid={errors.webBaseUrl ? true : undefined}
+              className="read-only:text-muted-foreground"
+              id="gitlab-connection-url"
+              inputMode="url"
+              placeholder="https://gitlab.com"
+              readOnly={Boolean(connection)}
+              {...register("webBaseUrl", {
+                validate: connection ? undefined : validateInstanceURL,
+              })}
             />
           </Field>
           <Field
-            label="Access Token"
-            htmlFor="gitlab-connection-credential"
-            required={!isEdit}
-            hint={
-              isEdit
-                ? `留空则沿用当前凭证${connection?.credentialPreview ? `（${connection.credentialPreview}）` : ""}`
-                : "令牌加密保存，之后只展示脱敏预览"
-            }
             error={errors.credential?.message}
+            hint={
+              connection
+                ? `不填就不改${connection.credentialPreview ? `，现在用的是 ${connection.credentialPreview}` : ""}`
+                : "需要 read_api 和 read_repository 权限。要用 GitLab CI 构建，还需要 api 权限和 Developer 以上的角色。"
+            }
+            htmlFor="gitlab-connection-credential"
+            label={connection ? "访问令牌（选填）" : "访问令牌"}
           >
             <Input
+              aria-invalid={errors.credential ? true : undefined}
+              autoComplete="new-password"
               id="gitlab-connection-credential"
+              placeholder={connection ? undefined : "glpat-…"}
               type="password"
-              autoComplete="off"
-              placeholder={isEdit ? "留空不修改" : "glpat-..."}
-              aria-invalid={Boolean(errors.credential)}
               {...register("credential", {
-                validate: (value) => isEdit || value.trim() !== "" || "请输入 Access Token",
+                validate: (value) =>
+                  Boolean(connection) || Boolean(value.trim()) || "请填写访问令牌",
               })}
             />
           </Field>
           {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
         </FormDialogBody>
-
         <FormDialogFooter>
           <FormDialogCancel disabled={isSubmitting} />
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "校验并保存中" : "保存"}
+          <Button loading={isSubmitting} type="submit">
+            {connection ? "保存" : "测试并保存"}
           </Button>
         </FormDialogFooter>
       </form>

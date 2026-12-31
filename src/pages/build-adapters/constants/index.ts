@@ -1,31 +1,4 @@
-import type {
-  BuildAdapterFormState,
-  BuildAdapterParameter,
-  BuildAdapterStatus,
-  BuildAdapterStatusFilter,
-} from "../types";
-
-export const buildAdapterStatusLabels: Record<BuildAdapterStatus, string> = {
-  active: "启用中",
-  disabled: "已停用",
-};
-
-export const buildAdapterStatusBadgeVariant: Record<BuildAdapterStatus, "neutral" | "success"> = {
-  active: "success",
-  disabled: "neutral",
-};
-
-/** Radix Select 不接受空字符串作为选项值，"全部状态 / 示例上下文"用这个占位值映射到空字符串。 */
-export const emptySelectValue = "__all__";
-
-export const buildAdapterStatusFilterOptions: Array<{
-  label: string;
-  value: BuildAdapterStatusFilter;
-}> = [
-  { label: "全部", value: "" },
-  { label: "启用中", value: "active" },
-  { label: "已停用", value: "disabled" },
-];
+import type { BuildAdapterParameter } from "../types";
 
 export const buildAdapterParameterKeyPattern = /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/;
 
@@ -53,19 +26,12 @@ export const emptyBuildAdapterParameter: BuildAdapterParameter = {
   required: false,
 };
 
-export const defaultBuildAdapterForm: BuildAdapterFormState = {
-  description: "",
-  dockerfileTemplate: "",
-  files: [],
-  name: "",
-  parameters: [],
-};
-
-export const dockerfileTemplatePlaceholder = `# syntax=docker/dockerfile:1
+/** 新建适配器时的起点：能跑通的最简单写法。 */
+export const starterDockerfileTemplate = `# syntax=docker/dockerfile:1
 FROM node:20 AS build
 WORKDIR /workspace
 COPY . .
-RUN --mount=type=secret,id=NPM_TOKEN sh .forge/build.sh {{ .Params.entry | quote }}
+RUN npm ci && npm run build
 
 FROM scratch
 COPY --from=build /workspace/dist /dist`;
@@ -73,23 +39,23 @@ COPY --from=build /workspace/dist /dist`;
 /** 模板上下文字段，内容对应后端 BuildAdapterRenderContext。 */
 export const buildAdapterTemplateFields: Array<{ description: string; name: string }> = [
   { description: "模块 ID 和名称", name: ".Module.ID / .Module.Name" },
-  { description: "构建环境 code", name: ".Environment" },
-  { description: "本次构建的分支和完整 commit SHA", name: ".Branch / .CommitSHA" },
-  { description: "构建记录 ID", name: ".Build.ID" },
-  { description: "模块内构建号，从 1 递增", name: ".Build.Number" },
-  { description: "构建开始时间，UTC RFC 3339", name: ".Build.Time" },
-  { description: "模块填写的参数，未填写时取默认值", name: ".Params.<key>" },
+  { description: "构建环境的标识", name: ".Environment" },
+  { description: "本次构建的分支和完整提交号", name: ".Branch / .CommitSHA" },
+  { description: "构建的 ID", name: ".Build.ID" },
+  { description: "构建号，每个模块从 1 开始", name: ".Build.Number" },
+  { description: "构建开始时间，UTC 时区", name: ".Build.Time" },
+  { description: "模块填写的参数，没填就用默认值", name: ".Params.名称" },
 ];
 
 /** 模板可用函数白名单，内容对应后端 buildAdapterTemplateFuncs 与允许的内置函数。 */
 export const buildAdapterTemplateFunctions: Array<{ description: string; usage: string }> = [
   { description: "值为空时使用默认值", usage: '{{ .Params.x | default "fallback" }}' },
   {
-    description: "输出 JSON 双引号字符串，适合 Dockerfile 的 JSON 数组写法",
+    description: "加上双引号，适合写在 JSON 数组里",
     usage: "{{ quote .Params.x }}",
   },
-  { description: "用分隔符拼接多个值", usage: '{{ join "," .Params.a .Params.b }}' },
+  { description: "把几个值连起来", usage: '{{ join "," .Params.a .Params.b }}' },
   { description: "转小写、转大写、去掉首尾空白", usage: "{{ lower .Branch }} / upper / trim" },
-  { description: "字符串替换", usage: '{{ .Branch | replace "/" "-" }}' },
-  { description: "逻辑与比较，可用于 if 条件", usage: "and or not eq ne lt le gt ge" },
+  { description: "替换文字", usage: '{{ .Branch | replace "/" "-" }}' },
+  { description: "判断和比较，用在 if 里", usage: "and or not eq ne lt le gt ge" },
 ];
