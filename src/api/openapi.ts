@@ -990,6 +990,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder environments */
+        put: operations["reorderEnvironments"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments/{code}": {
         parameters: {
             query?: never;
@@ -3378,6 +3395,10 @@ export interface components {
         };
         EnvironmentDetailResponse: {
             environment: components["schemas"]["Environment"];
+        };
+        EnvironmentOrderRequest: {
+            /** @description Ids of all environments of the tenant in display order, without duplicates. */
+            codes: string[];
         };
         EnvironmentUpdateRequest: {
             /** @description Whether test plans in this environment take effect in client manifest resolution. Defaults to false. */
@@ -9672,6 +9693,67 @@ export interface operations {
             };
             /** @description Current user cannot manage environments. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Server error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reorderEnvironments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Environment order payload. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Environment list in the new order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentsResponse"];
+                };
+            };
+            /** @description Invalid environment request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Current user cannot manage environments. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description error is "environment order outdated": codes is not exactly the current set of environments. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import type { RuntimeEnvironment } from "@/pages/environments";
 import type { ReleasePointerRecord } from "@/pages/release-records";
 import type { BuildRunRecord } from "@/types/builds";
 import type { ModuleRecord } from "@/types/modules";
@@ -9,6 +10,7 @@ import {
   buildCellState,
   buildRouteCells,
   cellId,
+  defaultEnvironment,
   findReleaseBlocker,
   orderModules,
   quickReleaseBuild,
@@ -145,5 +147,20 @@ describe("findReleaseBlocker", () => {
       kind: "feature-needs-newer",
     });
     expect(findReleaseBlocker(newCommon, data)).toBeNull();
+  });
+});
+
+describe("defaultEnvironment", () => {
+  const environment = (id: string, icon: RuntimeEnvironment["icon"]) =>
+    ({ icon, id }) as RuntimeEnvironment;
+
+  test("生产环境排到最前面时，默认看的仍是生产", () => {
+    const environments = [environment("prod", "production"), environment("qa", "test")];
+    expect(defaultEnvironment(environments)?.id).toBe("prod");
+  });
+
+  test("没有生产环境时取最后一个", () => {
+    const environments = [environment("dev", "development"), environment("qa", "test")];
+    expect(defaultEnvironment(environments)?.id).toBe("qa");
   });
 });

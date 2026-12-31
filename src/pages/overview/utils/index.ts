@@ -2,6 +2,7 @@ import { formatDistanceToNowStrict } from "date-fns";
 import { zhCN } from "date-fns/locale";
 
 import type { CodeSourceConnection } from "@/pages/code-sources";
+import type { RuntimeEnvironment } from "@/pages/environments";
 import type { ReleasePointerRecord } from "@/pages/release-records";
 import type { BuildRunRecord } from "@/types/builds";
 import type { ModuleRecord } from "@/types/modules";
@@ -21,6 +22,10 @@ import type {
 
 export const cellId = ({ environment, moduleId, runtimeVersion }: CellKey) =>
   `${runtimeVersion}::${moduleId}::${environment}`;
+
+/** 没有指定环境时默认看的那个：阶段是生产的环境，没有就取最后一个。环境顺序可以调整，不能只按位置取。 */
+export const defaultEnvironment = (environments: RuntimeEnvironment[]) =>
+  environments.find((environment) => environment.icon === "production") ?? environments.at(-1);
 
 const laterTime = (a: string, b: string) => (Date.parse(b) > Date.parse(a) || !a ? b : a);
 

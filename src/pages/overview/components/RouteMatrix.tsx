@@ -5,7 +5,7 @@ import { EnvironmentIconTile } from "@/components/common/EnvironmentIcon";
 import { DependencyLine, ModuleIcon } from "@/components/common/ModuleTree";
 import { Button } from "@/components/ui/button";
 import type { CellActions, CellKey, ModuleRow, OverviewModel } from "../types";
-import { cellId } from "../utils";
+import { cellId, defaultEnvironment } from "../utils";
 import { RouteCard } from "./RouteCard";
 
 type RouteMatrixProps = {
@@ -93,7 +93,14 @@ export function RouteMatrix({
             row={row}
             rowIndex={rowIndex}
             onOpenDependents={() =>
-              actions.open(keyOf(rowIndex, environments.length - 1), "dependency")
+              actions.open(
+                {
+                  environment: defaultEnvironment(environments)?.id ?? "",
+                  moduleId: row.module.id,
+                  runtimeVersion,
+                },
+                "dependency",
+              )
             }
           />
         ))}

@@ -27,11 +27,17 @@ const fetchJSON = createFetchClient(
 
 export async function fetchEnvironmentsSnapshot(): Promise<EnvironmentsSnapshot> {
   const payload = await fetchJSON<EnvironmentsAPIResponse>("/api/v1/environments");
-  const environments = payload.environments.map(normalizeEnvironment);
+  return { environments: payload.environments.map(normalizeEnvironment) };
+}
 
-  return {
-    environments,
-  };
+/** 按 environmentIds 的先后保存环境顺序，必须包含全部环境，返回调整后的列表。 */
+export async function reorderEnvironments(environmentIds: string[]): Promise<EnvironmentsSnapshot> {
+  const input: APISchemas["EnvironmentOrderRequest"] = { codes: environmentIds };
+  const payload = await fetchJSON<EnvironmentsAPIResponse>("/api/v1/environments/order", {
+    body: JSON.stringify(input),
+    method: "PUT",
+  });
+  return { environments: payload.environments.map(normalizeEnvironment) };
 }
 
 export async function createEnvironment(
@@ -87,6 +93,7 @@ function formatUpdatedAt(value: string) {
 }
 
 const environmentAPIErrorMessages: Record<string, string> = {
+  "environment order outdated": "环境刚有增减，列表已更新，请确认顺序后再保存",
   forbidden: "你没有管理环境的权限",
   "internal server error": "服务端内部错误，请稍后重试",
   "invalid environment request": "填写的内容不对，请检查后再试",
