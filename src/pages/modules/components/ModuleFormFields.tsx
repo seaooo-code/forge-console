@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { codeSourceProviderLabels, kindOptions } from "../constants";
 import type {
   CodeSourceConnection,
@@ -30,6 +31,7 @@ type ModuleFormFieldsProps = {
   connections: CodeSourceConnection[];
   control: Control<ModuleFormState>;
   isEditMode: boolean;
+  moduleDescriptionField: UseFormRegisterReturn;
   moduleIdField: UseFormRegisterReturn;
   moduleNameField: UseFormRegisterReturn;
   onApplicationChange: (value: string) => void;
@@ -49,6 +51,7 @@ export function ModuleFormFields({
   connections,
   control,
   isEditMode,
+  moduleDescriptionField,
   moduleIdField,
   moduleNameField,
   onApplicationChange,
@@ -182,6 +185,17 @@ export function ModuleFormFields({
               ) : null}
             </Field>
           ) : null}
+          <Field label="模块描述（可选）" className="xl:col-span-12">
+            <Textarea
+              className="min-h-20 resize-y"
+              placeholder="说明模块的职责、范围或接入注意事项"
+              {...moduleDescriptionField}
+              onChange={(event) => {
+                moduleDescriptionField.onChange(event);
+                clearFormError();
+              }}
+            />
+          </Field>
         </div>
       </section>
 

@@ -111,11 +111,12 @@ export function ModuleDetailPage({
             </span>
           </span>
         }
-        description={
-          <>
+        description={module.description || "未填写模块描述"}
+        below={
+          <p className="m-0 text-muted-foreground text-sm">
             {module.applicationName || "未关联应用"} · 负责人 {module.owner || "-"} · 默认分支{" "}
             {module.defaultBranch || "-"} · <span className="font-mono text-xs">{module.id}</span>
-          </>
+          </p>
         }
         actions={
           <>

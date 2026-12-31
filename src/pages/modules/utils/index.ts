@@ -67,6 +67,7 @@ export function buildInitialForm(
     buildVariables: [],
     commonModuleId: moduleRecord.commonModuleId ?? "",
     connectionId: moduleRecord.codeSourceConnectionId,
+    description: moduleRecord.description,
     id: moduleRecord.id,
     kind: moduleRecord.kind,
     name: moduleRecord.name,
@@ -123,6 +124,7 @@ export function buildModuleInput(
         }))
       : undefined,
     commonModuleId: form.kind === "Feature" ? form.commonModuleId.trim() : undefined,
+    description: form.description.trim(),
     id: form.id.trim(),
     kind: form.kind,
     name: form.name.trim(),

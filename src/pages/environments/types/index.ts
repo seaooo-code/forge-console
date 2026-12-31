@@ -10,6 +10,8 @@ export type EnvironmentStatusCode = APISchemas["EnvironmentCreateRequest"]["stat
 
 export type EnvironmentCardTone = RuntimeEnvironment["tone"];
 
+export type EnvironmentIcon = RuntimeEnvironment["icon"];
+
 export type EnvironmentDetail = RuntimeEnvironment;
 
 export type EnvironmentsSnapshot = {
@@ -26,6 +28,7 @@ export type EnvironmentFormState = {
   code: string;
   defaultUpdateMode: RuntimeEnvironment["defaultUpdateMode"];
   description: string;
+  icon: EnvironmentIcon;
   name: string;
   status: EnvironmentStatusCode;
   storageConfigurationId: string;

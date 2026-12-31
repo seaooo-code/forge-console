@@ -9,7 +9,8 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "test": "bun test deploy/verify-artifact-manifest.test.mjs",
+    "test": "bun test deploy/verify-artifact-manifest.test.mjs && bun run test:ui",
+    "test:ui": "vitest run src",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
     "gen:api": "openapi-typescript ../forge-server/docs/openapi.json -o src/api/openapi.ts",
@@ -43,13 +44,18 @@
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",
     "@tailwindcss/vite": "^4.3.0",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^25.9.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
+    "jsdom": "^31.3.0",
     "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^5.1.2"
   }
 }

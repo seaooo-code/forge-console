@@ -91,6 +91,7 @@ export function ModuleCreatePage({
     : "登记新的模块仓库，配置构建方式，并绑定归属应用与负责人";
   const moduleIdField = register("id");
   const moduleNameField = register("name");
+  const moduleDescriptionField = register("description");
 
   const clearFormError = () => {
     if (formError) {
@@ -199,6 +200,7 @@ export function ModuleCreatePage({
           connections={connections}
           control={control}
           isEditMode={isEditMode}
+          moduleDescriptionField={moduleDescriptionField}
           moduleIdField={moduleIdField}
           moduleNameField={moduleNameField}
           onApplicationChange={handleApplicationChange}

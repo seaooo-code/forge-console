@@ -95,8 +95,8 @@ function ModuleCell({ data }: ICellRendererParams<ModuleRecord>) {
       </div>
       <div className="min-w-0 leading-tight">
         <div className="truncate font-semibold text-foreground">{data.name}</div>
-        <div className="text-muted-foreground text-xs">
-          {data.kind === "Common" ? "通用模块" : "功能模块"}
+        <div className="truncate text-muted-foreground text-xs" title={data.description || data.id}>
+          {data.description || data.id}
         </div>
       </div>
     </div>

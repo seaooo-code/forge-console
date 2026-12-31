@@ -32,13 +32,9 @@ import {
   fetchEnvironmentDetailSnapshot,
   updateEnvironment,
 } from "./api/environments-snapshot";
-import { defaultForm, toneOptions } from "./constants";
-import type {
-  EnvironmentCardTone,
-  EnvironmentFormState,
-  EnvironmentMutationInput,
-  RuntimeEnvironment,
-} from "./types";
+import { EnvironmentIconPicker, EnvironmentTonePicker } from "./components/EnvironmentVisualPicker";
+import { defaultForm } from "./constants";
+import type { EnvironmentFormState, EnvironmentMutationInput, RuntimeEnvironment } from "./types";
 
 type EnvironmentCreatePageProps = {
   environmentId?: string;
@@ -169,29 +165,28 @@ export function EnvironmentCreatePage({
             <FormSectionField label="环境名称" required>
               <Input placeholder="例如：QA 环境" {...register("name")} />
             </FormSectionField>
-            <FormSectionField label="视觉标识">
-              <Controller
-                control={control}
-                name="tone"
-                render={({ field }) => (
-                  <Select
-                    value={field.value}
-                    onValueChange={(value) => field.onChange(value as EnvironmentCardTone)}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {toneOptions.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </FormSectionField>
+            <div className="sm:col-span-2">
+              <FormSectionField label="环境图标">
+                <Controller
+                  control={control}
+                  name="icon"
+                  render={({ field }) => (
+                    <EnvironmentIconPicker value={field.value} onChange={field.onChange} />
+                  )}
+                />
+              </FormSectionField>
+            </div>
+            <div className="sm:col-span-2">
+              <FormSectionField label="环境颜色">
+                <Controller
+                  control={control}
+                  name="tone"
+                  render={({ field }) => (
+                    <EnvironmentTonePicker value={field.value} onChange={field.onChange} />
+                  )}
+                />
+              </FormSectionField>
+            </div>
           </div>
         </Card>
 
@@ -395,6 +390,7 @@ function buildInitialForm(environment?: RuntimeEnvironment): EnvironmentFormStat
     code: environment.id,
     defaultUpdateMode: environment.defaultUpdateMode,
     description: environment.description,
+    icon: environment.icon,
     name: environment.name,
     status: environment.status,
     storageConfigurationId: environment.storageConfigurationId,
@@ -412,6 +408,7 @@ function buildEnvironmentInput(
     code: form.code.trim(),
     defaultUpdateMode: form.defaultUpdateMode,
     description: form.description.trim(),
+    icon: form.icon,
     name: form.name.trim(),
     status: form.status ?? environment?.status ?? defaultForm.status,
     storageConfigurationId: form.storageConfigurationId,

@@ -10,7 +10,13 @@ import { cn } from "@/lib/utils";
 
 import { environmentsSnapshotQueryKey } from "./api/environment-query-keys";
 import { fetchEnvironmentsSnapshot } from "./api/environments-snapshot";
-import { environmentDotClass, environmentStatusLabels } from "./constants";
+import { EnvironmentIconGlyph } from "./components/EnvironmentVisualPicker";
+import {
+  environmentIconBadgeClass,
+  environmentIconOptions,
+  environmentStatusLabels,
+  toneOptions,
+} from "./constants";
 import { EnvironmentFormDrawer } from "./EnvironmentCreatePage";
 import type { RuntimeEnvironment } from "./types";
 
@@ -131,6 +137,12 @@ function EnvironmentCard({
   isSelected: boolean;
   onEditEnvironment: (environmentId: string) => void;
 }) {
+  const iconLabel =
+    environmentIconOptions.find((option) => option.value === environment.icon)?.label ??
+    environment.icon;
+  const toneLabel =
+    toneOptions.find((option) => option.value === environment.tone)?.label ?? environment.tone;
+
   return (
     <Button
       type="button"
@@ -143,12 +155,18 @@ function EnvironmentCard({
       )}
     >
       <span className="flex items-start gap-3">
-        <i
+        <span
           className={cn(
-            "mt-1.5 size-2.5 shrink-0 rounded-sm",
-            environmentDotClass[environment.tone],
+            "flex size-10 shrink-0 items-center justify-center rounded-lg",
+            environmentIconBadgeClass[environment.tone],
           )}
-        />
+        >
+          <EnvironmentIconGlyph
+            className="size-5"
+            icon={environment.icon}
+            label={`${iconLabel}图标，颜色${toneLabel}`}
+          />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate font-medium text-base text-foreground">

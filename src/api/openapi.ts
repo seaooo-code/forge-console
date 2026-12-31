@@ -3311,6 +3311,11 @@ export interface components {
             defaultUpdateMode: "next_launch" | "immediate";
             /** @description Environment description. */
             description: string;
+            /**
+             * @description Built-in environment icon.
+             * @enum {string}
+             */
+            icon: "server" | "cloud" | "laptop" | "smartphone" | "flask-conical" | "rocket" | "shield-check" | "globe-2";
             /** @description Environment id. */
             id: string;
             /** @description Environment display name. */
@@ -3349,6 +3354,11 @@ export interface components {
             defaultUpdateMode?: "" | "next_launch" | "immediate";
             /** @description Environment description. */
             description?: string;
+            /**
+             * @description Built-in environment icon. Defaults to server.
+             * @enum {string}
+             */
+            icon?: "" | "server" | "cloud" | "laptop" | "smartphone" | "flask-conical" | "rocket" | "shield-check" | "globe-2";
             /** @description Environment display name. */
             name: string;
             /** @description Whether the environment is protected. Defaults to true when omitted. */
@@ -3381,6 +3391,11 @@ export interface components {
             defaultUpdateMode?: "" | "next_launch" | "immediate";
             /** @description Environment description. */
             description?: string;
+            /**
+             * @description Built-in environment icon. Defaults to server.
+             * @enum {string}
+             */
+            icon?: "" | "server" | "cloud" | "laptop" | "smartphone" | "flask-conical" | "rocket" | "shield-check" | "globe-2";
             /** @description Environment display name. */
             name: string;
             /** @description Whether the environment is protected. Defaults to true when omitted. */
@@ -3535,6 +3550,8 @@ export interface components {
             createdAt?: string;
             /** @description Repository default branch. */
             defaultBranch?: string;
+            /** @description Optional module description. */
+            description: string;
             /** @description Module id. */
             id: string;
             /**
@@ -3618,6 +3635,8 @@ export interface components {
             buildVariables?: components["schemas"]["BuildVariableUpsertRequest"][];
             /** @description Required for Feature modules. Must point to a Common module of the same application. */
             commonModuleId?: string;
+            /** @description Optional module description. */
+            description?: string;
             /** @description Immutable module id. */
             id: string;
             /**
@@ -3663,6 +3682,8 @@ export interface components {
             buildConfig?: components["schemas"]["ModuleBuildConfig"];
             /** @description Required for Feature modules. Must point to a Common module of the same application. */
             commonModuleId?: string;
+            /** @description Optional module description. */
+            description?: string;
             /**
              * @description Module kind.
              * @enum {string}

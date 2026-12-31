@@ -62,6 +62,7 @@ export type ModuleFormState = {
   buildVariables: BuildVariableFormState[];
   commonModuleId: string;
   connectionId: string;
+  description: string;
   id: string;
   kind: ModuleKind;
   name: string;

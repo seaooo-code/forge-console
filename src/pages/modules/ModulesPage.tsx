@@ -156,7 +156,7 @@ export function ModulesPage({ onCreateModule, onEditModule, onOpenModule }: Modu
             />
             <ConsoleSearchInput
               value={filters.keyword}
-              placeholder="搜索模块 / 仓库 / 应用"
+              placeholder="搜索模块 / 描述 / 仓库 / 应用"
               onChange={(keyword) => updateFilters({ keyword })}
             />
           </>

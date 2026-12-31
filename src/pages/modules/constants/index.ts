@@ -24,6 +24,7 @@ export const defaultForm: ModuleFormState = {
   buildVariables: [],
   commonModuleId: "",
   connectionId: "",
+  description: "",
   id: "",
   kind: "Feature",
   name: "",
