@@ -4,6 +4,7 @@ Forge Console 是 RN Bundle 交付平台的 Web 管理端，与 `forge-server` �
 
 当前阶段、后续里程碑和验收边界见 [`docs/roadmap.md`](docs/roadmap.md)。
 公开 Common、Feature 和 Android/iOS 参考客户端的完整接入与验收步骤见 [`docs/public-rn-example.md`](docs/public-rn-example.md)。
+当前稳定版本为 [`v0.1.0`](docs/releases/v0.1.0.md)。版本变化见 [Changelog](CHANGELOG.md)，兼容与升级规则见[版本与兼容策略](docs/versioning.md)。
 
 ## 功能概览
 
@@ -181,14 +182,14 @@ HTTP_CORS_ALLOW_CREDENTIALS=true
 
 ## 持续集成
 
-公共 GitHub Actions CI 会在提交到 `main` 和 Pull Request 时执行以下检查：
+公共 GitHub Actions CI 会在提交到 `main`、`v*` 标签和 Pull Request 时执行以下检查：
 
 - 安装锁定依赖，执行 Biome lint、TypeScript 类型检查和生产构建；
 - 从公开的 `forge-server` OpenAPI 快照重新生成接口类型，拒绝未提交的类型漂移；
 - 构建默认公共 Docker 镜像，并校验生产 Compose 文件；
 - 同时检出前后端仓库，校验 Quickstart profile 和脚本语法，再执行完整 Docker Compose 冒烟验证。
 
-检查全部通过后，`main` 上的提交会发布 `linux/amd64` 和 `linux/arm64` 镜像到 GHCR，标签为 `main` 和 `sha-<提交哈希>`。只有发布任务有写入 Packages 的权限，其余任务只读；重复提交会取消同一分支上仍在运行的旧任务。后端的格式、构建、静态检查、测试、OpenAPI 快照和镜像构建由 `forge-server` 仓库自己的 CI 验证。
+检查全部通过后，`main` 上的提交会发布 `linux/amd64` 和 `linux/arm64` 镜像到 GHCR，标签为 `main` 和 `sha-<提交哈希>`，并通知已配置的 Dokploy 环境重新部署。`vX.Y.Z` 标签会重新执行全部验证，发布同名不可变版本镜像并创建 GitHub Release，但不会触发 Dokploy。只有发布任务有写入 Packages 的权限，其余任务只读；重复提交会取消同一分支或标签上仍在运行的旧任务。后端的格式、构建、静态检查、测试、OpenAPI 快照和镜像构建由 `forge-server` 仓库自己的 CI 验证。
 
 ## 参与和许可
 

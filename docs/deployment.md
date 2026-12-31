@@ -148,7 +148,7 @@ docker build -f Dockerfile.xiaomi -t forge-console:xiaomi .
 | `FORGE_PUBLIC_URL` | 是 | 对外地址，例如 `https://forge.example.com`，末尾不带斜杠。GitHub App 回调、webhook、CORS 和通知链接都由它生成 |
 | `POSTGRES_PASSWORD` | 是 | 数据库密码，会拼进连接串，只用字母和数字。数据库首次启动后再改这个变量不会修改已有密码 |
 | `FORGE_SECRET_KEY` | 是 | 加密主密钥，部署后不能更换。单独备份，只有数据库备份而没有它时，已加密的凭证无法恢复 |
-| `FORGE_SERVER_TAG`、`FORGE_CONSOLE_TAG` | 否 | 镜像版本，默认 `main`。固定版本时填 `sha-<完整提交哈希>` |
+| `FORGE_SERVER_TAG`、`FORGE_CONSOLE_TAG` | 否 | 镜像版本。生产环境推荐使用完整版本标签，例如 `v0.1.0`；精确定位持续构建时可填 `sha-<完整提交哈希>` |
 | `FORGE_WORKER_CONCURRENCY` | 否 | 同时执行的构建数，默认 1 |
 | `GITHUB_APP_NAME` | 否 | GitHub App 的名称前缀 |
 
@@ -172,12 +172,14 @@ docker compose --env-file <环境变量文件> -f deploy/compose.production.yaml
 
 ### 5.3 升级和回滚
 
+- 生产环境应固定完整版本标签。模板当前使用 `v0.1.0`；`main` 只适合持续验证和主动跟随主分支的开发部署。完整兼容边界和发布流程见[版本与兼容策略](versioning.md)。
 - 升级前先备份数据库。数据库迁移在新版本启动时自动执行，没有反向迁移。
 - 合并到 `main` 后，CI 先发布镜像，再由 `Deploy to Dokploy` 任务通知 Dokploy 重新部署，`forge-server` 和 `forge-console` 两个仓库都是如此。任务成功只表示 Dokploy 已接受部署，部署结果在 Dokploy 的 Deployments 页查看。
+- 创建 `vX.Y.Z` 标签会发布版本镜像和 GitHub Release，不会自动部署现有 Dokploy 环境。确认版本产物可用后，手工修改两个镜像标签并部署。
 - 自动部署需要在两个仓库的 Actions secrets 中都设置 `DOKPLOY_DEPLOY_WEBHOOK`，值为 Dokploy 中 Compose 服务 Deployments 页的 Webhook URL，并保持该服务的 Autodeploy 开启。这个地址可以直接触发部署，不要写进代码或日志。
 - 自动部署失败或需要手动更新时，等镜像发布完，在 Dokploy 点一次 Deploy，或重新执行 `up -d`；使用默认标签 `main` 时，每次部署都会拉取最新镜像。
 - 固定版本时先升级 `FORGE_SERVER_TAG`，再升级 `FORGE_CONSOLE_TAG`。
-- 回滚时把标签改回上一个 `sha-<提交哈希>`。如果新版本的迁移与旧版本不兼容，需要同时恢复升级前的数据库备份。
+- 回滚时优先改回上一个完整版本标签；需要定位到未正式发布的构建时使用 `sha-<完整提交哈希>`。如果新版本的迁移与旧版本不兼容，需要同时恢复升级前的数据库备份。
 - 重新部署时 worker 最多等 2 分钟，没完成的构建会放回队列重新执行。
 - 构建会在宿主机上积累 BuildKit 缓存，磁盘紧张时执行 `docker builder prune`。
 
