@@ -3,7 +3,6 @@ import { fetchAllPaginatedItems } from "@/api/pagination";
 
 import { applicationStatusLabelByCode } from "../constants";
 import type {
-  ApplicationDeleteCheck,
   ApplicationDetail,
   ApplicationListFilters,
   ApplicationListRequest,
@@ -15,10 +14,7 @@ import type {
 import { normalizeApplicationListFilters } from "./application-list-filters";
 
 export {
-  applicationDeleteCheckQueryKey,
   applicationDetailQueryKey,
-  applicationEditQueryKey,
-  applicationsSnapshotQueryKey,
   normalizeApplicationListFilters,
 } from "./application-list-filters";
 
@@ -153,14 +149,6 @@ export async function updateApplicationStatus(
         method: "PATCH",
       },
     ),
-  );
-}
-
-export async function fetchApplicationDeleteCheck(
-  applicationSlug: string,
-): Promise<ApplicationDeleteCheck> {
-  return fetchJSON<ApplicationDeleteCheck>(
-    `/api/v1/applications/${encodeURIComponent(applicationSlug)}/delete-check`,
   );
 }
 

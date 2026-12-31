@@ -2,10 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * 「列表 + 详情面板」页面的两块画布。这类页面在外框里不再被包一层画布
- * （见 ConsoleLayout 的 fullBleedPaths），由页面自己排布。
- */
+/** 放页面内容的白色大圆角面板。 */
 export function Canvas({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <section
@@ -16,27 +13,5 @@ export function Canvas({ className, children }: { className?: string; children: 
     >
       {children}
     </section>
-  );
-}
-
-export function SidePanel({
-  className,
-  children,
-  label,
-}: {
-  className?: string;
-  children: ReactNode;
-  label: string;
-}) {
-  return (
-    <aside
-      aria-label={label}
-      className={cn(
-        "min-h-0 w-full shrink-0 overflow-y-auto rounded-panel bg-background max-lg:rounded-b-none max-lg:pb-28 xl:w-144",
-        className,
-      )}
-    >
-      {children}
-    </aside>
   );
 }

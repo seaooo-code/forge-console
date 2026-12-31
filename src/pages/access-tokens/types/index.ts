@@ -1,7 +1,5 @@
 import type { APISchemas } from "@/api/client";
 
-export type ArtifactAccessTokenStatus = APISchemas["ArtifactAccessToken"]["status"];
-
 export type ArtifactAccessTokenRecord = APISchemas["ArtifactAccessToken"];
 
 export type AccessTokensSnapshot = {

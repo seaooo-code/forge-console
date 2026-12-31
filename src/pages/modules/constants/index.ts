@@ -35,16 +35,9 @@ export const buildVariableKeyPattern = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 export const reservedBuildVariablePrefix = "FORGE_";
 
-export const buildVariableSecretMask = "******";
-
 export const defaultBuildVariableForm: BuildVariableFormState = {
   environmentCode: "",
   isSecret: false,
   key: "",
   value: "",
 };
-
-export const codeSourceProviderLabels = {
-  github: "GitHub",
-  gitlab: "GitLab",
-} as const;

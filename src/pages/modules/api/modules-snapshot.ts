@@ -30,12 +30,6 @@ export {
   normalizeModuleListFilters,
 };
 
-export const moduleEditQueryKey = (moduleId: string | undefined) => [
-  ...modulesRootQueryKey,
-  "edit",
-  moduleId ?? "none",
-];
-
 // 连接列表复用代码源页的公开出口，这里只放模块页专属的仓库搜索与 webhook 查询。
 export const connectionRepositoriesQueryKey = (connectionId: string, query: string) => [
   ...modulesRootQueryKey,

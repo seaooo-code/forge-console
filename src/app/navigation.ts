@@ -32,8 +32,6 @@ export const navGroups: NavGroup[] = [
   },
 ];
 
-const scopedNavIds = new Set(["overview", "builds", "release-records", "test-plans", "modules"]);
-
 /** 手机底部栏直接放的入口，其余收进「更多」。 */
 export const phoneNavItems = [
   { id: "overview", label: "现状" },
@@ -45,20 +43,15 @@ export const phoneNavItems = [
 const matches = (href: string, path: string) =>
   href === path || (href !== "/" && path.startsWith(`${href}/`));
 
-/** 路径不在导航里时返回 null（页面不存在）。平台级配置页都归到「设置」下。 */
+/** 路径不在导航里时返回 null（页面不存在）。设置里的各页都归到「设置」下。 */
 export function findNavLocation(path: string): NavLocation | null {
   const item = navGroups.flatMap((group) => group.items).find((nav) => matches(nav.href, path));
   if (item) {
-    return { navId: item.id, scoped: scopedNavIds.has(item.id), title: item.label };
+    return { navId: item.id, title: item.label };
   }
   const entry = settingsEntries.find((setting) => matches(setting.href, path));
   if (entry) {
-    return {
-      navId: "settings",
-      parent: { href: "/settings", label: "设置" },
-      scoped: false,
-      title: entry.label,
-    };
+    return { navId: "settings", title: entry.label };
   }
-  return path === "/account" ? { navId: "account", scoped: false, title: "账号设置" } : null;
+  return path === "/account" ? { navId: "account", title: "账号设置" } : null;
 }

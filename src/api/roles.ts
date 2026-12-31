@@ -30,11 +30,6 @@ export const roleDurationOptions = [
   { label: "长期有效", value: 0 },
 ] as const;
 
-export const roleScopeLabels: Record<RoleScope, string> = {
-  application: "单个应用",
-  tenant: "所有应用",
-};
-
 const roleAPIErrorMessages: Record<string, string> = {
   "application must keep a permanent owner": "每个应用至少要有一个长期的负责人",
   "builtin role is read only": "内置角色不能修改",

@@ -23,8 +23,6 @@ export type ApplicationsSnapshot = {
   summary: ApplicationSummary;
 };
 
-export type ApplicationDeleteCheck = APISchemas["ApplicationDeleteCheck"];
-
 export type ApplicationListFilters = {
   keyword: string;
   owner: string;
