@@ -1,6 +1,5 @@
 import { Undo2 } from "lucide-react";
 import { useState } from "react";
-
 import { CommitComparison } from "@/components/common/CommitComparison";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Alert } from "@/components/ui/alert";
@@ -8,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import type { RuntimeEnvironment } from "@/pages/environments";
 import type { BuildRunRecord } from "@/types/builds";
 import type { ModuleRecord } from "@/types/modules";
+import { relativeTime } from "@/utils";
 
 import { useReleaseBuild } from "../hooks";
 import type { CellState, OverviewModel } from "../types";
-import { buildName, findReleaseBlocker, relativeTime } from "../utils";
+import { buildName, findReleaseBlocker } from "../utils";
 import { ReleaseBlockedNotice } from "./ReleaseBlockedNotice";
 import { VersionRow } from "./VersionRow";
 

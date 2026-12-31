@@ -23,16 +23,18 @@ export function ApplicationSwitcher({ className }: { className?: string }) {
 
   const select = (nextApplicationId: string) => {
     setApplicationId(nextApplicationId);
-    if (searchParams.has("applicationId")) {
-      setSearchParams((params) => {
-        const next = new URLSearchParams(params);
-        if (nextApplicationId) {
-          next.set("applicationId", nextApplicationId);
-        } else {
+    // 换应用后，按模块的筛选和页码不再有意义。
+    if (["applicationId", "moduleId", "page"].some((key) => searchParams.has(key))) {
+      setSearchParams(
+        (params) => {
+          const next = new URLSearchParams(params);
           next.delete("applicationId");
-        }
-        return next;
-      });
+          next.delete("moduleId");
+          next.delete("page");
+          return next;
+        },
+        { replace: true },
+      );
     }
     setOpen(false);
   };

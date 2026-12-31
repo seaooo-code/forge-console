@@ -1,31 +1,31 @@
-import { type Control, Controller, type FieldErrors, type Path } from "react-hook-form";
+import { type Control, Controller, type FieldErrors } from "react-hook-form";
 
 import { Field } from "@/components/common/Field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import type { ReleaseRolloutFormState } from "@/types/releases";
+import type { BuildReleaseFormState } from "@/types/releases";
 import { parseReleaseRolloutSteps, releaseRolloutLimits } from "@/utils";
 
 /**
  * 比例灰度的分阶段放量字段：开关、各步比例、每步观察时长。开启后灰度初始比例取第一步。
  * 规则见 forge-server/docs/release-rollouts.md。
  */
-export function ReleaseRolloutFields<T extends ReleaseRolloutFormState>({
+export function ReleaseRolloutFields({
   control,
   enabled,
   errors,
   idPrefix,
 }: {
-  control: Control<T>;
+  control: Control<BuildReleaseFormState>;
   enabled: boolean;
-  errors: FieldErrors<ReleaseRolloutFormState>;
+  errors: FieldErrors<BuildReleaseFormState>;
   idPrefix: string;
 }) {
   return (
     <div className="space-y-4 rounded-xl bg-muted/40 p-4">
       <Controller
         control={control}
-        name={"rolloutEnabled" as Path<T>}
+        name="rolloutEnabled"
         render={({ field }) => (
           <div className="flex items-start gap-2.5">
             <Checkbox
@@ -54,7 +54,7 @@ export function ReleaseRolloutFields<T extends ReleaseRolloutFormState>({
           >
             <Controller
               control={control}
-              name={"rolloutSteps" as Path<T>}
+              name="rolloutSteps"
               rules={{
                 validate: (value, form) => {
                   if (!form.rolloutEnabled) {
@@ -82,7 +82,7 @@ export function ReleaseRolloutFields<T extends ReleaseRolloutFormState>({
           >
             <Controller
               control={control}
-              name={"rolloutIntervalMinutes" as Path<T>}
+              name="rolloutIntervalMinutes"
               rules={{
                 validate: (value, form) =>
                   !form.rolloutEnabled ||

@@ -1,17 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useMemo } from "react";
 
 import { buildsAllQueryKey, fetchAllBuildsSnapshot } from "@/api/builds";
-import {
-  fetchAllModulesSnapshot,
-  fetchModuleDetailSnapshot,
-  moduleDetailQueryKey,
-  modulesAllQueryKey,
-} from "@/api/modules";
-import { usePagination } from "@/hooks/use-pagination";
+import { fetchAllModulesSnapshot, moduleDetailQueryKey, modulesAllQueryKey } from "@/api/modules";
 import { environmentsSnapshotQueryKey, fetchEnvironmentsSnapshot } from "@/pages/environments";
-import { useApplicationScopeStore } from "@/store/use-application-scope-store";
 
 import {
   deactivateRelease,
@@ -32,72 +24,24 @@ import {
 } from "../api/release-records-snapshot";
 import type { ReleaseRecordsFilters, ReleaseRolloutAction } from "../types";
 
-const emptyReleaseRecordsFilters: ReleaseRecordsFilters = {
-  applicationId: "",
-  environment: "",
-  moduleId: "",
-  releaseType: "",
-  status: "",
-};
-
-export function useReleaseRecordsFilters() {
-  const [searchParams] = useSearchParams();
-  const storedApplicationId = useApplicationScopeStore((state) => state.applicationId);
-  const setStoredApplicationId = useApplicationScopeStore((state) => state.setApplicationId);
-  const initialApplicationId = searchParams.get("applicationId")?.trim() || storedApplicationId;
-  const [filters, setFilters] = useState<ReleaseRecordsFilters>({
-    ...emptyReleaseRecordsFilters,
-    applicationId: initialApplicationId,
-  });
-  const { clampPage, page, pageSize, resetPage, setPage, setPageSize } = usePagination();
-
-  const updateFilters = (patch: Partial<ReleaseRecordsFilters>) => {
-    setFilters((current) => ({ ...current, ...patch }));
-    resetPage();
-  };
-
-  useEffect(() => {
-    const queryApplicationId = searchParams.get("applicationId")?.trim() ?? "";
-    const nextApplicationId = queryApplicationId || storedApplicationId;
-
-    setFilters((current) => {
-      if (current.applicationId === nextApplicationId) {
-        return current;
-      }
-
-      return { ...current, applicationId: nextApplicationId, moduleId: "" };
-    });
-    resetPage();
-    setStoredApplicationId(nextApplicationId);
-  }, [resetPage, searchParams, setStoredApplicationId, storedApplicationId]);
-
-  return {
-    clampPage,
-    filters,
-    page,
-    pageSize,
-    setPage,
-    setPageSize,
-    updateFilters,
-  };
-}
-
 export function useReleaseRecordsData(
   filters: ReleaseRecordsFilters,
   page: number,
   pageSize: number,
+  /** 打开新建发布时才需要全部构建。 */
+  needsBuilds: boolean,
 ) {
   const {
     data: snapshot,
     error,
-    isFetching,
     refetch,
   } = useQuery({
     placeholderData: keepPreviousData,
     queryFn: () => fetchReleaseRecordsSnapshot({ ...filters, page, pageSize }),
     queryKey: releaseRecordsSnapshotQueryKeyWithFilters({ ...filters, page, pageSize }),
   });
-  const { data: buildsSnapshot, isFetching: isBuildsFetching } = useQuery({
+  const { data: buildsSnapshot } = useQuery({
+    enabled: needsBuilds,
     queryFn: () => fetchAllBuildsSnapshot({ applicationId: filters.applicationId }),
     queryKey: buildsAllQueryKey({ applicationId: filters.applicationId }),
   });
@@ -110,8 +54,8 @@ export function useReleaseRecordsData(
     queryKey: environmentsSnapshotQueryKey,
   });
 
-  const buildOptions = useMemo(
-    () => buildsSnapshot?.builds.filter((build) => build.status === "success") ?? [],
+  const successfulBuilds = useMemo(
+    () => buildsSnapshot?.builds.filter((build) => build.status === "success"),
     [buildsSnapshot],
   );
   const applicationSlugByModuleId = useMemo(
@@ -136,28 +80,14 @@ export function useReleaseRecordsData(
     [environmentSnapshot],
   );
 
-  const environmentTones = useMemo(
-    () =>
-      new Map(
-        environmentSnapshot?.environments.map((environment) => [
-          environment.id,
-          environment.tone,
-        ]) ?? [],
-      ),
-    [environmentSnapshot],
-  );
-
   return {
     applicationSlugByModuleId,
-    buildOptions,
     environmentOptions,
-    environmentTones,
     error,
-    isBuildsFetching,
-    isFetching,
     moduleOptions,
     refetch,
     snapshot,
+    successfulBuilds,
   };
 }
 
@@ -166,13 +96,10 @@ const releaseRolloutRefetchIntervalMs = 60_000;
 
 export function useReleaseRecordDetail(releaseId: string) {
   const queryClient = useQueryClient();
-  const [grayPercentageInput, setGrayPercentageInput] = useState("0");
-  const [grayPercentageError, setGrayPercentageError] = useState("");
-  const [grayPercentageMessage, setGrayPercentageMessage] = useState("");
   const {
     data: release,
     error,
-    isFetching,
+    refetch,
   } = useQuery({
     queryFn: () => fetchReleaseRecordDetail(releaseId),
     queryKey: releaseRecordDetailQueryKey(releaseId),
@@ -225,11 +152,6 @@ export function useReleaseRecordDetail(releaseId: string) {
     mutationFn: (description: string) => rollbackRelease(releaseId, description),
     onSuccess: invalidateRelease,
   });
-  const { data: moduleSnapshot } = useQuery({
-    enabled: Boolean(releaseModuleId && releaseModuleId !== "-"),
-    queryFn: () => fetchModuleDetailSnapshot(releaseModuleId ?? ""),
-    queryKey: moduleDetailQueryKey(releaseModuleId),
-  });
   const rolloutMutation = useMutation({
     mutationFn: (action: ReleaseRolloutAction) => updateReleaseRollout(releaseId, action),
     onSuccess: async (updatedRelease) => {
@@ -239,49 +161,25 @@ export function useReleaseRecordDetail(releaseId: string) {
   });
   const grayPercentageMutation = useMutation({
     mutationFn: (grayPercentage: number) => updateReleaseGrayPercentage(releaseId, grayPercentage),
-    onError: (mutationError) => {
-      setGrayPercentageMessage("");
-      setGrayPercentageError(
-        mutationError instanceof Error ? mutationError.message : "灰度比例更新失败",
-      );
-    },
-    onSuccess: async (updatedRelease, grayPercentage) => {
-      setGrayPercentageError("");
-      setGrayPercentageMessage(grayPercentage === 100 ? "已转为全量发布" : "灰度比例已更新");
-      setGrayPercentageInput(String(updatedRelease.grayPercentage));
+    onSuccess: async (updatedRelease) => {
       queryClient.setQueryData(releaseRecordDetailQueryKey(releaseId), updatedRelease);
       await invalidateRelease();
     },
   });
 
-  useEffect(() => {
-    if (release?.releaseType === "gray" && release.grayStrategy === "percentage") {
-      setGrayPercentageInput(String(release.grayPercentage));
-      setGrayPercentageError("");
-      setGrayPercentageMessage("");
-    }
-  }, [release?.grayPercentage, release?.grayStrategy, release?.releaseType]);
-
   return {
-    rolloutMutation,
     deactivateMutation,
     error,
     events,
     eventsError,
-    grayPercentageError,
-    grayPercentageInput,
-    grayPercentageMessage,
     grayPercentageMutation,
-    isFetching,
-    moduleSnapshot,
     health,
     healthError,
     pullStats,
     pullStatsError,
+    refetch,
     release,
     rollbackMutation,
-    setGrayPercentageError,
-    setGrayPercentageInput,
-    setGrayPercentageMessage,
+    rolloutMutation,
   };
 }

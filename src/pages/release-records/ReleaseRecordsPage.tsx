@@ -1,256 +1,231 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Box, GitBranch, Plus, RefreshCw, Rocket } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Rocket, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { buildsSnapshotQueryKey } from "@/api/builds";
 import { createBuildRelease } from "@/api/releases";
-import { ConsoleClearableFilterSelect } from "@/components/common/ConsoleControls";
+import { FilterSelect } from "@/components/common/FilterSelect";
 import {
-  Canvas,
   DataTable,
-  ErrorMessage,
-  FilterBar,
-  ListHeader,
-  PageCrumb,
-  SidePanel,
-  SummaryStats,
+  FilterPills,
+  PageEmptyState,
+  PageErrorState,
+  PageFrame,
+  RecordRow,
+  RecordTile,
   TablePagination,
 } from "@/components/layout";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useApplicationScope } from "@/hooks/use-application-scope";
+import { useListParams } from "@/hooks/use-list-params";
+import { phoneLayoutQuery, useMediaQuery } from "@/hooks/use-media-query";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
-import { toBuildReleaseInput } from "@/utils";
+import { showToast } from "@/store/use-toast-store";
+import { relativeTime, toBuildReleaseInput } from "@/utils";
+
 import { releaseRecordsSnapshotQueryKey } from "./api/release-records-snapshot";
-
-import { CreateReleaseDialog } from "./components/CreateReleaseDialog";
-import { ReleaseDetailPanel } from "./components/ReleaseDetailPanel";
-import { buildReleaseRecordsColumnDefs } from "./components/ReleaseRecordsTable";
-import { useReleaseRecordsData, useReleaseRecordsFilters } from "./hooks";
+import { CreateReleaseDialog, type CreateReleaseFormState } from "./components/CreateReleaseDialog";
+import { ReleaseStatusBadge } from "./components/ReleaseBadges";
+import { buildReleaseRecordsColumnDefs, releaseTileTone } from "./components/ReleaseRecordsColumns";
+import { releaseStatusFilters, releaseTypeFilterOptions } from "./constants";
+import { useReleaseRecordsData } from "./hooks";
 import type { ReleaseRecordsFilters } from "./types";
+import { describeReleaseType } from "./utils";
 
-const releaseTypeFilterOptions = [
-  { label: "全量", value: "full" },
-  { label: "灰度", value: "gray" },
-];
+const emptyFilters = { environment: "", moduleId: "", releaseType: "", status: "" };
 
-type ReleaseRecordsPageProps = {
-  onOpenApplication: (applicationSlug: string) => void;
-  onOpenBuild: (buildId: string) => void;
-  onOpenEnvironment: (environmentId: string) => void;
-  onOpenModule: (moduleId: string) => void;
-  onSelectRelease: (releaseId: string | null) => void;
-  selectedReleaseId?: string;
-};
-
-export function ReleaseRecordsPage({
-  onOpenApplication,
-  onOpenBuild,
-  onOpenEnvironment,
-  onOpenModule,
-  onSelectRelease,
-  selectedReleaseId,
-}: ReleaseRecordsPageProps) {
+export function ReleaseRecordsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const isPhone = useMediaQuery(phoneLayoutQuery);
   const canCreateRelease = usePermission().canAnywhere("release:create");
-  const { clampPage, filters, page, pageSize, setPage, setPageSize, updateFilters } =
-    useReleaseRecordsFilters();
+  const applicationId = useApplicationScope();
+  const {
+    filters: listFilters,
+    page,
+    pageSize,
+    setFilters,
+    setPage,
+    setPageSize,
+  } = useListParams(emptyFilters);
+  const filters = { ...listFilters, applicationId } as ReleaseRecordsFilters;
+  const [isCreating, setIsCreating] = useState(false);
   const {
     applicationSlugByModuleId,
-    buildOptions,
     environmentOptions,
-    environmentTones,
     error,
-    isBuildsFetching,
-    isFetching,
     moduleOptions,
     refetch,
     snapshot,
-  } = useReleaseRecordsData(filters, page, pageSize);
-  const [isCreateReleaseDialogOpen, setIsCreateReleaseDialogOpen] = useState(false);
-  const [releaseError, setReleaseError] = useState("");
-  const [releaseSuccess, setReleaseSuccess] = useState("");
-
-  useEffect(() => {
-    if (snapshot) {
-      clampPage(snapshot.pagination.total);
-    }
-  }, [clampPage, snapshot]);
-
-  const hasPanel = Boolean(selectedReleaseId);
-  const columnDefs = useMemo(
-    () => buildReleaseRecordsColumnDefs(environmentTones, hasPanel),
-    [environmentTones, hasPanel],
-  );
-  const summaryItems = [
-    { id: "", label: "全部", value: snapshot?.summary.total ?? "-" },
-    {
-      id: "active",
-      label: "生效中",
-      tone: "success" as const,
-      value: snapshot?.summary.active ?? "-",
+    successfulBuilds,
+  } = useReleaseRecordsData(filters, page, pageSize, isCreating);
+  const columnDefs = useMemo(() => buildReleaseRecordsColumnDefs(!applicationId), [applicationId]);
+  const createMutation = useMutation({
+    mutationFn: (form: CreateReleaseFormState) =>
+      createBuildRelease(toBuildReleaseInput(form.buildRecordId, form)),
+    onSuccess: async (created) => {
+      setIsCreating(false);
+      showToast("发布已生效");
+      // 直接打开新发布的详情，调比例、推进放量都在详情里做。
+      navigate(`/release-records/${encodeURIComponent(created.id)}`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: releaseRecordsSnapshotQueryKey }),
+        queryClient.invalidateQueries({ queryKey: buildsSnapshotQueryKey() }),
+      ]);
     },
-    { id: "inactive", label: "已失效", value: snapshot?.summary.inactive ?? "-" },
-  ];
+  });
+
+  const counts = snapshot?.summary;
+  const records = snapshot?.records ?? [];
+
+  let content = <div className="h-110 animate-pulse rounded-[22px] bg-card" />;
+  if (error && !snapshot) {
+    content = (
+      <PageErrorState
+        message={error.message}
+        onRetry={() => void refetch()}
+        title="发布记录加载失败"
+      />
+    );
+  } else if (snapshot?.pagination.total === 0) {
+    content = Object.values(listFilters).some(Boolean) ? (
+      <PageEmptyState
+        action={
+          <Button onClick={() => setFilters(emptyFilters)} type="button" variant="outline">
+            清除筛选
+          </Button>
+        }
+        description="换个条件，或者清除全部筛选。"
+        icon={Search}
+        title="没有符合条件的发布"
+      />
+    ) : (
+      <PageEmptyState
+        description="构建成功后，可以把它发布给用户。"
+        icon={Rocket}
+        title="还没有发布过"
+      />
+    );
+  } else if (snapshot) {
+    content = (
+      <>
+        {isPhone ? (
+          <ul className="m-0 list-none p-0">
+            {records.map((release) => (
+              <RecordRow
+                key={release.id}
+                leading={
+                  <RecordTile tone={releaseTileTone(release)}>
+                    {release.buildNumber || "无"}
+                  </RecordTile>
+                }
+                sub={[
+                  release.module,
+                  release.environmentName,
+                  release.releaseType === "gray" && describeReleaseType(release),
+                  relativeTime(release.createdAtRaw),
+                ]
+                  .filter(Boolean)
+                  .join("，")}
+                title={release.commit.title || release.buildBranch || "构建已清理"}
+                to={`/release-records/${encodeURIComponent(release.id)}`}
+                trailing={<ReleaseStatusBadge release={release} />}
+              />
+            ))}
+          </ul>
+        ) : (
+          <DataTable
+            columnDefs={columnDefs}
+            getRowId={({ data }) => data.id}
+            onRowClicked={({ data }) =>
+              data && navigate(`/release-records/${encodeURIComponent(data.id)}`)
+            }
+            rowActionSelector="a"
+            rows={records}
+          />
+        )}
+        <TablePagination
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          page={page}
+          pageSize={pageSize}
+          total={snapshot.pagination.total}
+        />
+      </>
+    );
+  }
 
   return (
     <>
-      <Canvas className={cn(hasPanel && "hidden xl:block")}>
-        <PageCrumb scoped title="发布记录" />
-        <div className="flex flex-col gap-5">
-          <ListHeader
-            title="发布记录"
-            summary={
-              <SummaryStats
-                activeId={filters.status}
-                items={summaryItems}
-                onSelect={(status) =>
-                  updateFilters({ status: status as ReleaseRecordsFilters["status"] })
-                }
-              />
-            }
-            actions={
-              <>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="刷新发布记录"
-                  disabled={isFetching}
-                  onClick={() => {
-                    void refetch();
-                  }}
-                >
-                  <RefreshCw className={cn(isFetching && "animate-spin")} />
-                </Button>
-                <Button
-                  type="button"
-                  disabled={!canCreateRelease}
-                  onClick={() => {
-                    setReleaseError("");
-                    setReleaseSuccess("");
-                    setIsCreateReleaseDialogOpen(true);
-                  }}
-                >
-                  <Plus />
-                  新建发布
-                </Button>
-              </>
-            }
+      <PageFrame
+        actions={
+          canCreateRelease ? (
+            <Button
+              loading={isCreating && !successfulBuilds}
+              onClick={() => {
+                createMutation.reset();
+                setIsCreating(true);
+              }}
+              size="lg"
+              type="button"
+            >
+              {isCreating && !successfulBuilds ? null : <Plus />}
+              新建发布
+            </Button>
+          ) : null
+        }
+        filters={
+          <FilterPills
+            items={releaseStatusFilters.map((item) => ({
+              count: counts?.[item.key],
+              id: item.id,
+              label: item.label,
+            }))}
+            onChange={(status) => setFilters({ status })}
+            value={filters.status}
           />
+        }
+        scoped
+        summary={counts ? `${counts.active} 条正在生效` : "正在加载"}
+        title="发布记录"
+        toolbar={
+          <>
+            <FilterSelect
+              allLabel="全部模块"
+              onChange={(moduleId) => setFilters({ moduleId })}
+              options={moduleOptions}
+              value={filters.moduleId}
+            />
+            <FilterSelect
+              allLabel="全部环境"
+              onChange={(environment) => setFilters({ environment })}
+              options={environmentOptions}
+              value={filters.environment}
+            />
+            <FilterSelect
+              allLabel="全部方式"
+              onChange={(releaseType) => setFilters({ releaseType })}
+              options={releaseTypeFilterOptions}
+              value={filters.releaseType}
+            />
+          </>
+        }
+      >
+        {content}
+      </PageFrame>
 
-          <FilterBar
-            primary={
-              <>
-                <ConsoleClearableFilterSelect
-                  icon={Rocket}
-                  label="类型"
-                  value={filters.releaseType}
-                  options={releaseTypeFilterOptions}
-                  clearLabel="清空类型筛选"
-                  onClear={() => updateFilters({ releaseType: "" })}
-                  onValueChange={(releaseType) =>
-                    updateFilters({
-                      releaseType: releaseType as ReleaseRecordsFilters["releaseType"],
-                    })
-                  }
-                />
-                <ConsoleClearableFilterSelect
-                  icon={Box}
-                  label="模块"
-                  value={filters.moduleId}
-                  options={moduleOptions}
-                  clearLabel="清空模块筛选"
-                  onClear={() => updateFilters({ moduleId: "" })}
-                  onValueChange={(moduleId) => updateFilters({ moduleId })}
-                />
-                <ConsoleClearableFilterSelect
-                  icon={GitBranch}
-                  label="环境"
-                  value={filters.environment}
-                  options={environmentOptions}
-                  clearLabel="清空环境筛选"
-                  onClear={() => updateFilters({ environment: "" })}
-                  onValueChange={(environment) => updateFilters({ environment })}
-                />
-              </>
-            }
-          />
-
-          {releaseSuccess ? <Alert variant="success">{releaseSuccess}</Alert> : null}
-
-          {error && !snapshot ? (
-            <ErrorMessage error={error} onRetry={() => void refetch()} />
-          ) : !snapshot ? (
-            <div className="h-96 animate-pulse rounded-xl bg-muted" />
-          ) : (
-            <div className="overflow-hidden rounded-xl bg-card shadow-edge">
-              <DataTable
-                className="rounded-none shadow-none"
-                rows={snapshot.records}
-                columnDefs={columnDefs}
-                getRowId={({ data }) => data.id}
-                selectedRowId={selectedReleaseId}
-                onRowClicked={({ data }) => {
-                  if (data) {
-                    onSelectRelease(data.id);
-                  }
-                }}
-              />
-              <TablePagination
-                page={page}
-                pageSize={pageSize}
-                total={snapshot.pagination.total}
-                onPageChange={setPage}
-                onPageSizeChange={setPageSize}
-              />
-            </div>
-          )}
-        </div>
-      </Canvas>
-
-      {selectedReleaseId ? (
-        <SidePanel label="发布详情">
-          <ReleaseDetailPanel
-            key={selectedReleaseId}
-            releaseId={selectedReleaseId}
-            onClose={() => onSelectRelease(null)}
-            onOpenApplication={onOpenApplication}
-            onOpenBuild={onOpenBuild}
-            onOpenEnvironment={onOpenEnvironment}
-            onOpenModule={onOpenModule}
-          />
-        </SidePanel>
+      {isCreating && successfulBuilds ? (
+        <CreateReleaseDialog
+          applicationSlugByModuleId={applicationSlugByModuleId}
+          builds={successfulBuilds}
+          defaults={{ environment: filters.environment, moduleId: filters.moduleId }}
+          isSubmitting={createMutation.isPending}
+          onClose={() => setIsCreating(false)}
+          onSubmit={(form) => createMutation.mutate(form)}
+          submitError={createMutation.error?.message ?? ""}
+        />
       ) : null}
-
-      <CreateReleaseDialog
-        applicationSlugByModuleId={applicationSlugByModuleId}
-        buildOptions={buildOptions}
-        isBuildsFetching={isBuildsFetching}
-        isOpen={isCreateReleaseDialogOpen}
-        submitError={releaseError}
-        onClose={() => {
-          setIsCreateReleaseDialogOpen(false);
-          setReleaseError("");
-        }}
-        onSubmit={async (form) => {
-          setReleaseError("");
-          setReleaseSuccess("");
-
-          try {
-            const created = await createBuildRelease(toBuildReleaseInput(form.buildRecordId, form));
-            setReleaseSuccess(`发布已生效：${created.createdAt}`);
-            setIsCreateReleaseDialogOpen(false);
-            // 直接打开新发布的详情，调比例、推进放量都在详情里做。
-            onSelectRelease(created.id);
-            await queryClient.invalidateQueries({ queryKey: releaseRecordsSnapshotQueryKey });
-            await queryClient.invalidateQueries({ queryKey: buildsSnapshotQueryKey() });
-          } catch (createError) {
-            setReleaseError(
-              createError instanceof Error ? createError.message : "发布失败，请稍后重试",
-            );
-          }
-        }}
-      />
     </>
   );
 }

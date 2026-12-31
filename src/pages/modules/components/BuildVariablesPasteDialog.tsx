@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
 import { Field } from "@/components/common/Field";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -78,7 +83,7 @@ export function BuildVariablesPasteDialog({
   }
 
   return (
-    <Drawer
+    <FormDialog
       isOpen={isOpen}
       onClose={isSubmitting ? undefined : onClose}
       labelledBy="build-variables-paste-title"
@@ -109,13 +114,12 @@ export function BuildVariablesPasteDialog({
           }
         })}
       >
-        <DrawerHeader
-          onClose={onClose}
+        <FormDialogHeader
           title="批量粘贴构建变量"
           titleId="build-variables-paste-title"
           description="粘贴 .env 格式的内容，每行一个 KEY=VALUE，# 开头的行会忽略。同一作用环境下的同名变量会被覆盖。"
         />
-        <DrawerBody className="space-y-5">
+        <FormDialogBody className="space-y-5">
           <Field
             label="变量"
             required
@@ -225,16 +229,14 @@ export function BuildVariablesPasteDialog({
               </div>
             </Alert>
           ) : null}
-        </DrawerBody>
-        <DrawerFooter>
-          <Button variant="outline" type="button" onClick={onClose} disabled={isSubmitting}>
-            取消
-          </Button>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={isSubmitting} />
           <Button type="submit" loading={isSubmitting}>
             {parsed.variables.length > 1 ? `保存 ${parsed.variables.length} 个变量` : "保存"}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useRefreshSession } from "@/hooks/use-refresh-session";
 import { cn } from "@/lib/utils";
 
-import { RoleRequestDrawer } from "./components/RoleRequestDrawer";
+import { RoleRequestDialog } from "./components/RoleRequestDialog";
 import { roleRequestStatusLabels, roleRequestStatusVariants } from "./constants";
 
 type ReviewTarget = { request: RoleRequestRecord; decision: "approve" | "reject" };
@@ -32,7 +32,7 @@ type ReviewTarget = { request: RoleRequestRecord; decision: "approve" | "reject"
 export function AccessRequestsPage() {
   const queryClient = useQueryClient();
   const refreshSession = useRefreshSession();
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<RoleRequestRecord | null>(null);
@@ -105,7 +105,7 @@ export function AccessRequestsPage() {
                 type="button"
                 onClick={() => {
                   setMessage("");
-                  setIsDrawerOpen(true);
+                  setIsDialogOpen(true);
                 }}
               >
                 <Plus />
@@ -189,11 +189,11 @@ export function AccessRequestsPage() {
         </Tabs>
       </div>
 
-      {isDrawerOpen ? (
-        <RoleRequestDrawer
-          onClose={() => setIsDrawerOpen(false)}
+      {isDialogOpen ? (
+        <RoleRequestDialog
+          onClose={() => setIsDialogOpen(false)}
           onSubmitted={() => {
-            setIsDrawerOpen(false);
+            setIsDialogOpen(false);
             setMessage("申请已提交，等待审批。");
           }}
         />

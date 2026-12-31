@@ -1,4 +1,4 @@
-export type TestPlanStatusFilter = "" | "open" | "closed";
+export type TestPlanStatusFilter = "open" | "closed";
 
 export type TestPlanListFilters = {
   applicationId: string;
@@ -11,6 +11,13 @@ export type TestPlanCreateFormState = {
   environment: string;
   name: string;
   link: string;
+  ttlDays: string;
+};
+
+export type TestPlanSettingsFormState = {
+  link: string;
+  name: string;
+  /** 为空表示不修改有效期。 */
   ttlDays: string;
 };
 

@@ -30,19 +30,19 @@ import type { StorageConfigRecord, StorageStatus } from "@/types/storage";
 import { storagePageQueryKey, storageSnapshotQueryKey } from "./api/storage-query-keys";
 import { deleteStorageConfiguration } from "./api/storage-snapshot";
 import { adapterToneClass, statusClass, statusLabel } from "./constants";
-import { StorageFormDrawer } from "./StorageCreatePage";
+import { StorageFormDialog } from "./StorageCreatePage";
 
 type StoragePageProps = {
   /** 新建或编辑时在列表之上打开的抽屉；undefined 表示不打开。 */
-  drawer?: { mode: "create" } | { mode: "edit"; storageId: string };
-  onCloseDrawer: () => void;
+  dialog?: { mode: "create" } | { mode: "edit"; storageId: string };
+  onCloseDialog: () => void;
   onCreateStorage: () => void;
   onEditStorage: (storageId: string) => void;
 };
 
 export function StoragePage({
-  drawer,
-  onCloseDrawer,
+  dialog,
+  onCloseDialog,
   onCreateStorage,
   onEditStorage,
 }: StoragePageProps) {
@@ -211,7 +211,7 @@ export function StoragePage({
                   : undefined
               }
               rowActionSelector="[data-storage-row-action]"
-              selectedRowId={drawer?.mode === "edit" ? drawer.storageId : undefined}
+              selectedRowId={dialog?.mode === "edit" ? dialog.storageId : undefined}
             />
             <TablePagination
               page={page}
@@ -223,13 +223,13 @@ export function StoragePage({
           </div>
         )}
       </div>
-      {drawer ? (
-        <StorageFormDrawer
-          key={drawer.mode === "edit" ? drawer.storageId : "new"}
-          mode={drawer.mode}
-          onBack={onCloseDrawer}
-          onSaved={onCloseDrawer}
-          storageId={drawer.mode === "edit" ? drawer.storageId : undefined}
+      {dialog ? (
+        <StorageFormDialog
+          key={dialog.mode === "edit" ? dialog.storageId : "new"}
+          mode={dialog.mode}
+          onBack={onCloseDialog}
+          onSaved={onCloseDialog}
+          storageId={dialog.mode === "edit" ? dialog.storageId : undefined}
         />
       ) : null}
       <ConfirmDialog

@@ -2,7 +2,13 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { type AssignableUser, resolveAssignableUser } from "@/api/feishu-user-search";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -84,8 +90,8 @@ export function StorageCreatePage({
   if (isEditMode && !storageConfig) {
     return (
       <>
-        <DrawerHeader title="编辑存储配置" onClose={onBack} />
-        <DrawerBody>
+        <FormDialogHeader title="编辑存储配置" />
+        <FormDialogBody>
           {isFetching ? (
             <div className="h-80 animate-pulse rounded-xl bg-muted" />
           ) : (
@@ -93,7 +99,7 @@ export function StorageCreatePage({
               没有找到这份存储配置，它可能已被删除或路径无效。
             </p>
           )}
-        </DrawerBody>
+        </FormDialogBody>
       </>
     );
   }
@@ -160,8 +166,8 @@ export function StorageCreatePage({
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(handleFormSubmit)}>
-      <DrawerHeader title={title} description={description} onClose={onBack} />
-      <DrawerBody className="space-y-5">
+      <FormDialogHeader title={title} description={description} />
+      <FormDialogBody className="space-y-5">
         {formError ? <Alert variant="danger">{formError}</Alert> : null}
         {isCurrentTestPassed ? <Alert variant="success">当前配置测试通过，可以保存。</Alert> : null}
         {isTestStale ? <Alert variant="warning">字段已变更，请重新测试后再保存。</Alert> : null}
@@ -173,11 +179,9 @@ export function StorageCreatePage({
           register={register}
         />
         <StorageConnectionSection control={control} isEditMode={isEditMode} register={register} />
-      </DrawerBody>
-      <DrawerFooter>
-        <Button variant="outline" type="button" onClick={onBack}>
-          取消
-        </Button>
+      </FormDialogBody>
+      <FormDialogFooter>
+        <FormDialogCancel />
         <Button
           type={isCurrentTestPassed ? "submit" : "button"}
           loading={isSubmitting || isTesting}
@@ -185,16 +189,16 @@ export function StorageCreatePage({
         >
           {primaryActionLabel}
         </Button>
-      </DrawerFooter>
+      </FormDialogFooter>
     </form>
   );
 }
 
 /** 新建、编辑存储配置的右侧抽屉，叠在存储列表之上。 */
-export function StorageFormDrawer(props: StorageCreatePageProps) {
+export function StorageFormDialog(props: StorageCreatePageProps) {
   return (
-    <Drawer isOpen onClose={props.onBack} className="max-w-2xl">
+    <FormDialog isOpen onClose={props.onBack} className="max-w-2xl">
       <StorageCreatePage {...props} />
-    </Drawer>
+    </FormDialog>
   );
 }

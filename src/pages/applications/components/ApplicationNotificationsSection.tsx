@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { NotificationChannel } from "../api/notification-channels";
 import { notificationDeliveryStatusLabels, notificationEventLabels } from "../constants";
 import { useApplicationNotifications, useNotificationDeliveries } from "../hooks";
-import { NotificationChannelFormDrawer } from "./NotificationChannelFormDrawer";
+import { NotificationChannelFormDialog } from "./NotificationChannelFormDialog";
 
 /**
  * 应用的通知通道：发布健康出现问题时发到飞书群。规则见 forge-server/docs/notifications.md。
@@ -81,7 +81,7 @@ export function ApplicationNotificationsSection({
       </SectionCard>
 
       {formTarget !== undefined ? (
-        <NotificationChannelFormDrawer
+        <NotificationChannelFormDialog
           channel={formTarget ?? undefined}
           onClose={closeForm}
           onSubmit={saveChannel}

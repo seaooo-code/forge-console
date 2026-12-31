@@ -10,8 +10,14 @@ import {
   roleScopeLabels,
   rolesQueryKey,
 } from "@/api/roles";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
 import { Field } from "@/components/common/Field";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,13 +32,13 @@ import { useApplicationScopeStore } from "@/store/use-application-scope-store";
 
 import type { RoleRequestFormState } from "../types";
 
-type RoleRequestDrawerProps = {
+type RoleRequestDialogProps = {
   onClose: () => void;
   onSubmitted: () => void;
 };
 
 /** 申请角色：应用级角色还要选应用；期限从审批通过时起算。 */
-export function RoleRequestDrawer({ onClose, onSubmitted }: RoleRequestDrawerProps) {
+export function RoleRequestDialog({ onClose, onSubmitted }: RoleRequestDialogProps) {
   const queryClient = useQueryClient();
   const currentApplicationId = useApplicationScopeStore((state) => state.applicationId);
   const { data: roles = [] } = useQuery({ queryFn: fetchRoles, queryKey: rolesQueryKey });
@@ -72,17 +78,16 @@ export function RoleRequestDrawer({ onClose, onSubmitted }: RoleRequestDrawerPro
   });
 
   return (
-    <Drawer isOpen onClose={mutation.isPending ? undefined : onClose} className="max-w-xl">
+    <FormDialog isOpen onClose={mutation.isPending ? undefined : onClose} className="max-w-xl">
       <form
         className="flex min-h-0 flex-1 flex-col"
         onSubmit={handleSubmit((form) => mutation.mutate(form))}
       >
-        <DrawerHeader
+        <FormDialogHeader
           title="申请权限"
           description="应用级角色由该应用的负责人审批，租户级角色由租户管理员审批"
-          onClose={onClose}
         />
-        <DrawerBody className="space-y-4">
+        <FormDialogBody className="space-y-4">
           {mutation.error ? <Alert variant="danger">{mutation.error.message}</Alert> : null}
           <Field
             label="角色"
@@ -170,16 +175,14 @@ export function RoleRequestDrawer({ onClose, onSubmitted }: RoleRequestDrawerPro
               })}
             />
           </Field>
-        </DrawerBody>
-        <DrawerFooter>
-          <Button variant="outline" type="button" onClick={onClose} disabled={mutation.isPending}>
-            取消
-          </Button>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={mutation.isPending} />
           <Button type="submit" loading={mutation.isPending}>
             提交申请
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

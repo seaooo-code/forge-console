@@ -22,7 +22,7 @@ export function Field({ label, htmlFor, required, hint, error, className, childr
     <div className={cn("space-y-1.5", className)}>
       <label
         htmlFor={htmlFor}
-        className="flex items-center gap-1 font-medium text-muted-foreground text-xs"
+        className="flex items-center gap-1 font-medium text-foreground text-sm"
       >
         {label}
         {required ? <span className="text-destructive">*</span> : null}

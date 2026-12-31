@@ -1,30 +1,18 @@
-import { cn } from "@/lib/utils";
+import { StatusChip } from "@/components/common/StatusChip";
 
-import { buildStatusClass, buildStatusLabels } from "../constants";
+import { buildStatusChipKinds, buildStatusLabels } from "../constants";
 import type { BuildRunStatus } from "../types";
 
 export function BuildStatusBadge({
-  status,
   className,
+  status,
 }: {
-  status: BuildRunStatus;
   className?: string;
+  status: BuildRunStatus;
 }) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-md px-2 font-medium text-xs leading-none",
-        buildStatusClass[status],
-        className,
-      )}
-    >
-      <i
-        className={cn(
-          "size-1.5 rounded-full bg-current",
-          (status === "running" || status === "queued") && "animate-pulse",
-        )}
-      />
+    <StatusChip className={className} kind={buildStatusChipKinds[status]}>
       {buildStatusLabels[status]}
-    </span>
+    </StatusChip>
   );
 }

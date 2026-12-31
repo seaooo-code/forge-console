@@ -243,13 +243,6 @@ export const releaseName = (release: ReleasePointerRecord) =>
   release.commit.title ||
   (release.buildNumber ? `构建 ${release.buildNumber}` : "没有记录提交说明");
 
-export function relativeTime(value: string) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return formatDistanceToNowStrict(date, { addSuffix: true, locale: zhCN });
-}
-
 export function expiresInLabel(value: string) {
   if (!value) return "";
   const date = new Date(value);

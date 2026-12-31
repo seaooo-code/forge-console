@@ -1,8 +1,14 @@
 import { PenLine, Plus, Trash2 } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
 import { Field } from "@/components/common/Field";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { SectionCard } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -129,7 +135,7 @@ export function ApplicationChannelsSection({
         </div>
       </SectionCard>
 
-      <Drawer
+      <FormDialog
         isOpen={formTarget !== undefined}
         onClose={closeForm}
         labelledBy="release-channel-form-title"
@@ -137,8 +143,7 @@ export function ApplicationChannelsSection({
         className="max-w-lg"
       >
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={submitForm}>
-          <DrawerHeader
-            onClose={closeForm}
+          <FormDialogHeader
             title={isEditing ? "编辑渠道" : "新建渠道"}
             titleId="release-channel-form-title"
             descriptionId="release-channel-form-description"
@@ -148,7 +153,7 @@ export function ApplicationChannelsSection({
                 : "渠道标识要和客户端打包时写入的值一致，创建后不能修改。"
             }
           />
-          <DrawerBody className="space-y-5">
+          <FormDialogBody className="space-y-5">
             <Field
               label="渠道标识"
               htmlFor="release-channel-code"
@@ -199,17 +204,15 @@ export function ApplicationChannelsSection({
               />
             </Field>
             {actionError ? <Alert variant="danger">{actionError}</Alert> : null}
-          </DrawerBody>
-          <DrawerFooter>
-            <Button variant="outline" type="button" disabled={isSubmitting} onClick={closeForm}>
-              取消
-            </Button>
+          </FormDialogBody>
+          <FormDialogFooter>
+            <FormDialogCancel disabled={isSubmitting} />
             <Button type="submit" loading={isSubmitting}>
               {isEditing ? "保存" : "创建渠道"}
             </Button>
-          </DrawerFooter>
+          </FormDialogFooter>
         </form>
-      </Drawer>
+      </FormDialog>
 
       <ConfirmDialog
         isOpen={deleteTarget !== null}

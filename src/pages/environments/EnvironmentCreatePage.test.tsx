@@ -132,7 +132,7 @@ describe("EnvironmentsPage", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <EnvironmentsPage
-          onCloseDrawer={vi.fn()}
+          onCloseDialog={vi.fn()}
           onCreateEnvironment={vi.fn()}
           onEditEnvironment={vi.fn()}
         />

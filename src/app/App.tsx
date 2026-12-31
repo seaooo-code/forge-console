@@ -37,6 +37,9 @@ const BuildAdapterEditPage = lazy(async () => ({
   default: (await import("@/pages/build-adapters")).BuildAdapterEditPage,
 }));
 
+const BuildDetailPage = lazy(async () => ({
+  default: (await import("@/pages/builds")).BuildDetailPage,
+}));
 const BuildsPage = lazy(async () => ({
   default: (await import("@/pages/builds")).BuildsPage,
 }));
@@ -47,6 +50,10 @@ const CodeSourcesPage = lazy(async () => ({
 
 const OverviewPage = lazy(async () => ({
   default: (await import("@/pages/overview")).OverviewPage,
+}));
+
+const ReleaseDetailPage = lazy(async () => ({
+  default: (await import("@/pages/release-records")).ReleaseDetailPage,
 }));
 
 const ReleaseRecordsPage = lazy(async () => ({
@@ -193,11 +200,11 @@ function ConsoleRoutes() {
         <Route path="modules/new" element={<ModuleCreateRoute />} />
         <Route path="modules/:moduleId/edit" element={<ModuleEditRoute />} />
         <Route path="modules/:moduleId" element={<ModuleDetailRoute />} />
-        <Route path="builds" element={<BuildsRoute />} />
-        <Route path="builds/:buildId" element={<BuildsRoute />} />
-        <Route path="release-records" element={<ReleaseRecordsRoute />} />
-        <Route path="release-records/:releaseId" element={<ReleaseRecordsRoute />} />
-        <Route path="test-plans" element={<TestPlansRoute />} />
+        <Route path="builds" element={<BuildsPage />} />
+        <Route path="builds/:buildId" element={<BuildDetailRoute />} />
+        <Route path="release-records" element={<ReleaseRecordsPage />} />
+        <Route path="release-records/:releaseId" element={<ReleaseDetailRoute />} />
+        <Route path="test-plans" element={<TestPlansPage />} />
         <Route path="test-plans/:testPlanId" element={<TestPlanDetailRoute />} />
         <Route path="deployments" element={<Navigate to="/release-records" replace />} />
         <Route path="deployments/:releaseId" element={<DeploymentDetailRedirect />} />
@@ -434,86 +441,19 @@ function ModuleDetailRoute() {
   );
 }
 
-function BuildsRoute() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { buildId } = useParams<{ buildId: string }>();
-
-  return (
-    <BuildsPage
-      selectedBuildId={buildId}
-      onSelectBuild={(nextBuildId: string | null) =>
-        navigate(
-          `${nextBuildId ? `/builds/${encodeURIComponent(nextBuildId)}` : "/builds"}${location.search}`,
-        )
-      }
-      onOpenBuildAdapter={(adapterId: string) =>
-        navigate(`/build-adapters/${encodeURIComponent(adapterId)}`)
-      }
-      onOpenEnvironment={(environmentId: string) =>
-        navigate(`/environments/${encodeURIComponent(environmentId)}/edit`)
-      }
-      onOpenRelease={(releaseId: string) =>
-        navigate(`/release-records/${encodeURIComponent(releaseId)}`)
-      }
-      onOpenStorage={(storageId: string) =>
-        navigate(`/storage/${encodeURIComponent(storageId)}/edit`)
-      }
-    />
-  );
-}
-
-function TestPlansRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <TestPlansPage
-      onOpenTestPlan={(id: string) => navigate(`/test-plans/${encodeURIComponent(id)}`)}
-    />
-  );
+function BuildDetailRoute() {
+  const { buildId = "" } = useParams<{ buildId: string }>();
+  return <BuildDetailPage key={buildId} buildId={buildId} />;
 }
 
 function TestPlanDetailRoute() {
-  const navigate = useNavigate();
-  const { testPlanId } = useParams<{ testPlanId: string }>();
-
-  if (!testPlanId) {
-    return <Navigate to="/test-plans" replace />;
-  }
-  return (
-    <TestPlanDetailPage
-      key={testPlanId}
-      id={testPlanId}
-      onBack={() => navigate("/test-plans")}
-      onOpenBuild={(buildId: string) => navigate(`/builds/${encodeURIComponent(buildId)}`)}
-      onOpenTestPlan={(id: string) => navigate(`/test-plans/${encodeURIComponent(id)}`)}
-    />
-  );
+  const { testPlanId = "" } = useParams<{ testPlanId: string }>();
+  return <TestPlanDetailPage key={testPlanId} id={testPlanId} />;
 }
 
-function ReleaseRecordsRoute() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { releaseId } = useParams<{ releaseId: string }>();
-
-  return (
-    <ReleaseRecordsPage
-      selectedReleaseId={releaseId}
-      onSelectRelease={(nextReleaseId: string | null) =>
-        navigate(
-          `${nextReleaseId ? `/release-records/${encodeURIComponent(nextReleaseId)}` : "/release-records"}${location.search}`,
-        )
-      }
-      onOpenApplication={(applicationSlug: string) =>
-        navigate(`/apps/${encodeURIComponent(applicationSlug)}`)
-      }
-      onOpenBuild={(buildId: string) => navigate(`/builds/${encodeURIComponent(buildId)}`)}
-      onOpenEnvironment={(environmentId: string) =>
-        navigate(`/environments/${encodeURIComponent(environmentId)}/edit`)
-      }
-      onOpenModule={(moduleId: string) => navigate(`/modules/${encodeURIComponent(moduleId)}`)}
-    />
-  );
+function ReleaseDetailRoute() {
+  const { releaseId = "" } = useParams<{ releaseId: string }>();
+  return <ReleaseDetailPage key={releaseId} releaseId={releaseId} />;
 }
 
 function DeploymentDetailRedirect() {
@@ -531,7 +471,7 @@ function EnvironmentsRoute() {
   const navigate = useNavigate();
   const location = useLocation();
   const { environmentId } = useParams<{ environmentId: string }>();
-  const drawer = environmentId
+  const dialog = environmentId
     ? { environmentId, mode: "edit" as const }
     : location.pathname === "/environments/new"
       ? { mode: "create" as const }
@@ -539,8 +479,8 @@ function EnvironmentsRoute() {
 
   return (
     <EnvironmentsPage
-      drawer={drawer}
-      onCloseDrawer={() => navigate("/environments")}
+      dialog={dialog}
+      onCloseDialog={() => navigate("/environments")}
       onCreateEnvironment={() => navigate("/environments/new")}
       onCreateStorage={() => navigate("/storage/new")}
       onEditEnvironment={(nextEnvironmentId: string) =>
@@ -568,7 +508,7 @@ function TenantsRoute() {
   const navigate = useNavigate();
   const location = useLocation();
   const { tenantId } = useParams<{ tenantId: string }>();
-  const drawer = tenantId
+  const dialog = tenantId
     ? { mode: "edit" as const, tenantId }
     : location.pathname === "/tenants/new"
       ? { mode: "create" as const }
@@ -576,8 +516,8 @@ function TenantsRoute() {
 
   return (
     <TenantsPage
-      drawer={drawer}
-      onCloseDrawer={() => navigate("/tenants")}
+      dialog={dialog}
+      onCloseDialog={() => navigate("/tenants")}
       onCreateTenant={() => navigate("/tenants/new")}
       onEditTenant={(nextTenantId: string) =>
         navigate(`/tenants/${encodeURIComponent(nextTenantId)}/edit`)
@@ -590,7 +530,7 @@ function StorageRoute() {
   const navigate = useNavigate();
   const location = useLocation();
   const { storageId } = useParams<{ storageId: string }>();
-  const drawer = storageId
+  const dialog = storageId
     ? { mode: "edit" as const, storageId }
     : location.pathname === "/storage/new"
       ? { mode: "create" as const }
@@ -598,8 +538,8 @@ function StorageRoute() {
 
   return (
     <StoragePage
-      drawer={drawer}
-      onCloseDrawer={() => navigate("/storage")}
+      dialog={dialog}
+      onCloseDialog={() => navigate("/storage")}
       onCreateStorage={() => navigate("/storage/new")}
       onEditStorage={(nextStorageId: string) =>
         navigate(`/storage/${encodeURIComponent(nextStorageId)}/edit`)

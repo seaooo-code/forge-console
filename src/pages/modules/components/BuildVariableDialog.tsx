@@ -1,6 +1,12 @@
 import { type ReactNode, useEffect } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -78,7 +84,7 @@ export function BuildVariableDialog({
   }
 
   return (
-    <Drawer
+    <FormDialog
       isOpen={isOpen}
       onClose={isSubmitting ? undefined : onClose}
       labelledBy="build-variable-dialog-title"
@@ -92,15 +98,14 @@ export function BuildVariableDialog({
           await onSubmit(keepSecret ? null : { ...form, key: form.key.trim() });
         })}
       >
-        <DrawerHeader
-          onClose={onClose}
+        <FormDialogHeader
           title={isEditMode ? "编辑构建变量" : "新增构建变量"}
           titleId="build-variable-dialog-title"
           descriptionId="build-variable-dialog-description"
           description="普通变量通过 --build-arg 传入，密钥变量通过 BuildKit --secret 传入且只写不读。同名变量的环境专属值优先于全部环境。"
         />
 
-        <DrawerBody className="space-y-5">
+        <FormDialogBody className="space-y-5">
           <Field label="Key" error={errors.key?.message}>
             <Input
               readOnly={isEditMode}
@@ -205,18 +210,16 @@ export function BuildVariableDialog({
           </Field>
 
           {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
-        </DrawerBody>
+        </FormDialogBody>
 
-        <DrawerFooter>
-          <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
-            取消
-          </Button>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={isSubmitting} />
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? "保存中" : "保存"}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }
 

@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
 import { environmentsSnapshotQueryKey } from "./api/environment-query-keys";
 import { fetchEnvironmentsSnapshot } from "./api/environments-snapshot";
 import { environmentIconOptions, environmentStatusLabels, toneOptions } from "./constants";
-import { EnvironmentFormDrawer } from "./EnvironmentCreatePage";
+import { EnvironmentFormDialog } from "./EnvironmentCreatePage";
 import type { RuntimeEnvironment } from "./types";
 
 type EnvironmentsPageProps = {
   /** 新建或编辑时在列表之上打开的抽屉；undefined 表示不打开。 */
-  drawer?: { mode: "create" } | { mode: "edit"; environmentId: string };
-  onCloseDrawer: () => void;
+  dialog?: { mode: "create" } | { mode: "edit"; environmentId: string };
+  onCloseDialog: () => void;
   onCreateEnvironment: () => void;
   /** 新建环境时没有存储配置，引导去创建存储。 */
   onCreateStorage?: () => void;
@@ -26,8 +26,8 @@ type EnvironmentsPageProps = {
 };
 
 export function EnvironmentsPage({
-  drawer,
-  onCloseDrawer,
+  dialog,
+  onCloseDialog,
   onCreateEnvironment,
   onCreateStorage,
   onEditEnvironment,
@@ -100,21 +100,21 @@ export function EnvironmentsPage({
               key={environment.id}
               canManageEnvironments={canManageEnvironments}
               environment={environment}
-              isSelected={drawer?.mode === "edit" && drawer.environmentId === environment.id}
+              isSelected={dialog?.mode === "edit" && dialog.environmentId === environment.id}
               onEditEnvironment={onEditEnvironment}
             />
           ))}
         </section>
       )}
 
-      {drawer ? (
-        <EnvironmentFormDrawer
-          key={drawer.mode === "edit" ? drawer.environmentId : "new"}
-          environmentId={drawer.mode === "edit" ? drawer.environmentId : undefined}
-          mode={drawer.mode}
-          onBack={onCloseDrawer}
+      {dialog ? (
+        <EnvironmentFormDialog
+          key={dialog.mode === "edit" ? dialog.environmentId : "new"}
+          environmentId={dialog.mode === "edit" ? dialog.environmentId : undefined}
+          mode={dialog.mode}
+          onBack={onCloseDialog}
           onCreateStorage={onCreateStorage}
-          onSaved={onCloseDrawer}
+          onSaved={onCloseDialog}
         />
       ) : null}
     </div>

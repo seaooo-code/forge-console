@@ -1,60 +1,48 @@
+import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
-import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { fetchModuleDetailSnapshot, moduleDetailQueryKey } from "@/api/modules";
 
 import { CommitCard } from "@/components/common/CommitInfo";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { MainlineReleaseNotice } from "@/components/common/MainlineReleaseNotice";
+import { ReleaseAudienceFields } from "@/components/common/ReleaseAudienceFields";
 import { ReleaseChannelField } from "@/components/common/ReleaseChannelField";
 import { ReleaseCommitDiff } from "@/components/common/ReleaseCommitDiff";
-import { ReleaseRolloutFields } from "@/components/common/ReleaseRolloutFields";
 import { ReleaseUpdateModeField } from "@/components/common/ReleaseUpdateModeField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ReleaseRuntimeVersionNotice } from "@/pages/release-records";
 import { defaultReleaseRolloutForm } from "@/utils";
 
-import type {
-  ActiveFullReleaseTarget,
-  BuildReleaseFormState,
-  BuildReleaseType,
-  BuildRunRecord,
-} from "../types";
+import type { ActiveFullReleaseTarget, BuildReleaseFormState, BuildRunRecord } from "../types";
 import { isBuildOlderThanActiveRelease } from "../utils";
-import { Field } from "./Field";
 
 export function BuildReleaseDialog({
-  applicationSlug,
   build,
   getActiveFullRelease,
-  isOpen,
+  isSubmitting,
   onClose,
   onSubmit,
   submitError,
 }: {
-  /** 构建所属应用的 slug，用来读取应用的发布渠道。 */
-  applicationSlug: string;
-  build: BuildRunRecord | null;
+  build: BuildRunRecord;
   /** 返回该构建所在模块、环境、运行时版本下指定渠道生效中的全量发布。 */
   getActiveFullRelease: (channel: string) => ActiveFullReleaseTarget | undefined;
-  isOpen: boolean;
+  isSubmitting: boolean;
   onClose: () => void;
-  onSubmit: (form: BuildReleaseFormState) => Promise<void>;
+  onSubmit: (form: BuildReleaseFormState) => void;
   submitError: string;
 }) {
   const {
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors },
     handleSubmit,
-    reset,
     watch,
   } = useForm<BuildReleaseFormState>({
     defaultValues: {
@@ -66,57 +54,44 @@ export function BuildReleaseDialog({
     },
   });
   const releaseType = watch("releaseType");
-  const rolloutEnabled = releaseType === "gray" && watch("rolloutEnabled");
   const activeFullRelease = getActiveFullRelease(watch("channel"));
-  const isDuplicateFullRelease =
-    releaseType === "full" && Boolean(build && activeFullRelease?.buildId === build.id);
+  const isDuplicateFullRelease = releaseType === "full" && activeFullRelease?.buildId === build.id;
   const isRollbackFullRelease =
     releaseType === "full" &&
     Boolean(
-      build &&
-        activeFullRelease &&
+      activeFullRelease &&
         activeFullRelease.buildId !== build.id &&
         isBuildOlderThanActiveRelease(build, activeFullRelease),
     );
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    reset({
-      ...defaultReleaseRolloutForm,
-      channel: "",
-      grayPercentage: 1,
-      releaseType: "full",
-    });
-  }, [isOpen, reset]);
-
-  if (!isOpen || !build) {
-    return null;
-  }
+  // 渠道列表按应用读取，应用标识只在模块上有。
+  const { data: moduleSnapshot } = useQuery({
+    queryFn: () => fetchModuleDetailSnapshot(build.moduleId),
+    queryKey: moduleDetailQueryKey(build.moduleId),
+  });
+  const applicationSlug = moduleSnapshot?.modules[0]?.applicationSlug ?? "";
 
   return (
-    <Drawer
-      isOpen={isOpen}
-      onClose={onClose}
+    <FormDialog
+      isOpen
+      onClose={isSubmitting ? undefined : onClose}
       labelledBy="build-release-dialog-title"
       describedBy="build-release-dialog-description"
       className="max-w-lg"
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(onSubmit)}>
-        <DrawerHeader
-          onClose={onClose}
-          title="发布构建"
+        <FormDialogHeader
+          title={`发布 ${build.module} 到${build.version}`}
           titleId="build-release-dialog-title"
           descriptionId="build-release-dialog-description"
-          description={`把构建 #${build.number}（${build.module}，${build.createdAt}）发布到${build.version}。`}
+          description={`构建 ${build.number}，运行时 ${build.runtimeVersion}`}
         />
 
-        <DrawerBody className="space-y-5">
-          <ReleaseRuntimeVersionNotice runtimeVersion={build.runtimeVersion} />
-          <section className="space-y-2">
-            <h3 className="m-0 font-medium text-muted-foreground text-xs">要发布的代码</h3>
+        <FormDialogBody className="space-y-5">
+          <ReleaseAudienceFields control={control} errors={errors} idPrefix="build-release" />
+
+          <section className="space-y-1.5">
+            <h3 className="m-0 font-medium text-sm">要发布的代码</h3>
             <CommitCard commit={build.commit} />
             {releaseType === "full" ? (
               <MainlineReleaseNotice branch={build.branch} defaultBranch={build.defaultBranch} />
@@ -155,115 +130,34 @@ export function BuildReleaseDialog({
             )}
           />
 
-          <Field label="发布类型" inputId="build-release-type">
-            <Controller
-              control={control}
-              name="releaseType"
-              render={({ field }) => (
-                <Select
-                  value={field.value}
-                  onValueChange={(value: BuildReleaseType) => field.onChange(value)}
-                >
-                  <SelectTrigger id="build-release-type" className="w-full">
-                    <SelectValue placeholder="选择发布类型" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="full">全量</SelectItem>
-                    <SelectItem value="gray">比例灰度</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            />
-          </Field>
-
-          {releaseType === "gray" ? (
-            <ReleaseRolloutFields
-              control={control}
-              enabled={rolloutEnabled}
-              errors={errors}
-              idPrefix="build-release"
-            />
-          ) : null}
-
-          {releaseType === "gray" && !rolloutEnabled ? (
-            <Field label="初始比例" inputId="build-release-gray-percentage">
-              <Controller
-                control={control}
-                name="grayPercentage"
-                rules={{
-                  max: { message: "初始比例不能超过 99", value: 99 },
-                  min: { message: "初始比例不能小于 0", value: 0 },
-                }}
-                render={({ field }) => {
-                  const value =
-                    typeof field.value === "number" && !Number.isNaN(field.value) ? field.value : 0;
-                  const updateValue = (nextValue: number) =>
-                    field.onChange(Math.min(99, Math.max(0, nextValue)));
-
-                  return (
-                    <div className="grid gap-2">
-                      <div className="flex items-center gap-3">
-                        <input
-                          id="build-release-gray-percentage"
-                          type="range"
-                          min={0}
-                          max={99}
-                          value={value}
-                          onChange={(event) => updateValue(Number(event.target.value))}
-                          className="h-2 flex-1 accent-primary"
-                        />
-                        <Input
-                          type="number"
-                          min={0}
-                          max={99}
-                          value={value}
-                          onChange={(event) => updateValue(Number(event.target.value))}
-                          className="w-24"
-                        />
-                      </div>
-                      {errors.grayPercentage ? (
-                        <div className="text-destructive text-xs">
-                          {errors.grayPercentage.message}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                }}
-              />
-            </Field>
-          ) : null}
-
           {isDuplicateFullRelease ? (
-            <Alert variant="warning">
-              该构建已是该渠道、该运行时版本下生效中的全量发布，不能重复提交全量发布。
-            </Alert>
+            <Alert variant="warning">这个构建已经是线上全量，不需要再发布。</Alert>
           ) : null}
           {isRollbackFullRelease ? (
             <Alert variant="warning">
-              当前生效构建创建于 {activeFullRelease?.build?.createdAt}
-              ，早于它的构建发布会回退访问路由。
+              线上是更新的构建 {activeFullRelease?.buildNumber}，发布这个构建等于回退。
             </Alert>
           ) : null}
 
           {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
-        </DrawerBody>
+        </FormDialogBody>
 
-        <DrawerFooter>
-          <Button variant="outline" type="button" disabled={isSubmitting} onClick={onClose}>
-            取消
-          </Button>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={isSubmitting} />
           <Button type="submit" disabled={isSubmitting || isDuplicateFullRelease}>
             {isSubmitting ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" />
                 发布中
               </>
+            ) : releaseType === "full" ? (
+              "发布给全部用户"
             ) : (
-              "确认发布"
+              "开始灰度"
             )}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

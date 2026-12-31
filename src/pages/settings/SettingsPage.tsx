@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
 
-import { ListHeader } from "@/components/layout";
+import { PageFrame } from "@/components/layout";
 import { usePermission } from "@/hooks/use-permission";
 
 import { settingsEntries } from "./constants";
@@ -18,11 +18,7 @@ export function SettingsPage({ pendingRequestCount }: SettingsPageProps) {
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      <ListHeader
-        title="设置"
-        summary={<p className="m-0 text-muted-foreground text-sm">平台级配置，平时很少改</p>}
-      />
+    <PageFrame title="设置" summary="平台级配置，平时很少改">
       <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2 xl:grid-cols-3">
         {entries.map(({ description, href, icon: Icon, id, label }) => (
           <li key={id}>
@@ -47,6 +43,6 @@ export function SettingsPage({ pendingRequestCount }: SettingsPageProps) {
           </li>
         ))}
       </ul>
-    </div>
+    </PageFrame>
   );
 }

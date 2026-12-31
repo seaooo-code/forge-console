@@ -10,20 +10,20 @@ import { useAuthStore } from "@/store/use-auth-store";
 
 import { fetchTenants, tenantsQueryKey } from "./api";
 import { tenantStatusLabels } from "./constants";
-import { TenantFormDrawer } from "./TenantFormDrawer";
+import { TenantFormDialog } from "./TenantFormDialog";
 import type { Tenant } from "./types";
 
 type TenantsPageProps = {
   /** 新建或编辑时在列表之上打开的抽屉；undefined 表示不打开。 */
-  drawer?: { mode: "create" } | { mode: "edit"; tenantId: string };
-  onCloseDrawer: () => void;
+  dialog?: { mode: "create" } | { mode: "edit"; tenantId: string };
+  onCloseDialog: () => void;
   onCreateTenant: () => void;
   onEditTenant: (tenantId: string) => void;
 };
 
 export function TenantsPage({
-  drawer,
-  onCloseDrawer,
+  dialog,
+  onCloseDialog,
   onCreateTenant,
   onEditTenant,
 }: TenantsPageProps) {
@@ -39,7 +39,7 @@ export function TenantsPage({
   });
   const activeCount = tenants?.filter((tenant) => tenant.status === "active").length;
   const editingTenant =
-    drawer?.mode === "edit" ? tenants?.find((tenant) => tenant.id === drawer.tenantId) : undefined;
+    dialog?.mode === "edit" ? tenants?.find((tenant) => tenant.id === dialog.tenantId) : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -93,7 +93,7 @@ export function TenantsPage({
             <TenantCard
               key={tenant.id}
               isCurrent={session?.activeTenant.id === tenant.id}
-              isSelected={drawer?.mode === "edit" && drawer.tenantId === tenant.id}
+              isSelected={dialog?.mode === "edit" && dialog.tenantId === tenant.id}
               onEdit={onEditTenant}
               tenant={tenant}
             />
@@ -101,12 +101,12 @@ export function TenantsPage({
         </section>
       )}
 
-      {drawer?.mode === "create" ? <TenantFormDrawer onClose={onCloseDrawer} /> : null}
-      {drawer?.mode === "edit" && editingTenant ? (
-        <TenantFormDrawer key={editingTenant.id} tenant={editingTenant} onClose={onCloseDrawer} />
+      {dialog?.mode === "create" ? <TenantFormDialog onClose={onCloseDialog} /> : null}
+      {dialog?.mode === "edit" && editingTenant ? (
+        <TenantFormDialog key={editingTenant.id} tenant={editingTenant} onClose={onCloseDialog} />
       ) : null}
-      {drawer?.mode === "edit" && tenants && !editingTenant ? (
-        <Alert variant="warning">没有找到租户 {drawer.tenantId}，它可能已被删除或路径无效。</Alert>
+      {dialog?.mode === "edit" && tenants && !editingTenant ? (
+        <Alert variant="warning">没有找到租户 {dialog.tenantId}，它可能已被删除或路径无效。</Alert>
       ) : null}
     </div>
   );

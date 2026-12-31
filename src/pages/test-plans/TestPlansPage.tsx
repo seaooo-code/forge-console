@@ -1,158 +1,138 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleDot, ClipboardCheck, Plus, RefreshCw, UserRound } from "lucide-react";
-import { useState } from "react";
+import { ClipboardList, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 
-import { ConsoleClearableFilterSelect } from "@/components/common/ConsoleControls";
-import { EmptyState } from "@/components/common/StateBlock";
-import { ErrorMessage, FilterBar, ListHeader, SummaryStats } from "@/components/layout";
+import {
+  DataTable,
+  FilterPills,
+  PageEmptyState,
+  PageErrorState,
+  PageFrame,
+  RecordRow,
+  RecordTile,
+} from "@/components/layout";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { useApplicationScopeStore } from "@/store/use-application-scope-store";
-import { useAuthStore } from "@/store/use-auth-store";
+import { useApplicationScope } from "@/hooks/use-application-scope";
+import { useListParams } from "@/hooks/use-list-params";
+import { phoneLayoutQuery, useMediaQuery } from "@/hooks/use-media-query";
+import { showToast } from "@/store/use-toast-store";
 
 import { fetchTestPlans, testPlansQueryKey } from "./api";
-import { TestAccountsDialog } from "./components/TestAccountsDialog";
 import { TestPlanCreateDialog } from "./components/TestPlanCreateDialog";
-import {
-  testPlanStatusClass,
-  testPlanStatusFilterOptions,
-  testPlanStatusLabels,
-} from "./constants";
-import type { TestPlanListFilters, TestPlanStatusFilter } from "./types";
-import { formatDateTime, formatRemaining } from "./utils";
+import { buildTestPlansColumnDefs, describeTestPlanExpiry } from "./components/TestPlansColumns";
+import type { TestPlanListFilters } from "./types";
 
-type TestPlansPageProps = {
-  onOpenTestPlan: (id: string) => void;
-};
-
-/** 提测单列表：按左上角选中的应用过滤，默认只看进行中的提测单。 */
-export function TestPlansPage({ onOpenTestPlan }: TestPlansPageProps) {
-  const applicationId = useApplicationScopeStore((state) => state.applicationId);
-  const session = useAuthStore((state) => state.session);
-  const [status, setStatus] = useState<TestPlanStatusFilter>("open");
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isAccountsOpen, setIsAccountsOpen] = useState(false);
-  const filters: TestPlanListFilters = { applicationId, environment: "", status };
-  const { data, error, isFetching, refetch } = useQuery({
-    queryFn: () => fetchTestPlans(filters),
-    queryKey: testPlansQueryKey(filters),
+/** 提测单列表：按选中的应用过滤，默认只看进行中的提测单。 */
+export function TestPlansPage() {
+  const navigate = useNavigate();
+  const isPhone = useMediaQuery(phoneLayoutQuery);
+  const applicationId = useApplicationScope();
+  const { filters, setFilters } = useListParams({ status: "open" });
+  const [isCreating, setIsCreating] = useState(false);
+  const openFilters: TestPlanListFilters = { applicationId, environment: "", status: "open" };
+  const closedFilters: TestPlanListFilters = { ...openFilters, status: "closed" };
+  const openPlans = useQuery({
+    queryFn: () => fetchTestPlans(openFilters),
+    queryKey: testPlansQueryKey(openFilters),
   });
+  const closedPlans = useQuery({
+    queryFn: () => fetchTestPlans(closedFilters),
+    queryKey: testPlansQueryKey(closedFilters),
+  });
+  const isOpenList = filters.status !== "closed";
+  const { data, error, refetch } = isOpenList ? openPlans : closedPlans;
   const plans = data?.testPlans ?? [];
-  const openCount = plans.filter((plan) => plan.status === "open").length;
+  const columnDefs = useMemo(() => buildTestPlansColumnDefs(!applicationId), [applicationId]);
+
+  let content = <div className="h-110 animate-pulse rounded-[22px] bg-card" />;
+  if (error && !data) {
+    content = (
+      <PageErrorState
+        message={error.message}
+        onRetry={() => void refetch()}
+        title="提测单加载失败"
+      />
+    );
+  } else if (data && plans.length === 0) {
+    content = (
+      <PageEmptyState
+        description="一个需求一张：选好模块分支，再加测试账号，App 就能拿到这些构建。"
+        icon={ClipboardList}
+        title={isOpenList ? "没有进行中的提测单" : "没有结束的提测单"}
+      />
+    );
+  } else if (data) {
+    content = isPhone ? (
+      <ul className="m-0 list-none p-0">
+        {plans.map((plan) => (
+          <RecordRow
+            key={plan.id}
+            leading={
+              <RecordTile>
+                <ClipboardList />
+              </RecordTile>
+            }
+            sub={`${plan.environmentName || plan.environment}，${plan.itemCount} 个模块，${plan.memberCount} 人`}
+            title={plan.name}
+            to={`/test-plans/${encodeURIComponent(plan.id)}`}
+            trailing={
+              <span className="shrink-0 text-muted-foreground text-sm">
+                {describeTestPlanExpiry(plan)}
+              </span>
+            }
+          />
+        ))}
+      </ul>
+    ) : (
+      <DataTable
+        columnDefs={columnDefs}
+        getRowId={({ data: plan }) => plan.id}
+        onRowClicked={({ data: plan }) =>
+          plan && navigate(`/test-plans/${encodeURIComponent(plan.id)}`)
+        }
+        rowActionSelector="a"
+        rows={plans}
+      />
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5">
-      <ListHeader
-        title="提测单"
-        summary={
-          <SummaryStats
-            items={[
-              { id: "total", label: "张提测单", value: data ? plans.length : "-" },
-              { id: "open", label: "张进行中", tone: "success", value: data ? openCount : "-" },
-            ]}
-          />
-        }
+    <>
+      <PageFrame
         actions={
-          <>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="刷新提测单"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-            >
-              <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
-            </Button>
-            <Button variant="outline" onClick={() => setIsAccountsOpen(true)}>
-              <UserRound className="size-4" />
-              我的测试账号
-            </Button>
-            <Button onClick={() => setIsCreateOpen(true)} disabled={!session}>
-              <Plus className="size-4" />
-              新建提测单
-            </Button>
-          </>
+          <Button onClick={() => setIsCreating(true)} size="lg" type="button">
+            <Plus />
+            新建提测单
+          </Button>
         }
-      />
-
-      <FilterBar
-        primary={
-          <ConsoleClearableFilterSelect
-            icon={CircleDot}
-            label={
-              status
-                ? `状态：${testPlanStatusFilterOptions.find((option) => option.value === status)?.label}`
-                : "状态"
-            }
-            options={testPlanStatusFilterOptions}
-            value={status}
-            clearLabel="清空状态筛选"
-            onClear={() => setStatus("")}
-            onValueChange={(value) => setStatus(value as TestPlanStatusFilter)}
+        filters={
+          <FilterPills
+            items={[
+              { count: openPlans.data?.pagination.total, id: "open", label: "进行中" },
+              { count: closedPlans.data?.pagination.total, id: "closed", label: "已结束" },
+            ]}
+            onChange={(status) => setFilters({ status })}
+            value={isOpenList ? "open" : "closed"}
           />
         }
-      />
-
-      {error ? <ErrorMessage error={error} onRetry={() => void refetch()} /> : null}
-
-      {data && plans.length === 0 ? (
-        <div className="rounded-xl bg-card p-10 shadow-edge">
-          <EmptyState
-            icon={ClipboardCheck}
-            title={status === "open" ? "没有进行中的提测单" : "没有提测单"}
-            description="一个需求一张提测单：选好要测的模块分支，再把测试账号加进来，App 就会拿到这些构建。"
-          />
-        </div>
-      ) : (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {plans.map((plan) => (
-            <button
-              key={plan.id}
-              type="button"
-              onClick={() => onOpenTestPlan(plan.id)}
-              className="flex flex-col gap-3 rounded-xl bg-card p-4 text-left shadow-edge transition-colors hover:bg-hover"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-foreground text-sm">{plan.name}</div>
-                  <div className="mt-0.5 truncate text-muted-foreground text-xs">
-                    {plan.applicationName} · {plan.environmentName || plan.environment}
-                  </div>
-                </div>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-md px-2 py-0.5 font-medium text-xs",
-                    testPlanStatusClass[plan.status],
-                  )}
-                >
-                  {testPlanStatusLabels[plan.status]}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs">
-                <span>{plan.itemCount} 个模块</span>
-                <span>{plan.memberCount} 个账号</span>
-                <span>
-                  {plan.status === "open"
-                    ? formatRemaining(plan.expiresAt)
-                    : `到期 ${formatDateTime(plan.expiresAt)}`}
-                </span>
-                <span className="ml-auto">{plan.createdBy}</span>
-              </div>
-            </button>
-          ))}
-        </section>
-      )}
-
-      <TestPlanCreateDialog
-        defaultApplicationId={applicationId}
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onCreated={(id) => {
-          setIsCreateOpen(false);
-          onOpenTestPlan(id);
-        }}
-      />
-      <TestAccountsDialog isOpen={isAccountsOpen} onClose={() => setIsAccountsOpen(false)} />
-    </div>
+        scoped
+        summary="测试账号先拿到指定分支的构建，不影响其他人"
+        title="提测单"
+      >
+        {content}
+      </PageFrame>
+      {isCreating ? (
+        <TestPlanCreateDialog
+          applicationId={applicationId}
+          onClose={() => setIsCreating(false)}
+          onCreated={(id) => {
+            setIsCreating(false);
+            showToast("提测单已创建，接着加模块和测试账号");
+            navigate(`/test-plans/${encodeURIComponent(id)}`);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

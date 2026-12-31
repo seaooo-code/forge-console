@@ -9,8 +9,14 @@ import {
   rolesQueryKey,
   updateRole,
 } from "@/api/roles";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
 import { Field } from "@/components/common/Field";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,7 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { RoleFormState } from "../types";
 import { groupPermissions } from "../utils";
 
-type RoleFormDrawerProps = {
+type RoleFormDialogProps = {
   /** 编辑的角色；为 null 时新建。 */
   role: RoleRecord | null;
   permissions: PermissionInfo[];
@@ -36,7 +42,7 @@ type RoleFormDrawerProps = {
 };
 
 /** 新建、编辑自定义角色。范围建好后不能改；应用级角色只能选应用权限。 */
-export function RoleFormDrawer({ role, permissions, onClose, onSaved }: RoleFormDrawerProps) {
+export function RoleFormDialog({ role, permissions, onClose, onSaved }: RoleFormDialogProps) {
   const queryClient = useQueryClient();
   const {
     control,
@@ -80,17 +86,16 @@ export function RoleFormDrawer({ role, permissions, onClose, onSaved }: RoleForm
   };
 
   return (
-    <Drawer isOpen onClose={mutation.isPending ? undefined : onClose} className="max-w-xl">
+    <FormDialog isOpen onClose={mutation.isPending ? undefined : onClose} className="max-w-xl">
       <form
         className="flex min-h-0 flex-1 flex-col"
         onSubmit={handleSubmit((form) => mutation.mutate(form))}
       >
-        <DrawerHeader
+        <FormDialogHeader
           title={role ? `编辑角色「${role.name}」` : "新建角色"}
           description="修改权限会立即对所有持有该角色的人生效"
-          onClose={onClose}
         />
-        <DrawerBody className="space-y-4">
+        <FormDialogBody className="space-y-4">
           {mutation.error ? <Alert variant="danger">{mutation.error.message}</Alert> : null}
           <Field label="名称" htmlFor="role-name" required error={errors.name?.message}>
             <Input
@@ -195,16 +200,14 @@ export function RoleFormDrawer({ role, permissions, onClose, onSaved }: RoleForm
               </Field>
             )}
           />
-        </DrawerBody>
-        <DrawerFooter>
-          <Button variant="outline" type="button" onClick={onClose} disabled={mutation.isPending}>
-            取消
-          </Button>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={mutation.isPending} />
           <Button type="submit" loading={mutation.isPending}>
             {role ? "保存修改" : "新建角色"}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

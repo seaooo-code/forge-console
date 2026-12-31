@@ -21,23 +21,23 @@ export function TestPlanConflictDialog({
   return (
     <ConfirmDialog
       confirmLabel="移出并继续"
-      description="同一个账号在同一个模块上只能属于一张进行中的提测单。确认后，这些账号会从下面的提测单中移出，对方提测单的条目和其他成员不受影响。"
+      description="同一个账号在同一个模块只能属于一张提测单。继续后，这些账号会从原来的提测单移出，那张单里的其他人不受影响。"
       isOpen={Boolean(conflicts)}
       isPending={isPending}
       onCancel={onCancel}
       onConfirm={onConfirm}
-      title="部分账号正在其他提测单里测试"
+      title="这些账号正在别的提测单里"
     >
       <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
         {(conflicts ?? []).map((conflict) => (
           <li
             key={`${conflict.userId}-${conflict.testPlan.id}`}
-            className="rounded-lg bg-muted px-3 py-2 text-sm"
+            className="rounded-xl bg-secondary px-4 py-2.5 text-sm"
           >
-            <span className="font-mono">{conflict.userId}</span>
-            <span className="text-muted-foreground"> 将从 </span>
+            <span className="font-medium tabular-nums">{conflict.userId}</span>
+            <span className="text-muted-foreground"> 从 </span>
             <span className="font-medium">「{conflict.testPlan.name}」</span>
-            <span className="text-muted-foreground"> 移出，重叠模块：</span>
+            <span className="text-muted-foreground"> 移出，都在测 </span>
             {conflict.moduleIds.map((id) => moduleNames[id] ?? id).join("、")}
           </li>
         ))}

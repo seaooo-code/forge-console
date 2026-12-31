@@ -4,7 +4,14 @@ import { Controller, useForm } from "react-hook-form";
 
 import { BranchCommitSummary } from "@/components/common/BranchCommitSummary";
 import { BranchPicker } from "@/components/common/BranchPicker";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
+import { Field } from "@/components/common/Field";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +23,6 @@ import {
 } from "@/components/ui/select";
 
 import type { BuildCreateFormState, BuildEnvironmentOption, BuildModuleOption } from "../types";
-import { Field } from "./Field";
 
 type BuildCreateDialogProps = {
   /** 从某个模块或环境点进来时预先选好的值。 */
@@ -86,7 +92,7 @@ function BuildCreateForm({
   }, [firstEnvironment, firstModule, getValues, setValue]);
 
   return (
-    <Drawer
+    <FormDialog
       isOpen={isOpen}
       onClose={onClose}
       labelledBy="build-create-dialog-title"
@@ -94,16 +100,15 @@ function BuildCreateForm({
       className="max-w-lg"
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(onSubmit)}>
-        <DrawerHeader
-          onClose={onClose}
+        <FormDialogHeader
           title="新建构建"
-          description="选择模块、分支与环境后提交构建，产物会上传到环境绑定的存储配置。"
+          description="只构建，不会发布。构建成功后再决定发不发。"
           titleId="build-create-dialog-title"
           descriptionId="build-create-dialog-description"
         />
 
-        <DrawerBody className="space-y-5">
-          <Field label="模块" inputId="build-create-module">
+        <FormDialogBody className="space-y-5">
+          <Field label="模块" htmlFor="build-create-module">
             <Controller
               control={control}
               name="moduleId"
@@ -140,7 +145,7 @@ function BuildCreateForm({
             ) : null}
           </Field>
 
-          <Field label="分支" inputId="build-create-branch">
+          <Field label="分支" htmlFor="build-create-branch">
             <Controller
               control={control}
               name="branch"
@@ -165,7 +170,7 @@ function BuildCreateForm({
             />
           </Field>
 
-          <Field label="环境" inputId="build-create-environment">
+          <Field label="环境" htmlFor="build-create-environment">
             <Controller
               control={control}
               name="environment"
@@ -197,12 +202,10 @@ function BuildCreateForm({
           {!isEnvironmentsFetching && !hasEnvironmentOptions ? (
             <Alert variant="warning">暂无可用环境，请先在环境管理中创建环境。</Alert>
           ) : null}
-        </DrawerBody>
+        </FormDialogBody>
 
-        <DrawerFooter>
-          <Button variant="outline" type="button" disabled={isSubmitting} onClick={onClose}>
-            取消
-          </Button>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={isSubmitting} />
           <Button
             type="submit"
             disabled={
@@ -219,11 +222,11 @@ function BuildCreateForm({
                 提交中
               </>
             ) : (
-              "提交构建"
+              "开始构建"
             )}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

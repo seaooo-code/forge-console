@@ -2,7 +2,12 @@ import { Check, Copy, KeyRound } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { type Control, Controller, type FieldErrors } from "react-hook-form";
 
-import { DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
+import {
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Button } from "@/components/ui/button";
 import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
@@ -42,12 +47,11 @@ export function CreateAccessTokenForm({
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={onSubmit}>
-      <DrawerHeader
+      <FormDialogHeader
         title="新建访问令牌"
         description="先生成明文令牌，再填写名称和过期时间保存。"
-        onClose={onClose}
       />
-      <DrawerBody className="space-y-5">
+      <FormDialogBody className="space-y-5">
         <div className="rounded-lg bg-surface-2 p-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -111,11 +115,9 @@ export function CreateAccessTokenForm({
             </Field>
           )}
         />
-      </DrawerBody>
-      <DrawerFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          取消
-        </Button>
+      </FormDialogBody>
+      <FormDialogFooter>
+        <FormDialogCancel />
         <Button
           type="submit"
           loading={isCreating}
@@ -123,7 +125,7 @@ export function CreateAccessTokenForm({
         >
           保存令牌
         </Button>
-      </DrawerFooter>
+      </FormDialogFooter>
     </form>
   );
 }

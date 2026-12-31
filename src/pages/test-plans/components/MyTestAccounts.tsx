@@ -1,0 +1,89 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+
+import { ErrorMessage, SectionCard } from "@/components/layout";
+import { Button } from "@/components/ui/button";
+import { EnvironmentName } from "@/pages/environments";
+import { showToast } from "@/store/use-toast-store";
+
+import { deleteMyTestAccount, fetchMyTestAccounts, testAccountsQueryKey } from "../api";
+import { TestAccountDialog } from "./TestAccountDialog";
+
+/** 账号设置里的「我的测试账号」。 */
+export function MyTestAccounts() {
+  const queryClient = useQueryClient();
+  const [isAdding, setIsAdding] = useState(false);
+  const { data: accounts, error } = useQuery({
+    queryFn: fetchMyTestAccounts,
+    queryKey: testAccountsQueryKey,
+  });
+  const remove = useMutation({
+    mutationFn: ({ environment, userId }: { environment: string; userId: string }) =>
+      deleteMyTestAccount(environment, userId),
+    onSuccess: async (_, { userId }) => {
+      showToast(`已移除 ${userId}`);
+      await queryClient.invalidateQueries({ queryKey: testAccountsQueryKey });
+    },
+  });
+
+  return (
+    <SectionCard
+      actions={
+        <Button onClick={() => setIsAdding(true)} type="button" variant="outline">
+          <Plus />
+          添加账号
+        </Button>
+      }
+      description="加入提测单时会自动用这里的账号，不同环境分开保存。"
+      title="我的测试账号"
+    >
+      {(error ?? remove.error) ? <ErrorMessage error={(error ?? remove.error) as Error} /> : null}
+      {accounts?.length === 0 ? (
+        <p className="m-0 text-muted-foreground text-sm">还没有保存测试账号。</p>
+      ) : (
+        <ul className="m-0 grid list-none gap-1 p-0">
+          {accounts?.map((account) => (
+            <li
+              key={`${account.environment}-${account.userId}`}
+              className="flex min-h-11 items-center gap-3 text-sm"
+            >
+              <EnvironmentName
+                className="w-20 shrink-0"
+                environmentId={account.environment}
+                fallback={account.environment}
+              />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-medium tabular-nums">{account.userId}</span>
+                {account.note ? (
+                  <span className="ml-2 text-muted-foreground">{account.note}</span>
+                ) : null}
+              </span>
+              <Button
+                aria-label={`移除 ${account.userId}`}
+                disabled={remove.isPending}
+                onClick={() =>
+                  remove.mutate({ environment: account.environment, userId: account.userId })
+                }
+                size="icon"
+                type="button"
+                variant="ghost"
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {isAdding ? (
+        <TestAccountDialog
+          onClose={() => setIsAdding(false)}
+          onSaved={(account) => {
+            setIsAdding(false);
+            showToast(`已保存 ${account.userId}`);
+          }}
+        />
+      ) : null}
+    </SectionCard>
+  );
+}

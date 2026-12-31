@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { Drawer } from "@/components/common/Drawer";
+import { FormDialog } from "@/components/common/FormDialog";
 import { EmptyState } from "@/components/common/StateBlock";
 import { ErrorMessage, ListHeader, SummaryStats } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
@@ -213,7 +213,7 @@ export function AccessTokensPage() {
         )}
       </div>
 
-      <Drawer isOpen={isCreateOpen} onClose={closeCreate}>
+      <FormDialog isOpen={isCreateOpen} onClose={closeCreate}>
         {errorMessage ? (
           <div className="px-6 pt-5">
             <Alert variant="danger">{errorMessage}</Alert>
@@ -230,7 +230,7 @@ export function AccessTokensPage() {
           onGenerate={() => void handleGenerate()}
           onSubmit={handleSubmit(handleCreate)}
         />
-      </Drawer>
+      </FormDialog>
 
       <ConfirmDialog
         isOpen={disableTarget !== null}

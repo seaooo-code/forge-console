@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
 import { Field } from "@/components/common/Field";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -16,7 +22,7 @@ import type { NotificationFormState } from "../types";
 import { notificationEventsFromForm, toNotificationFormState } from "../utils";
 
 /** 新建或编辑通知通道。编辑时 Webhook 和密钥留空表示沿用已保存的值，界面只显示地址末 6 位。 */
-export function NotificationChannelFormDrawer({
+export function NotificationChannelFormDialog({
   channel,
   onClose,
   onSubmit,
@@ -68,7 +74,7 @@ export function NotificationChannelFormDrawer({
   });
 
   return (
-    <Drawer
+    <FormDialog
       isOpen
       onClose={onClose}
       labelledBy="notification-channel-form-title"
@@ -76,14 +82,13 @@ export function NotificationChannelFormDrawer({
       className="max-w-lg"
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
-        <DrawerHeader
-          onClose={onClose}
+        <FormDialogHeader
           title={isEditing ? "编辑通知通道" : "新建通知通道"}
           titleId="notification-channel-form-title"
           descriptionId="notification-channel-form-description"
           description="发布健康出现问题时，把消息发到飞书群。Webhook 地址只会保存在服务端，保存后不再显示。"
         />
-        <DrawerBody className="space-y-5">
+        <FormDialogBody className="space-y-5">
           <Field
             label="名称"
             htmlFor="notification-channel-name"
@@ -231,16 +236,14 @@ export function NotificationChannelFormDrawer({
           </div>
 
           {submitError ? <p className="text-destructive text-sm">{submitError}</p> : null}
-        </DrawerBody>
-        <DrawerFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-            取消
-          </Button>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={isSubmitting} />
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? "保存中…" : "保存"}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

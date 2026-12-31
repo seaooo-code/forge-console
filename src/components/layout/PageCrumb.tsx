@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
 
 import { ApplicationSwitcher } from "@/components/common/ApplicationSwitcher";
+import { listHref } from "@/hooks/use-list-params";
 
 type PageCrumbProps = {
   /** 上级页面，例如「设置」。 */
@@ -23,7 +24,7 @@ export function PageCrumb({ parent, scoped, title }: PageCrumbProps) {
       ) : null}
       {parent ? (
         <>
-          <Link className="text-muted-foreground hover:text-foreground" to={parent.href}>
+          <Link className="text-muted-foreground hover:text-foreground" to={listHref(parent.href)}>
             {parent.label}
           </Link>
           <ChevronRight className="size-3.5 text-faint" />

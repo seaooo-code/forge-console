@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
 
-import { RoleFormDrawer } from "./components/RoleFormDrawer";
+import { RoleFormDialog } from "./components/RoleFormDialog";
 import { TenantBindingsSection } from "./components/TenantBindingsSection";
 import { groupPermissions } from "./utils";
 
@@ -120,7 +120,7 @@ export function RolesPage() {
       </div>
 
       {editing ? (
-        <RoleFormDrawer
+        <RoleFormDialog
           role={editing === "new" ? null : editing}
           permissions={permissions}
           onClose={() => setEditing(null)}

@@ -33,6 +33,8 @@ const variantIcons: Record<
 
 type AlertProps = React.ComponentProps<"div"> &
   VariantProps<typeof alertVariants> & {
+    /** 右侧的操作按钮，手机上换到下一行。 */
+    action?: React.ReactNode;
     icon?: boolean;
   };
 
@@ -40,13 +42,21 @@ type AlertProps = React.ComponentProps<"div"> &
  * Inline status message used across the console for success / warning / danger /
  * info feedback. Colors are driven by semantic tokens so it follows light/dark.
  */
-function Alert({ className, variant, icon = true, children, ...props }: AlertProps) {
+function Alert({ action, className, variant, icon = true, children, ...props }: AlertProps) {
   const Icon = variantIcons[variant ?? "default"];
 
   return (
     <div role="status" className={cn(alertVariants({ variant }), className)} {...props}>
-      {icon ? <Icon className="mt-0.5 size-4 shrink-0" /> : null}
-      <div className="min-w-0 flex-1 leading-6">{children}</div>
+      {icon ? <Icon className="mt-1 size-4 shrink-0" /> : null}
+      <div
+        className={cn(
+          "min-w-0 flex-1 leading-6",
+          action && "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
+        )}
+      >
+        {action ? <div className="min-w-0 flex-1 basis-60">{children}</div> : children}
+        {action}
+      </div>
     </div>
   );
 }

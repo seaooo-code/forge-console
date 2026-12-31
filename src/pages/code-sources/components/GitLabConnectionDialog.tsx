@@ -1,7 +1,13 @@
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
 import { Field } from "@/components/common/Field";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +56,7 @@ export function GitLabConnectionDialog({
   };
 
   return (
-    <Drawer
+    <FormDialog
       isOpen={isOpen}
       onClose={handleClose}
       labelledBy="gitlab-connection-dialog-title"
@@ -58,8 +64,7 @@ export function GitLabConnectionDialog({
       className="max-w-lg"
     >
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(onSubmit)}>
-        <DrawerHeader
-          onClose={onClose}
+        <FormDialogHeader
           title={isEdit ? "编辑 GitLab 连接" : "新建 GitLab 连接"}
           description={
             isEdit
@@ -70,7 +75,7 @@ export function GitLabConnectionDialog({
           descriptionId="gitlab-connection-dialog-description"
         />
 
-        <DrawerBody className="space-y-5">
+        <FormDialogBody className="space-y-5">
           <Field
             label="名称"
             htmlFor="gitlab-connection-name"
@@ -128,17 +133,15 @@ export function GitLabConnectionDialog({
             />
           </Field>
           {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
-        </DrawerBody>
+        </FormDialogBody>
 
-        <DrawerFooter>
-          <Button type="button" variant="outline" disabled={isSubmitting} onClick={handleClose}>
-            取消
-          </Button>
+        <FormDialogFooter>
+          <FormDialogCancel disabled={isSubmitting} />
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? "校验并保存中" : "保存"}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

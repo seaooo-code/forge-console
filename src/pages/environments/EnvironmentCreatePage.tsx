@@ -4,7 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { fetchAllStorageConfigurationsSnapshot } from "@/api/storage-configurations";
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { FormSectionField, FormSectionHeader } from "@/components/common/FormSectionHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -100,8 +106,8 @@ export function EnvironmentCreatePage({
   if (isLoading || (isEditMode && !environment)) {
     return (
       <>
-        <DrawerHeader title={isEditMode ? "编辑环境" : "新建环境"} onClose={onBack} />
-        <DrawerBody>
+        <FormDialogHeader title={isEditMode ? "编辑环境" : "新建环境"} />
+        <FormDialogBody>
           {isLoading ? (
             <div className="h-64 animate-pulse rounded-xl bg-muted" />
           ) : (
@@ -109,7 +115,7 @@ export function EnvironmentCreatePage({
               没有找到这个环境，它可能已被删除或路径无效。
             </p>
           )}
-        </DrawerBody>
+        </FormDialogBody>
       </>
     );
   }
@@ -147,8 +153,8 @@ export function EnvironmentCreatePage({
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(handleFormSubmit)}>
-      <DrawerHeader title={title} description={description} onClose={onBack} />
-      <DrawerBody className="space-y-5">
+      <FormDialogHeader title={title} description={description} />
+      <FormDialogBody className="space-y-5">
         {formError ? <Alert variant="danger">{formError}</Alert> : null}
 
         <Card className="rounded-lg bg-card p-0">
@@ -335,11 +341,9 @@ export function EnvironmentCreatePage({
             />
           </div>
         </Card>
-      </DrawerBody>
-      <DrawerFooter>
-        <Button variant="outline" type="button" onClick={onBack}>
-          取消
-        </Button>
+      </FormDialogBody>
+      <FormDialogFooter>
+        <FormDialogCancel />
         <Button
           type="submit"
           disabled={!isEditMode && storageConfigurations.length === 0}
@@ -347,17 +351,17 @@ export function EnvironmentCreatePage({
         >
           {isEditMode ? "保存修改" : "保存环境"}
         </Button>
-      </DrawerFooter>
+      </FormDialogFooter>
     </form>
   );
 }
 
 /** 新建、编辑环境的右侧抽屉，叠在环境列表之上。 */
-export function EnvironmentFormDrawer(props: EnvironmentCreatePageProps) {
+export function EnvironmentFormDialog(props: EnvironmentCreatePageProps) {
   return (
-    <Drawer isOpen onClose={props.onBack} className="max-w-xl">
+    <FormDialog isOpen onClose={props.onBack} className="max-w-xl">
       <EnvironmentCreatePage {...props} />
-    </Drawer>
+    </FormDialog>
   );
 }
 

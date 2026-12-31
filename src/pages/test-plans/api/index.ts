@@ -42,15 +42,15 @@ export class TestPlanAPIError extends Error {
 
 const testPlanErrorMessages: Record<string, string> = {
   forbidden: "当前账号没有该应用的提测单管理权限",
-  "invalid test plan request": "提测单参数不合法",
+  "invalid test plan request": "提测单填写的内容不对",
   "test plan build not found": "该分支在这个环境下还没有可用的成功构建",
   "test plan closed": "提测单已关闭或已过期，不能再修改",
-  "test plan member limit exceeded": "提测单成员超过上限",
+  "test plan member limit exceeded": "账号数量超过上限",
   "test plan not found": "提测单不存在",
-  "test plans disabled for environment": "该环境没有开启「允许提测单」，请先在环境设置里开启",
-  "test account not found": "没有找到对应的测试账号，请先在「我的测试账号」里添加",
-  "test plan member not found": "成员不存在",
-  "test plan item not found": "条目不存在",
+  "test plans disabled for environment": "这个环境没有开放提测单，先在环境设置里打开",
+  "test account not found": "没有找到对应的测试账号，先在账号设置里添加",
+  "test plan member not found": "这个账号已经不在名单里",
+  "test plan item not found": "这个模块已经不在提测单里",
   "module not found": "模块不存在",
 };
 
@@ -59,7 +59,7 @@ function testPlanErrorMessage(path: string, status: number, payload?: TestPlanEr
     return `分支 ${payload.branch ?? ""} 已被进行中的提测单「${payload.testPlan?.name ?? ""}」占用`;
   }
   if (payload?.error === "test plan member conflict") {
-    return "部分成员已在其他提测单里测试同一模块";
+    return "有些账号正在别的提测单里测同一个模块";
   }
   const message = payload?.error ? testPlanErrorMessages[payload.error] : undefined;
   return message ?? payload?.error ?? `请求 ${path} 失败：${status}`;

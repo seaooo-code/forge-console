@@ -1,78 +1,44 @@
-import type {
-  ReleasePointerRecord,
-  ReleaseRecordStatus,
-  ReleaseRecordType,
-  ReleaseRollout,
-} from "../types";
+import type { StatusChipKind } from "@/components/common/StatusChip";
 
-export const releaseRecordStatusClass: Record<ReleaseRecordStatus, string> = {
-  active: "bg-success/12 text-success",
-  inactive: "bg-muted text-muted-foreground",
-};
+import type { ReleaseHealth, ReleaseRecordStatus, ReleaseRollout } from "../types";
 
 export const releaseRecordStatusLabels: Record<ReleaseRecordStatus, string> = {
   active: "生效中",
-  inactive: "已失效",
+  inactive: "已结束",
 };
 
-export const releaseRecordTypeLabels: Record<ReleaseRecordType, string> = {
-  full: "全量",
-  gray: "灰度",
-};
+export const releaseStatusFilters = [
+  { id: "", key: "total", label: "全部" },
+  { id: "active", key: "active", label: "生效中" },
+  { id: "inactive", key: "inactive", label: "已结束" },
+] as const;
 
-export function getReleaseRecordTypeLabel(
-  record: Pick<ReleasePointerRecord, "grayPercentage" | "grayStrategy" | "releaseType">,
-) {
-  if (record.releaseType !== "gray") {
-    return "全量";
-  }
+export const releaseTypeFilterOptions = [
+  { label: "全量", value: "full" as const },
+  { label: "灰度", value: "gray" as const },
+];
 
-  if (record.grayStrategy === "targeted") {
-    return "定向（已停用）";
-  }
-  if (record.grayStrategy === "percentage") {
-    return "比例灰度";
-  }
-  return "灰度";
-}
-
-export function getReleaseRecordTargetLabel(
-  record: Pick<ReleasePointerRecord, "grayPercentage" | "grayStrategy" | "releaseType">,
-) {
-  if (record.releaseType !== "gray") {
-    return "默认访问路由";
-  }
-
-  if (record.grayStrategy === "targeted") {
-    return "定向（已停用）";
-  }
-  if (record.grayStrategy === "percentage") {
-    return `比例 ${record.grayPercentage}%`;
-  }
-  return "灰度";
-}
-
-/** 发布健康状态的文案和样式，状态含义见 forge-server/docs/release-health.md 第 5 节。 */
+/** 发布健康状态的文案，状态含义见 forge-server/docs/release-health.md 第 5 节。 */
 export const releaseHealthStatusMeta: Record<
-  "no_reports" | "insufficient_data" | "healthy" | "unhealthy",
-  { className: string; label: string }
+  ReleaseHealth["status"],
+  { kind: StatusChipKind; label: string }
 > = {
-  healthy: { className: "bg-success/12 text-success", label: "健康" },
-  insufficient_data: { className: "bg-muted text-muted-foreground", label: "样本不足" },
-  no_reports: { className: "bg-warning/14 text-warning", label: "无上报" },
-  unhealthy: { className: "bg-destructive-soft text-destructive", label: "异常" },
+  healthy: { kind: "ok", label: "健康" },
+  insufficient_data: { kind: "none", label: "样本不足" },
+  no_reports: { kind: "none", label: "没有上报" },
+  unhealthy: { kind: "failed", label: "异常" },
 };
 
 /** 放量计划的状态文案，见 forge-server/docs/release-rollouts.md 第 3 节。 */
 export const releaseRolloutStatusMeta: Record<
   ReleaseRollout["status"],
-  { label: string; tone: "info" | "warning" | "muted" | "success" }
+  { kind: StatusChipKind; label: string }
 > = {
-  completed: { label: "已走完计划", tone: "success" },
-  ended: { label: "已结束", tone: "muted" },
-  paused: { label: "已暂停", tone: "muted" },
-  running: { label: "观察中", tone: "info" },
-  waiting: { label: "停在当前比例", tone: "warning" },
+  completed: { kind: "ok", label: "已走完计划" },
+  ended: { kind: "none", label: "已结束" },
+  paused: { kind: "canceled", label: "已暂停" },
+  running: { kind: "running", label: "观察中" },
+  waiting: { kind: "waiting", label: "停在当前比例" },
 };
 
 /** 放量计划停在当前比例的原因。 */

@@ -232,3 +232,15 @@ export function getBuildReleaseState(
   }
   return { kind: "release" };
 }
+
+/** 列表和详情里「线上状态」的文字。没有产物的构建不能发布。 */
+export function describeReleaseState(build: BuildRunRecord, state: BuildReleaseState) {
+  if (isLiveBuildStatus(build.status)) return "等构建完成";
+  if (build.status !== "success") return "不能发布";
+  return {
+    full: "全量",
+    gray: `灰度 ${state.kind === "gray" ? state.grayPercentage : 0}%`,
+    release: "可以发布",
+    rollback: "旧版本",
+  }[state.kind];
+}

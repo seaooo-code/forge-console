@@ -2,7 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
-import { Drawer, DrawerBody, DrawerFooter, DrawerHeader } from "@/components/common/Drawer";
+import {
+  FormDialog,
+  FormDialogBody,
+  FormDialogCancel,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/common/FormDialog";
 import { FormSectionField, FormSectionHeader } from "@/components/common/FormSectionHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,14 +26,14 @@ import { createTenant, tenantsQueryKey, updateTenant } from "./api";
 import { defaultTenantForm, tenantStatusLabels } from "./constants";
 import type { Tenant, TenantFormState, TenantStatus } from "./types";
 
-type TenantFormDrawerProps = {
+type TenantFormDialogProps = {
   /** 编辑的租户；undefined 表示新建。 */
   tenant?: Tenant;
   onClose: () => void;
 };
 
 /** 新建、编辑租户的右侧抽屉。飞书是可选身份源；配置后 App ID 不能修改。 */
-export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
+export function TenantFormDialog({ tenant, onClose }: TenantFormDialogProps) {
   const queryClient = useQueryClient();
   const isEdit = Boolean(tenant);
   const [formError, setFormError] = useState("");
@@ -109,14 +115,13 @@ export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
   };
 
   return (
-    <Drawer isOpen onClose={onClose} className="max-w-xl">
+    <FormDialog isOpen onClose={onClose} className="max-w-xl">
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(onSubmit)}>
-        <DrawerHeader
+        <FormDialogHeader
           title={isEdit ? "编辑租户" : "新建租户"}
           description="租户可以只由 SuperAdmin 管理，也可以按需配置飞书登录"
-          onClose={onClose}
         />
-        <DrawerBody className="space-y-5">
+        <FormDialogBody className="space-y-5">
           {formError ? <Alert variant="danger">{formError}</Alert> : null}
           {disabling ? (
             <Alert variant="warning">
@@ -200,16 +205,14 @@ export function TenantFormDrawer({ tenant, onClose }: TenantFormDrawerProps) {
               </p>
             </div>
           </Card>
-        </DrawerBody>
-        <DrawerFooter>
-          <Button variant="outline" type="button" onClick={onClose}>
-            取消
-          </Button>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <FormDialogCancel />
           <Button type="submit" loading={isSubmitting}>
             {isEdit ? "保存修改" : "保存租户"}
           </Button>
-        </DrawerFooter>
+        </FormDialogFooter>
       </form>
-    </Drawer>
+    </FormDialog>
   );
 }

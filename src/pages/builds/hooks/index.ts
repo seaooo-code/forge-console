@@ -1,5 +1,6 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 
 import {
   buildsAllQueryKey,
@@ -11,9 +12,16 @@ import {
   retryBuild,
 } from "@/api/builds";
 import { fetchAllModulesSnapshot, modulesAllQueryKey } from "@/api/modules";
-import { usePagination } from "@/hooks/use-pagination";
+import { createBuildRelease } from "@/api/releases";
+import { usePermission } from "@/hooks/use-permission";
 import { environmentsSnapshotQueryKey, fetchEnvironmentsSnapshot } from "@/pages/environments";
-import { fetchAllReleaseRecordsSnapshot, releaseRecordsAllQueryKey } from "@/pages/release-records";
+import {
+  fetchAllReleaseRecordsSnapshot,
+  releaseRecordsAllQueryKey,
+  releaseRecordsSnapshotQueryKey,
+} from "@/pages/release-records";
+import { showToast } from "@/store/use-toast-store";
+import { toBuildReleaseInput } from "@/utils";
 
 import {
   buildDetailQueryKey,
@@ -27,19 +35,17 @@ import {
 } from "../constants";
 import type {
   ActiveFullReleaseTarget,
-  BuildCreateResult,
   BuildListFilters,
   BuildLogState,
+  BuildReleaseFormState,
   BuildRunRecord,
 } from "../types";
-import { buildReleaseTargetKey, isLiveBuildStatus } from "../utils";
+import { buildReleaseTargetKey, getBuildReleaseState, isLiveBuildStatus } from "../utils";
 
-export function useBuildsPageData(filters: BuildListFilters) {
-  const { clampPage, page, pageSize, resetPage, setPage, setPageSize } = usePagination();
+export function useBuildsPageData(filters: BuildListFilters, page: number, pageSize: number) {
   const {
     data: snapshot,
     error,
-    isFetching,
     refetch,
   } = useQuery({
     placeholderData: keepPreviousData,
@@ -51,10 +57,6 @@ export function useBuildsPageData(filters: BuildListFilters) {
         ? buildListRefetchIntervalMs
         : false,
   });
-  const { data: overviewSnapshot } = useQuery({
-    queryFn: () => fetchAllBuildsSnapshot({ applicationId: filters.applicationId }),
-    queryKey: buildsAllQueryKey({ applicationId: filters.applicationId }),
-  });
   const { data: modulesSnapshot, isFetching: isModulesFetching } = useQuery({
     queryFn: () => fetchAllModulesSnapshot({ applicationId: filters.applicationId }),
     queryKey: modulesAllQueryKey({ applicationId: filters.applicationId }),
@@ -63,62 +65,6 @@ export function useBuildsPageData(filters: BuildListFilters) {
     queryFn: fetchEnvironmentsSnapshot,
     queryKey: environmentsSnapshotQueryKey,
   });
-  const { data: releaseRecordsSnapshot } = useQuery({
-    queryFn: () => fetchAllReleaseRecordsSnapshot({ applicationId: filters.applicationId }),
-    queryKey: releaseRecordsAllQueryKey({ applicationId: filters.applicationId }),
-  });
-
-  const buildsById = useMemo(
-    () => new Map(overviewSnapshot?.builds.map((build) => [build.id, build]) ?? []),
-    [overviewSnapshot],
-  );
-  const activeFullReleaseByTarget = useMemo(() => {
-    const releases = new Map<string, ActiveFullReleaseTarget>();
-
-    for (const record of releaseRecordsSnapshot?.records ?? []) {
-      if (record.status !== "active" || record.releaseType !== "full") {
-        continue;
-      }
-
-      releases.set(
-        buildReleaseTargetKey(
-          record.moduleId,
-          record.environment,
-          record.runtimeVersion,
-          record.channel,
-        ),
-        {
-          branch: record.buildBranch,
-          build: buildsById.get(record.buildRecordId),
-          buildId: record.buildRecordId,
-          buildNumber: record.buildNumber,
-          commit: record.commit,
-        },
-      );
-    }
-
-    return releases;
-  }, [buildsById, releaseRecordsSnapshot]);
-  // 默认渠道下正在比例灰度的构建 → 灰度比例。
-  const activeGrayPercentageByBuildId = useMemo(() => {
-    const grays = new Map<string, number>();
-    for (const record of releaseRecordsSnapshot?.records ?? []) {
-      if (
-        record.status === "active" &&
-        record.releaseType === "gray" &&
-        record.grayStrategy === "percentage" &&
-        record.channel === ""
-      ) {
-        grays.set(record.buildRecordId, record.grayPercentage);
-      }
-    }
-    return grays;
-  }, [releaseRecordsSnapshot]);
-  const applicationSlugByModuleId = useMemo(
-    () =>
-      new Map(modulesSnapshot?.modules.map((module) => [module.id, module.applicationSlug ?? ""])),
-    [modulesSnapshot],
-  );
   const moduleOptions = useMemo(
     () =>
       modulesSnapshot?.modules.map((module) => ({
@@ -138,25 +84,71 @@ export function useBuildsPageData(filters: BuildListFilters) {
       })) ?? [],
     [environmentSnapshot],
   );
+
   return {
-    activeFullReleaseByTarget,
-    activeGrayPercentageByBuildId,
-    applicationSlugByModuleId,
-    clampPage,
     environmentOptions,
     error,
     isEnvironmentsFetching,
-    isFetching,
     isModulesFetching,
     moduleOptions,
-    page,
-    pageSize,
     refetch,
-    resetPage,
-    setPage,
-    setPageSize,
     snapshot,
   };
+}
+
+/** 构建在默认渠道下的线上状态，以及它所在位置生效中的全量发布。列表和详情共用。 */
+export function useBuildReleaseStates(applicationId: string) {
+  const { data: buildsSnapshot } = useQuery({
+    queryFn: () => fetchAllBuildsSnapshot({ applicationId }),
+    queryKey: buildsAllQueryKey({ applicationId }),
+  });
+  const { data: releaseRecordsSnapshot } = useQuery({
+    queryFn: () => fetchAllReleaseRecordsSnapshot({ applicationId, status: "active" }),
+    queryKey: releaseRecordsAllQueryKey({ applicationId, status: "active" }),
+  });
+
+  const { fullByTarget, grayByBuildId } = useMemo(() => {
+    const buildsById = new Map(buildsSnapshot?.builds.map((build) => [build.id, build]));
+    const fulls = new Map<string, ActiveFullReleaseTarget>();
+    const grays = new Map<string, number>();
+    for (const record of releaseRecordsSnapshot?.records ?? []) {
+      if (record.releaseType === "full") {
+        fulls.set(
+          buildReleaseTargetKey(
+            record.moduleId,
+            record.environment,
+            record.runtimeVersion,
+            record.channel,
+          ),
+          {
+            branch: record.buildBranch,
+            build: buildsById.get(record.buildRecordId),
+            buildId: record.buildRecordId,
+            buildNumber: record.buildNumber,
+            commit: record.commit,
+          },
+        );
+      } else if (record.grayStrategy === "percentage" && record.channel === "") {
+        grays.set(record.buildRecordId, record.grayPercentage);
+      }
+    }
+    return { fullByTarget: fulls, grayByBuildId: grays };
+  }, [buildsSnapshot, releaseRecordsSnapshot]);
+
+  const getActiveFull = useCallback(
+    (build: BuildRunRecord, channel = "") =>
+      fullByTarget.get(
+        buildReleaseTargetKey(build.moduleId, build.environment, build.runtimeVersion, channel),
+      ),
+    [fullByTarget],
+  );
+  const getReleaseState = useCallback(
+    (build: BuildRunRecord) =>
+      getBuildReleaseState(build, getActiveFull(build), grayByBuildId.get(build.id)),
+    [getActiveFull, grayByBuildId],
+  );
+
+  return { getActiveFull, getReleaseState };
 }
 
 /**
@@ -184,85 +176,74 @@ export function useBuildLogs(buildId: string) {
   });
 }
 
-/**
- * 构建的取消和重试。取消先弹确认框；成功后刷新构建列表和对应构建的详情。
- * onCanceled、onRetried 用来给页面写提示，重试成功时一般顺便打开新构建。
- */
-export function useBuildActions({
-  onCanceled,
-  onRetried,
-}: {
-  onCanceled: (build: BuildRunRecord) => void;
-  onRetried: (source: BuildRunRecord, created: BuildCreateResult) => void;
-}) {
+/** 构建的取消、重试和发布。取消和发布的弹窗由 BuildOperationDialogs 显示。 */
+export function useBuildOperations() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { can, canRelease } = usePermission();
   const [cancelTarget, setCancelTarget] = useState<BuildRunRecord | null>(null);
-  const [isCanceling, setIsCanceling] = useState(false);
-  const [retryingBuildId, setRetryingBuildId] = useState("");
-  const [actionError, setActionError] = useState("");
-
-  const refresh = useCallback(
-    async (buildIds: string[]) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildsRootQueryKey }),
-        ...buildIds.map((buildId) =>
-          queryClient.invalidateQueries({ queryKey: buildDetailQueryKey(buildId) }),
-        ),
-      ]);
-    },
-    [queryClient],
-  );
-
-  const requestCancel = useCallback((build: BuildRunRecord) => {
-    setActionError("");
-    setCancelTarget(build);
-  }, []);
-
-  const confirmCancel = useCallback(async () => {
-    if (!cancelTarget) {
-      return;
-    }
-    setIsCanceling(true);
-    try {
-      await cancelBuild(cancelTarget.id);
-      onCanceled(cancelTarget);
+  const [releaseTarget, setReleaseTarget] = useState<BuildRunRecord | null>(null);
+  const refresh = (buildId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: buildsRootQueryKey }),
+      queryClient.invalidateQueries({ queryKey: buildDetailQueryKey(buildId) }),
+    ]);
+  const cancelMutation = useMutation({
+    mutationFn: (build: BuildRunRecord) => cancelBuild(build.id),
+    onSuccess: (_, build) => {
       setCancelTarget(null);
-      await refresh([cancelTarget.id]);
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : "取消构建失败，请稍后重试");
-      setCancelTarget(null);
-    } finally {
-      setIsCanceling(false);
-    }
-  }, [cancelTarget, onCanceled, refresh]);
-
-  const retry = useCallback(
-    async (build: BuildRunRecord) => {
-      setActionError("");
-      setRetryingBuildId(build.id);
-      try {
-        const created = await retryBuild(build.id);
-        onRetried(build, created);
-        await refresh([build.id, created.id]);
-      } catch (error) {
-        setActionError(error instanceof Error ? error.message : "重试构建失败，请稍后重试");
-      } finally {
-        setRetryingBuildId("");
-      }
+      showToast(`${build.module} 构建 ${build.number} 已取消`);
+      return refresh(build.id);
     },
-    [onRetried, refresh],
-  );
+  });
+  const retryMutation = useMutation({
+    mutationFn: (build: BuildRunRecord) => retryBuild(build.id),
+    onError: (error) => showToast(error.message || "没有构建成功，请重试"),
+    onSuccess: (created, build) => {
+      showToast(`已重新构建 ${build.module}`);
+      navigate(`/builds/${encodeURIComponent(created.id)}`);
+      return refresh(build.id);
+    },
+  });
+  const releaseMutation = useMutation({
+    mutationFn: ({ build, form }: { build: BuildRunRecord; form: BuildReleaseFormState }) =>
+      createBuildRelease(toBuildReleaseInput(build.id, form)),
+    onSuccess: async (created, { build }) => {
+      setReleaseTarget(null);
+      showToast(`${build.module} 已发布到${build.version}`, {
+        href: `/release-records/${encodeURIComponent(created.id)}`,
+        label: "查看发布",
+      });
+      await queryClient.invalidateQueries({ queryKey: releaseRecordsSnapshotQueryKey });
+    },
+  });
 
   return {
-    actionError,
+    canBuild: useCallback(
+      (build: BuildRunRecord) => can("build:create", build.applicationId),
+      [can],
+    ),
+    cancelMutation,
     cancelTarget,
-    clearActionError: () => setActionError(""),
-    closeCancel: () => setCancelTarget(null),
-    confirmCancel,
-    isCanceling,
-    requestCancel,
-    retry,
-    retryingBuildId,
+    canPublish: useCallback(
+      (build: BuildRunRecord) =>
+        build.status === "success" && canRelease(build.applicationId, build.environmentProtected),
+      [canRelease],
+    ),
+    closeCancel: () => {
+      setCancelTarget(null);
+      cancelMutation.reset();
+    },
+    closeRelease: () => {
+      setReleaseTarget(null);
+      releaseMutation.reset();
+    },
+    releaseMutation,
+    releaseTarget,
+    requestCancel: setCancelTarget,
+    requestRelease: setReleaseTarget,
+    retry: retryMutation.mutate,
+    retryingBuildId: retryMutation.isPending ? retryMutation.variables.id : "",
   };
 }
 

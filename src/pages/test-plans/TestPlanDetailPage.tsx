@@ -1,27 +1,19 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
-import {
-  ExternalLink,
-  Hammer,
-  Link2,
-  LogIn,
-  LogOut,
-  Pencil,
-  Plus,
-  Trash2,
-  UserRound,
-} from "lucide-react";
+import { Copy, Link2, LogOut, Pencil, Plus, Power, UserCheck, UserPlus, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { createBuild } from "@/api/builds";
-import { CommitInline } from "@/components/common/CommitInfo";
+import { fetchAllModulesSnapshot, modulesAllQueryKey } from "@/api/modules";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { PageErrorState, PageHeader, PageSkeleton, SectionCard } from "@/components/layout";
+import { KeyValues, PageErrorState, PageFrame, SectionCard } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
+import { EnvironmentName } from "@/pages/environments";
 import { fetchAllReleaseRecordsSnapshot, releaseRecordsAllQueryKey } from "@/pages/release-records";
-import { toCommitDetail } from "@/utils";
+import { showToast } from "@/store/use-toast-store";
+import { formatTime } from "@/utils";
 
 import {
   addTestPlanMembers,
@@ -39,49 +31,32 @@ import {
   testPlanDetailQueryKey,
   updateTestPlan,
 } from "./api";
-import { TestAccountsDialog } from "./components/TestAccountsDialog";
+import { TestAccountDialog } from "./components/TestAccountDialog";
 import { TestPlanConflictDialog } from "./components/TestPlanConflictDialog";
+import { TestPlanCreateDialog } from "./components/TestPlanCreateDialog";
 import { TestPlanItemDialog } from "./components/TestPlanItemDialog";
-import { TestPlanItemOnlineDiff } from "./components/TestPlanItemOnlineDiff";
+import { TestPlanItemRow } from "./components/TestPlanItemRow";
 import { TestPlanMemberDialog } from "./components/TestPlanMemberDialog";
 import { TestPlanSettingsDialog } from "./components/TestPlanSettingsDialog";
-import {
-  pendingBuildRefetchMs,
-  testPlanItemModeLabels,
-  testPlanStatusClass,
-  testPlanStatusLabels,
-} from "./constants";
+import { TestPlanStatusBadge } from "./components/TestPlanStatusBadge";
+import { describeTestPlanExpiry } from "./components/TestPlansColumns";
+import { pendingBuildRefetchMs } from "./constants";
 import { useTestPlanAction } from "./hooks";
-import {
-  describeTestPlanEvent,
-  expiresAtAfterDays,
-  formatDateTime,
-  formatRemaining,
-} from "./utils";
+import { describeTestPlanEvent, expiresAtAfterDays } from "./utils";
 
-type TestPlanDetailPageProps = {
-  id: string;
-  onBack: () => void;
-  onOpenBuild: (buildId: string) => void;
-  onOpenTestPlan: (id: string) => void;
-};
+const parent = { href: "/test-plans", label: "提测单" };
+/** 操作记录默认显示的条数。 */
+const visibleEventCount = 8;
 
 type DialogState =
   | { kind: "item"; item: TestPlanItemRecord | null }
-  | { kind: "member" }
-  | { kind: "settings" }
-  | { kind: "close" }
-  /** joinAfterSave：从「添加测试账号并加入」打开时，保存账号后直接加入这张提测单。 */
-  | { kind: "accounts"; joinAfterSave?: boolean }
+  | { kind: "account" | "close" | "copy" | "member" | "settings" }
   | null;
 
-export function TestPlanDetailPage({
-  id,
-  onBack,
-  onOpenBuild,
-  onOpenTestPlan,
-}: TestPlanDetailPageProps) {
-  const { data, error, isPending, refetch } = useQuery({
+export function TestPlanDetailPage({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const { can } = usePermission();
+  const { data, error, refetch } = useQuery({
     queryFn: () => fetchTestPlanDetail(id),
     queryKey: testPlanDetailQueryKey(id),
     refetchInterval: (query) =>
@@ -90,31 +65,40 @@ export function TestPlanDetailPage({
         ? pendingBuildRefetchMs
         : false,
   });
-  const { can } = usePermission();
   const [buildingModuleId, setBuildingModuleId] = useState("");
-  // 本次打开页面后已经为哪些条目发起过构建（模块 ID → 构建 ID），避免重复点击排多次构建。
+  // 本次打开页面后已经为哪些模块发起过构建（模块 ID → 构建 ID），避免重复点击排多次构建。
   const [launchedBuilds, setLaunchedBuilds] = useState<Record<string, string>>({});
-  const [buildNotice, setBuildNotice] = useState<{ buildId: string; text: string } | null>(null);
-  const [buildError, setBuildError] = useState("");
-  const [linkCopied, setLinkCopied] = useState(false);
+  const [pageError, setPageError] = useState("");
+  const [showsAllEvents, setShowsAllEvents] = useState(false);
   const { data: myAccounts = [] } = useQuery({
     queryFn: data ? fetchMyTestAccounts : skipToken,
     queryKey: testAccountsQueryKey,
   });
   const action = useTestPlanAction(id);
   const [dialog, setDialog] = useState<DialogState>(null);
-  const closeDialog = () => {
-    setDialog(null);
+  const openDialog = (next: DialogState) => {
     action.clearError();
+    setDialog(next);
   };
+  const closeDialog = () => openDialog(null);
 
+  const applicationId = data?.testPlan.applicationId ?? "";
+  const { data: moduleSnapshot } = useQuery({
+    queryFn: applicationId ? () => fetchAllModulesSnapshot({ applicationId }) : skipToken,
+    queryKey: modulesAllQueryKey({ applicationId }),
+  });
   const moduleNames = useMemo(
-    () => Object.fromEntries((data?.items ?? []).map((item) => [item.moduleId, item.moduleName])),
-    [data?.items],
+    () => ({
+      ...Object.fromEntries(
+        moduleSnapshot?.modules.map((module) => [module.id, module.name]) ?? [],
+      ),
+      ...Object.fromEntries(data?.items.map((item) => [item.moduleId, item.moduleName]) ?? []),
+    }),
+    [data?.items, moduleSnapshot],
   );
-  // 提测环境生效中的发布，用来展示每个条目和线上全量（默认渠道）相差的提交。
+  // 提测环境生效中的发布，用来展示每个模块和线上全量（默认渠道）相差的提交。
   const activeReleaseFilters = {
-    applicationId: data?.testPlan.applicationId ?? "",
+    applicationId,
     environment: data?.testPlan.environment ?? "",
     status: "active" as const,
   };
@@ -140,43 +124,45 @@ export function TestPlanDetailPage({
       : undefined;
   };
 
-  if (isPending) {
-    return <PageSkeleton />;
-  }
-  if (error || !data) {
+  if (!data) {
     return (
-      <PageErrorState
-        title="提测单加载失败"
-        message={error instanceof Error ? error.message : "提测单不存在"}
-        onRetry={() => void refetch()}
-      />
+      <PageFrame parent={parent} scoped title="提测单详情">
+        {error ? (
+          <PageErrorState
+            message={error.message}
+            onRetry={() => void refetch()}
+            title="提测单加载失败"
+          />
+        ) : (
+          <div className="h-110 animate-pulse rounded-[22px] bg-card" />
+        )}
+      </PageFrame>
     );
   }
 
-  const { testPlan: plan, items, members, events } = data;
+  const { events, items, members, testPlan: plan } = data;
   const isOpen = plan.status === "open";
   const memberIds = new Set(members.map((member) => member.userId));
   const myAccountsHere = myAccounts.filter((account) => account.environment === plan.environment);
   const myJoinedAccounts = myAccountsHere.filter((account) => memberIds.has(account.userId));
-  const myPendingAccounts = myAccountsHere.filter((account) => !memberIds.has(account.userId));
-  // 弹窗里的错误只在对应弹窗打开时显示，避免和页面顶部的错误重复。
-  const pageError = dialog ? "" : action.error || buildError;
   const canBuild = can("build:create", plan.applicationId);
   const joinLink = `${window.location.origin}/test-plans/${encodeURIComponent(plan.id)}`;
 
   const copyJoinLink = async () => {
     try {
       await navigator.clipboard.writeText(joinLink);
-      setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 2000);
+      showToast("加入链接已复制");
     } catch {
-      setBuildError(`复制失败，请手动复制：${joinLink}`);
+      setPageError(`浏览器不让复制，请手动复制：${joinLink}`);
     }
   };
-
+  const join = (userIds: string[]) =>
+    action.run(
+      (resolveConflicts) => joinTestPlan(id, { resolveConflicts, userIds }),
+      () => showToast("已加入，重新打开 App 就能拿到这些构建"),
+    );
   const buildNow = async (item: TestPlanItemRecord) => {
-    setBuildError("");
-    setBuildNotice(null);
+    setPageError("");
     setBuildingModuleId(item.moduleId);
     try {
       const created = await createBuild({
@@ -185,411 +171,406 @@ export function TestPlanDetailPage({
         moduleId: item.moduleId,
       });
       setLaunchedBuilds((current) => ({ ...current, [item.moduleId]: created.id }));
-      setBuildNotice({
-        buildId: created.id,
-        text: `已为 ${item.moduleName} 的 ${item.branch} 发起构建 #${created.number}，成功后条目自动填上。`,
+      showToast(`已开始构建 ${item.moduleName}`, {
+        href: `/builds/${encodeURIComponent(created.id)}`,
+        label: "查看",
       });
     } catch (cause) {
-      setBuildError(cause instanceof Error ? cause.message : "发起构建失败，请稍后重试");
+      setPageError(cause instanceof Error ? cause.message : "没有提交成功，请重试");
     } finally {
       setBuildingModuleId("");
     }
   };
+  // 弹窗里的错误只在对应弹窗打开时显示，避免和页面顶部的错误重复。
+  const visibleError = dialog ? "" : action.error || pageError;
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader
-        onBack={onBack}
-        backLabel="提测单"
-        title={plan.name}
-        description={`${plan.applicationName} · ${plan.environmentName || plan.environment} · ${plan.createdBy} 创建于 ${formatDateTime(plan.createdAt)}`}
-        meta={
-          <div className="flex items-center gap-2 text-xs">
-            <span
-              className={cn("rounded-md px-2 py-0.5 font-medium", testPlanStatusClass[plan.status])}
-            >
-              {testPlanStatusLabels[plan.status]}
-            </span>
-            <span className="text-muted-foreground">
-              {isOpen ? `${formatRemaining(plan.expiresAt)}，` : ""}到期{" "}
-              {formatDateTime(plan.expiresAt)}
-            </span>
-          </div>
-        }
-        actions={
-          isOpen ? (
-            <>
-              <Button variant="outline" onClick={() => void copyJoinLink()}>
-                <Link2 className="size-4" />
-                {linkCopied ? "已复制" : "复制加入链接"}
-              </Button>
-              {myJoinedAccounts.length > 0 ? (
-                <Button
-                  variant="outline"
-                  disabled={action.isPending}
-                  onClick={() =>
-                    void action.run(() =>
-                      leaveTestPlan(id, { userIds: myJoinedAccounts.map((a) => a.userId) }),
-                    )
-                  }
-                >
-                  <LogOut className="size-4" />
-                  退出
-                </Button>
-              ) : null}
-              <Button
-                variant="outline"
-                disabled={action.isPending}
-                onClick={() => {
-                  if (myPendingAccounts.length === 0) {
-                    setDialog({ joinAfterSave: true, kind: "accounts" });
-                    return;
-                  }
-                  void action.run((resolveConflicts) =>
-                    joinTestPlan(id, {
-                      resolveConflicts,
-                      userIds: myPendingAccounts.map((account) => account.userId),
-                    }),
-                  );
-                }}
-              >
-                <LogIn className="size-4" />
-                {myPendingAccounts.length > 0 ? "用我的测试账号加入" : "添加测试账号并加入"}
-              </Button>
-              <Button variant="outline" onClick={() => setDialog({ kind: "settings" })}>
-                <Pencil className="size-4" />
-                编辑
-              </Button>
-              <Button variant="outline" onClick={() => setDialog({ kind: "close" })}>
-                关闭提测单
-              </Button>
-            </>
-          ) : null
-        }
-      />
-
-      {plan.link ? (
-        <a
-          href={plan.link}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex w-fit items-center gap-1 text-primary text-sm hover:underline"
-        >
-          关联链接
-          <ExternalLink className="size-3.5" />
-        </a>
-      ) : null}
-      {!isOpen ? (
-        <Alert variant="warning">
-          提测单已{plan.status === "closed" ? "关闭" : "过期"}
-          ，不再对客户端生效，也不能修改。需要继续测试请新建提测单。
-        </Alert>
-      ) : null}
-      {action.notice ? (
-        <Alert variant="info">
-          <div className="flex items-start justify-between gap-3">
-            <span>{action.notice}</span>
-            <Button variant="link" className="h-auto p-0 text-xs" onClick={action.clearNotice}>
-              知道了
+    <PageFrame
+      actions={
+        isOpen ? (
+          <>
+            <Button onClick={() => void copyJoinLink()} size="lg" type="button" variant="outline">
+              <Link2 />
+              复制加入链接
             </Button>
-          </div>
-        </Alert>
-      ) : null}
-      {buildNotice ? (
-        <Alert variant="info">
-          <div className="flex items-start justify-between gap-3">
-            <span>{buildNotice.text}</span>
-            <div className="flex shrink-0 gap-3">
+            <Button
+              onClick={() => openDialog({ kind: "settings" })}
+              size="lg"
+              type="button"
+              variant="outline"
+            >
+              <Pencil />
+              编辑
+            </Button>
+            <Button
+              onClick={() => openDialog({ kind: "close" })}
+              size="lg"
+              type="button"
+              variant="outline"
+            >
+              <Power />
+              关闭提测单
+            </Button>
+          </>
+        ) : undefined
+      }
+      parent={parent}
+      scoped
+      summary={`${plan.environmentName || plan.environment}环境，${plan.createdBy} 创建，${describeTestPlanExpiry(plan)}`}
+      title={plan.name}
+    >
+      <div className="mb-3 grid gap-2 empty:hidden">
+        {isOpen ? null : (
+          <Alert
+            action={
               <Button
-                variant="link"
-                className="h-auto p-0 text-xs"
-                onClick={() => onOpenBuild(buildNotice.buildId)}
+                className="bg-background"
+                onClick={() => openDialog({ kind: "copy" })}
+                type="button"
+                variant="outline"
               >
-                查看构建
+                <Copy />
+                照它新建一张
               </Button>
-              <Button
-                variant="link"
-                className="h-auto p-0 text-xs"
-                onClick={() => setBuildNotice(null)}
-              >
+            }
+            variant="warning"
+          >
+            这张提测单{plan.status === "closed" ? "已经关闭" : "已经过期"}
+            ，不再生效，也不能修改。需要继续测试，请新建一张。
+          </Alert>
+        )}
+        {isOpen && data.commonDependencyWarning ? (
+          <Alert variant="warning">
+            这张单里同时有 common 和依赖它的模块。功能模块打包时用的是线上的
+            common，不是单里这个版本，测试前请确认两边兼容。
+          </Alert>
+        ) : null}
+        {action.notice ? (
+          <Alert
+            action={
+              <Button onClick={action.clearNotice} size="sm" type="button" variant="ghost">
                 知道了
               </Button>
-            </div>
-          </div>
-        </Alert>
-      ) : null}
-      {pageError ? <Alert variant="danger">{pageError}</Alert> : null}
-      {data.commonDependencyWarning ? (
-        <Alert variant="warning">
-          这张提测单同时包含 Common 模块和业务模块。业务模块构建时注入的是已发布的
-          common，不是本提测单里的 common 构建，两者可能不兼容，请核对各条目的 runtimeVersion。
-        </Alert>
-      ) : null}
+            }
+            variant="info"
+          >
+            {action.notice}
+          </Alert>
+        ) : null}
+        {visibleError ? <Alert variant="danger">{visibleError}</Alert> : null}
+      </div>
 
-      <SectionCard
-        title="条目"
-        description="客户端请求时，提测单成员的这些模块会拿到条目里的构建；runtimeVersion 不一致的条目对该客户端不生效。"
-        actions={
-          isOpen ? (
-            <Button size="sm" onClick={() => setDialog({ kind: "item", item: null })}>
-              <Plus className="size-3.5" />
-              添加条目
-            </Button>
-          ) : null
-        }
-      >
-        {items.length === 0 ? (
-          <p className="m-0 text-muted-foreground text-sm">还没有条目。</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {items.map((item) => (
-              <div
-                key={item.moduleId}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted px-3 py-2.5 text-sm"
-              >
-                <div className="min-w-40">
-                  <div className="font-medium text-foreground">{item.moduleName}</div>
-                  <div className="text-faint text-xs">
-                    {item.moduleId} · {item.moduleKind === "Common" ? "通用模块" : "业务模块"}
-                  </div>
-                </div>
-                <span className="font-mono text-xs">{item.branch}</span>
-                <span className="rounded bg-background px-1.5 py-0.5 text-muted-foreground text-xs">
-                  {testPlanItemModeLabels[item.mode]}
-                </span>
-                {item.buildRecordId ? (
-                  <>
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_304px] xl:gap-4">
+        <div className="grid min-w-0 gap-3">
+          <SectionCard
+            actions={
+              isOpen ? (
+                <Button
+                  onClick={() => openDialog({ item: null, kind: "item" })}
+                  type="button"
+                  variant="outline"
+                >
+                  <Plus />
+                  添加模块
+                </Button>
+              ) : null
+            }
+            title="要测的模块"
+          >
+            {items.length === 0 ? (
+              <p className="m-0 text-muted-foreground text-sm">
+                还没有模块。加上要测的模块和分支，名单里的人才会拿到新版本。
+              </p>
+            ) : (
+              <ul className="m-0 grid list-none gap-5 p-0">
+                {items.map((item) => (
+                  <TestPlanItemRow
+                    key={item.moduleId}
+                    canBuild={canBuild}
+                    description={
+                      moduleSnapshot?.modules.find((module) => module.id === item.moduleId)
+                        ?.description ?? ""
+                    }
+                    isBuilding={buildingModuleId === item.moduleId}
+                    isEditable={isOpen}
+                    isPending={action.isPending}
+                    item={item}
+                    launchedBuildId={launchedBuilds[item.moduleId]}
+                    onBuild={() => void buildNow(item)}
+                    onEdit={() => openDialog({ item, kind: "item" })}
+                    online={onlineFull(item)}
+                    onRemove={() =>
+                      void action.run(
+                        () => deleteTestPlanItem(id, item.moduleId),
+                        () => showToast(`已移除 ${item.moduleName}`),
+                      )
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          <SectionCard
+            actions={
+              isOpen ? (
+                <>
+                  {myJoinedAccounts.length > 0 ? (
                     <Button
-                      variant="link"
-                      className="h-auto p-0 text-xs"
-                      onClick={() => onOpenBuild(item.buildRecordId)}
+                      disabled={action.isPending}
+                      onClick={() =>
+                        void action.run(
+                          () =>
+                            leaveTestPlan(id, {
+                              userIds: myJoinedAccounts.map((account) => account.userId),
+                            }),
+                          () => showToast("已退出，你的账号会换回正常版本"),
+                        )
+                      }
+                      type="button"
+                      variant="outline"
                     >
-                      #{item.buildNumber}
+                      <LogOut />
+                      我不测了
                     </Button>
-                    <CommitInline
-                      className="max-w-80"
-                      commit={toCommitDetail({
-                        authorName: item.commitAuthorName,
-                        committedAt: item.committedAt,
-                        repositoryWebUrl: item.repositoryWebUrl,
-                        sha: item.commitSha,
-                        title: item.commitTitle,
-                      })}
-                    />
-                    <span className="text-muted-foreground text-xs">{item.runtimeVersion}</span>
-                  </>
-                ) : (
-                  <>
-                    <span
-                      className="rounded bg-warning/14 px-1.5 py-0.5 text-warning-foreground text-xs dark:text-warning"
-                      title="分支在该环境还没有成功的构建，构建成功后自动填上；期间成员拿正常发布"
+                  ) : (
+                    <Button
+                      disabled={action.isPending}
+                      onClick={() =>
+                        myAccountsHere.length === 0
+                          ? openDialog({ kind: "account" })
+                          : void join(myAccountsHere.map((account) => account.userId))
+                      }
+                      type="button"
+                      variant="outline"
                     >
-                      等待构建
-                    </span>
-                    {launchedBuilds[item.moduleId] ? (
+                      <UserCheck />
+                      加入我的账号
+                    </Button>
+                  )}
+                  <Button
+                    onClick={() => openDialog({ kind: "member" })}
+                    type="button"
+                    variant="outline"
+                  >
+                    <UserPlus />
+                    添加账号
+                  </Button>
+                </>
+              ) : null
+            }
+            title={`测试账号 ${members.length}`}
+          >
+            {members.length === 0 ? (
+              <p className="m-0 text-muted-foreground text-sm">还没有账号。</p>
+            ) : (
+              <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                {members.map((member) => (
+                  <li
+                    key={member.userId}
+                    className="inline-flex h-9 max-w-full items-center rounded-full bg-background px-3.5 text-sm max-lg:h-11"
+                  >
+                    <span className="truncate font-medium tabular-nums">{member.userId}</span>
+                    {member.note ? (
+                      <span className="ml-1.5 truncate text-muted-foreground">{member.note}</span>
+                    ) : null}
+                    {isOpen ? (
                       <Button
-                        variant="link"
-                        className="h-auto p-0 text-xs"
-                        onClick={() => onOpenBuild(launchedBuilds[item.moduleId])}
+                        aria-label={`移出 ${member.userId}`}
+                        className="-mr-3 size-9 p-0 max-lg:size-11"
+                        disabled={action.isPending}
+                        onClick={() =>
+                          void action.run(
+                            () => removeTestPlanMember(id, member.userId),
+                            () => showToast(`${member.userId} 已移出`),
+                          )
+                        }
+                        type="button"
+                        variant="ghost"
                       >
-                        已发起构建
-                      </Button>
-                    ) : isOpen && canBuild ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7"
-                        loading={buildingModuleId === item.moduleId}
-                        disabled={Boolean(buildingModuleId)}
-                        onClick={() => void buildNow(item)}
-                      >
-                        <Hammer className="size-3.5" />
-                        立即构建
+                        <X />
                       </Button>
                     ) : null}
-                  </>
-                )}
-                <span className="ml-auto text-faint text-xs">
-                  {item.updatedBy || "自动更新"} · {formatDateTime(item.updatedAt)}
-                </span>
-                {isOpen ? (
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-7"
-                      aria-label={`修改 ${item.moduleName}`}
-                      onClick={() => setDialog({ kind: "item", item })}
-                    >
-                      <Pencil className="size-3.5" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-7"
-                      aria-label={`移除 ${item.moduleName}`}
-                      disabled={action.isPending}
-                      onClick={() => void action.run(() => deleteTestPlanItem(id, item.moduleId))}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                ) : null}
-                {item.buildRecordId ? (
-                  <TestPlanItemOnlineDiff item={item} online={onlineFull(item)} />
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+        </div>
 
-      <SectionCard
-        title={`成员 · ${members.length}`}
-        description="客户端上报的 userId。同一个账号在同一模块上只能属于一张进行中的提测单。"
-        actions={
-          isOpen ? (
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "accounts" })}>
-                <UserRound className="size-3.5" />
-                我的测试账号
-              </Button>
-              <Button size="sm" onClick={() => setDialog({ kind: "member" })}>
-                <Plus className="size-3.5" />
-                添加成员
-              </Button>
-            </div>
-          ) : null
-        }
-      >
-        {members.length === 0 ? (
-          <p className="m-0 text-muted-foreground text-sm">还没有成员。</p>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {members.map((member) => (
-              <div
-                key={member.userId}
-                className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2 text-sm"
+        <aside className="grid min-w-0 gap-3">
+          <SectionCard>
+            <KeyValues
+              items={[
+                {
+                  label: "状态",
+                  value: <TestPlanStatusBadge className="bg-background" status={plan.status} />,
+                },
+                {
+                  label: "环境",
+                  value: (
+                    <EnvironmentName
+                      environmentId={plan.environment}
+                      fallback={plan.environmentName || plan.environment}
+                    />
+                  ),
+                },
+                { label: "到期", value: formatTime(plan.expiresAt) },
+                { label: "创建人", value: plan.createdBy },
+                {
+                  label: "需求链接",
+                  value: plan.link ? (
+                    <a
+                      className="underline decoration-foreground/30 underline-offset-4 hover:decoration-current"
+                      href={plan.link}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      打开需求
+                    </a>
+                  ) : (
+                    "没有填"
+                  ),
+                },
+              ]}
+            />
+          </SectionCard>
+          <SectionCard title="操作记录">
+            <ol className="m-0 grid list-none gap-4 p-0">
+              {events.slice(0, showsAllEvents ? undefined : visibleEventCount).map((event) => (
+                <li key={event.id} className="text-sm">
+                  <span className="block font-medium [overflow-wrap:anywhere]">
+                    {describeTestPlanEvent(event, moduleNames)}
+                  </span>
+                  <span className="block text-muted-foreground">
+                    {event.actor || "系统"}，{formatTime(event.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {events.length > visibleEventCount && !showsAllEvents ? (
+              <Button
+                className="mt-3 w-full"
+                onClick={() => setShowsAllEvents(true)}
+                type="button"
+                variant="outline"
               >
-                <span className="font-mono">{member.userId}</span>
-                <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
-                  {member.note || (member.addedBy ? `${member.addedBy} 添加` : "")}
-                </span>
-                {isOpen ? (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7"
-                    aria-label={`移除成员 ${member.userId}`}
-                    disabled={action.isPending}
-                    onClick={() => void action.run(() => removeTestPlanMember(id, member.userId))}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
+                显示全部 {events.length} 条
+              </Button>
+            ) : null}
+          </SectionCard>
+        </aside>
+      </div>
 
-      <SectionCard title="操作记录">
-        <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-          {events.map((event) => (
-            <li key={event.id} className="flex flex-wrap gap-x-3 text-sm">
-              <span className="w-24 shrink-0 text-faint text-xs leading-5">
-                {formatDateTime(event.createdAt)}
-              </span>
-              <span className="text-muted-foreground">{event.actor || "系统"}</span>
-              <span className="min-w-0 flex-1 text-foreground">{describeTestPlanEvent(event)}</span>
-            </li>
-          ))}
-        </ol>
-      </SectionCard>
-
-      <TestPlanItemDialog
-        applicationId={plan.applicationId}
-        environment={plan.environment}
-        error={dialog?.kind === "item" ? action.error : ""}
-        errorPlan={dialog?.kind === "item" ? action.errorPlan : null}
-        onOpenTestPlan={onOpenTestPlan}
-        isOpen={dialog?.kind === "item"}
-        isPending={action.isPending}
-        item={dialog?.kind === "item" ? dialog.item : null}
-        onClose={closeDialog}
-        onSubmit={(form) =>
-          void action.run(
-            (resolveConflicts) =>
-              setTestPlanItem(id, form.moduleId, {
-                branch: form.branch.trim(),
-                buildRecordId: form.mode === "pinned" ? form.buildRecordId : "",
-                mode: form.mode,
-                resolveConflicts,
-              }),
-            closeDialog,
-          )
-        }
-        usedModuleIds={items.map((item) => item.moduleId)}
-      />
-      <TestPlanMemberDialog
-        error={dialog?.kind === "member" ? action.error : ""}
-        isOpen={dialog?.kind === "member"}
-        isPending={action.isPending}
-        onClose={closeDialog}
-        onSubmit={(drafts) =>
-          void action.run(
-            (resolveConflicts) => addTestPlanMembers(id, { members: drafts, resolveConflicts }),
-            closeDialog,
-          )
-        }
-      />
-      <TestPlanSettingsDialog
-        error={dialog?.kind === "settings" ? action.error : ""}
-        isOpen={dialog?.kind === "settings"}
-        isPending={action.isPending}
-        onClose={closeDialog}
-        onSubmit={(form) =>
-          void action.run(async () => {
-            const detail = await updateTestPlan(id, {
-              link: form.link.trim(),
-              name: form.name.trim(),
-            });
-            return form.ttlDays ? extendTestPlan(id, expiresAtAfterDays(form.ttlDays)) : detail;
-          }, closeDialog)
-        }
-        plan={plan}
-      />
+      {dialog?.kind === "item" ? (
+        <TestPlanItemDialog
+          applicationId={plan.applicationId}
+          environment={plan.environment}
+          error={action.error}
+          errorPlan={action.errorPlan}
+          isPending={action.isPending}
+          item={dialog.item}
+          onClose={closeDialog}
+          onSubmit={(form) =>
+            void action.run(
+              (resolveConflicts) =>
+                setTestPlanItem(id, form.moduleId, {
+                  branch: form.branch.trim(),
+                  buildRecordId: form.mode === "pinned" ? form.buildRecordId : "",
+                  mode: form.mode,
+                  resolveConflicts,
+                }),
+              () => {
+                closeDialog();
+                showToast("已保存");
+              },
+            )
+          }
+          usedModuleIds={items.map((item) => item.moduleId)}
+        />
+      ) : null}
+      {dialog?.kind === "member" ? (
+        <TestPlanMemberDialog
+          error={action.error}
+          isPending={action.isPending}
+          onClose={closeDialog}
+          onSubmit={(drafts) =>
+            void action.run(
+              (resolveConflicts) => addTestPlanMembers(id, { members: drafts, resolveConflicts }),
+              () => {
+                closeDialog();
+                showToast(`已加入 ${drafts.length} 个账号`);
+              },
+            )
+          }
+        />
+      ) : null}
+      {dialog?.kind === "settings" ? (
+        <TestPlanSettingsDialog
+          error={action.error}
+          isPending={action.isPending}
+          onClose={closeDialog}
+          onSubmit={(form) =>
+            void action.run(
+              async () => {
+                const detail = await updateTestPlan(id, {
+                  link: form.link.trim(),
+                  name: form.name.trim(),
+                });
+                return form.ttlDays ? extendTestPlan(id, expiresAtAfterDays(form.ttlDays)) : detail;
+              },
+              () => {
+                closeDialog();
+                showToast("已保存");
+              },
+            )
+          }
+          plan={plan}
+        />
+      ) : null}
+      {dialog?.kind === "account" ? (
+        <TestAccountDialog
+          environment={plan.environment}
+          onClose={closeDialog}
+          onSaved={(account) => {
+            closeDialog();
+            void join([account.userId]);
+          }}
+          submitLabel="保存并加入"
+        />
+      ) : null}
+      {dialog?.kind === "copy" ? (
+        <TestPlanCreateDialog
+          applicationId={plan.applicationId}
+          onClose={closeDialog}
+          onCreated={(createdId) => {
+            closeDialog();
+            showToast("提测单已创建");
+            navigate(`/test-plans/${encodeURIComponent(createdId)}`);
+          }}
+          source={data}
+        />
+      ) : null}
       <ConfirmDialog
-        confirmLabel="关闭"
-        description="关闭后提测单立即不再对客户端生效，成员会回到正常的全量和灰度，不能重新打开。"
+        confirmLabel="关闭提测单"
+        description={`名单里的 ${members.length} 个人会马上换回正常版本。关闭后不能再打开，需要时可以照它新建一张。`}
         isOpen={dialog?.kind === "close"}
         isPending={action.isPending}
         onCancel={closeDialog}
-        onConfirm={() => void action.run(() => closeTestPlan(id), closeDialog)}
+        onConfirm={() =>
+          void action.run(
+            () => closeTestPlan(id),
+            () => {
+              closeDialog();
+              showToast("提测单已关闭");
+            },
+          )
+        }
         title="关闭这张提测单？"
         tone="danger"
-      />
-      <TestAccountsDialog
-        defaultEnvironment={plan.environment}
-        isOpen={dialog?.kind === "accounts"}
-        onClose={closeDialog}
-        onSaved={(account) => {
-          if (
-            dialog?.kind !== "accounts" ||
-            !dialog.joinAfterSave ||
-            account.environment !== plan.environment
-          ) {
-            return;
-          }
-          setDialog(null);
-          void action.run((resolveConflicts) =>
-            joinTestPlan(id, { resolveConflicts, userIds: [account.userId] }),
-          );
-        }}
-        submitLabel={
-          dialog?.kind === "accounts" && dialog.joinAfterSave ? "保存并加入" : "保存账号"
-        }
-      />
+      >
+        {action.error ? <Alert variant="danger">{action.error}</Alert> : null}
+      </ConfirmDialog>
       <TestPlanConflictDialog
         conflicts={action.pendingConflict?.conflicts ?? null}
         isPending={action.isPending}
@@ -597,6 +578,6 @@ export function TestPlanDetailPage({
         onCancel={action.cancelConflict}
         onConfirm={() => void action.confirmConflict()}
       />
-    </div>
+    </PageFrame>
   );
 }

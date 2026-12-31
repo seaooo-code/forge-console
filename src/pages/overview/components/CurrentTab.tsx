@@ -13,7 +13,6 @@ import {
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Link } from "react-router";
-
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,10 +20,11 @@ import type { RuntimeEnvironment } from "@/pages/environments";
 import { fetchReleaseHealth, releaseHealthQueryKey } from "@/pages/release-records";
 import type { TestPlanDetail } from "@/pages/test-plans";
 import type { ModuleRecord } from "@/types/modules";
+import { relativeTime } from "@/utils";
 
 import { useStopRelease, useUpdateGrayPercentage } from "../hooks";
 import type { CellActions, CellKey, CellState, GrayPercentageForm, RouteEntry } from "../types";
-import { buildName, relativeTime, releaseName } from "../utils";
+import { buildName, releaseName } from "../utils";
 import { PercentageField } from "./PercentageField";
 import { VersionRow } from "./VersionRow";
 
