@@ -1,14 +1,14 @@
 import {
+  Box,
   Check,
-  Cloud,
+  ClipboardCheck,
+  Code2,
+  Eye,
   FlaskConical,
-  Globe2,
-  Laptop,
+  GitMerge,
+  Layers3,
   type LucideIcon,
   Rocket,
-  Server,
-  ShieldCheck,
-  Smartphone,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -18,14 +18,14 @@ import { environmentIconOptions, toneOptions } from "../constants";
 import type { EnvironmentCardTone, EnvironmentIcon } from "../types";
 
 const environmentIconComponents: Record<EnvironmentIcon, LucideIcon> = {
-  cloud: Cloud,
-  "flask-conical": FlaskConical,
-  "globe-2": Globe2,
-  laptop: Laptop,
-  rocket: Rocket,
-  server: Server,
-  "shield-check": ShieldCheck,
-  smartphone: Smartphone,
+  acceptance: ClipboardCheck,
+  development: Code2,
+  integration: GitMerge,
+  preview: Eye,
+  production: Rocket,
+  sandbox: Box,
+  staging: Layers3,
+  test: FlaskConical,
 };
 
 export function EnvironmentIconGlyph({

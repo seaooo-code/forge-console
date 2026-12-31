@@ -3312,10 +3312,10 @@ export interface components {
             /** @description Environment description. */
             description: string;
             /**
-             * @description Built-in environment icon.
+             * @description Built-in environment stage preset.
              * @enum {string}
              */
-            icon: "server" | "cloud" | "laptop" | "smartphone" | "flask-conical" | "rocket" | "shield-check" | "globe-2";
+            icon: "development" | "integration" | "test" | "acceptance" | "preview" | "staging" | "production" | "sandbox";
             /** @description Environment id. */
             id: string;
             /** @description Environment display name. */
@@ -3355,10 +3355,10 @@ export interface components {
             /** @description Environment description. */
             description?: string;
             /**
-             * @description Built-in environment icon. Defaults to server.
+             * @description Built-in environment stage preset. Defaults to development.
              * @enum {string}
              */
-            icon?: "" | "server" | "cloud" | "laptop" | "smartphone" | "flask-conical" | "rocket" | "shield-check" | "globe-2";
+            icon?: "" | "development" | "integration" | "test" | "acceptance" | "preview" | "staging" | "production" | "sandbox";
             /** @description Environment display name. */
             name: string;
             /** @description Whether the environment is protected. Defaults to true when omitted. */
@@ -3392,10 +3392,10 @@ export interface components {
             /** @description Environment description. */
             description?: string;
             /**
-             * @description Built-in environment icon. Defaults to server.
+             * @description Built-in environment stage preset. Defaults to development.
              * @enum {string}
              */
-            icon?: "" | "server" | "cloud" | "laptop" | "smartphone" | "flask-conical" | "rocket" | "shield-check" | "globe-2";
+            icon?: "" | "development" | "integration" | "test" | "acceptance" | "preview" | "staging" | "production" | "sandbox";
             /** @description Environment display name. */
             name: string;
             /** @description Whether the environment is protected. Defaults to true when omitted. */

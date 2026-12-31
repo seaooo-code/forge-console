@@ -11,7 +11,7 @@ export const defaultForm: EnvironmentFormState = {
   code: "",
   defaultUpdateMode: "next_launch",
   description: "",
-  icon: "server",
+  icon: "development",
   name: "",
   status: "healthy",
   storageConfigurationId: "",
@@ -27,14 +27,14 @@ export const environmentIconBadgeClass: Record<EnvironmentCardTone, string> = {
 };
 
 export const environmentIconOptions: Array<{ label: string; value: EnvironmentIcon }> = [
-  { label: "服务器", value: "server" },
-  { label: "云端", value: "cloud" },
-  { label: "电脑", value: "laptop" },
-  { label: "手机", value: "smartphone" },
-  { label: "测试", value: "flask-conical" },
-  { label: "火箭", value: "rocket" },
-  { label: "安全", value: "shield-check" },
-  { label: "全球", value: "globe-2" },
+  { label: "开发", value: "development" },
+  { label: "联调", value: "integration" },
+  { label: "测试", value: "test" },
+  { label: "验收", value: "acceptance" },
+  { label: "预览", value: "preview" },
+  { label: "预生产", value: "staging" },
+  { label: "生产", value: "production" },
+  { label: "沙箱", value: "sandbox" },
 ];
 
 export const environmentStatusLabels: Record<RuntimeEnvironment["status"], string> = {

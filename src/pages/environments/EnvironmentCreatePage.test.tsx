@@ -58,7 +58,7 @@ describe("EnvironmentCreatePage", () => {
           allowTestPlans: false,
           defaultUpdateMode: "next_launch",
           description: "验收环境",
-          icon: "server",
+          icon: "test",
           id: "qa",
           name: "QA 环境",
           protected: true,
@@ -89,7 +89,7 @@ describe("EnvironmentCreatePage", () => {
     await waitFor(() => expect(screen.getByPlaceholderText("例如：qa")).toHaveValue("qa"));
     await user.click(screen.getAllByRole("combobox")[0]);
     await user.click(await screen.findByRole("option", { name: "QA OSS · forge-qa" }));
-    await user.click(await screen.findByRole("button", { name: "火箭" }));
+    await user.click(await screen.findByRole("button", { name: "验收" }));
     const amberButton = screen.getByRole("button", { name: "琥珀" });
     expect(screen.getByLabelText("琥珀色块")).toBeInTheDocument();
     await user.click(amberButton);
@@ -98,7 +98,7 @@ describe("EnvironmentCreatePage", () => {
     await waitFor(() =>
       expect(updateEnvironmentMock).toHaveBeenCalledWith(
         "qa",
-        expect.objectContaining({ icon: "rocket", tone: "amber" }),
+        expect.objectContaining({ icon: "acceptance", tone: "amber" }),
       ),
     );
   });
@@ -113,7 +113,7 @@ describe("EnvironmentsPage", () => {
           allowTestPlans: false,
           defaultUpdateMode: "next_launch",
           description: "生产环境",
-          icon: "rocket",
+          icon: "production",
           id: "prod",
           name: "生产环境",
           protected: true,
@@ -139,6 +139,6 @@ describe("EnvironmentsPage", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole("img", { name: "火箭图标，颜色琥珀" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "生产图标，颜色琥珀" })).toBeInTheDocument();
   });
 });
