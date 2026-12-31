@@ -343,6 +343,25 @@
   }
 }
 
+/* 表格行的悬停和选中背景带圆角，和手机列表行一致。悬停色由 AG Grid 画在 ::before 上。 */
+.ag-row,
+.ag-row::before {
+  border-radius: var(--radius-xl);
+}
+
+/* 操作列固定在右侧时，一行分成左右两段，只在整行的外侧留圆角。 */
+.ag-center-cols-viewport:has(+ .ag-pinned-right-cols-container:not(.ag-hidden)) .ag-row,
+.ag-center-cols-viewport:has(+ .ag-pinned-right-cols-container:not(.ag-hidden)) .ag-row::before {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ag-pinned-right-cols-container .ag-row,
+.ag-pinned-right-cols-container .ag-row::before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 /*
  * AG Grid 在 autoHeight 下给行区域留了 150px 最小高度（给空数据浮层用），
  * 只有一两行时卡片下方会空出一大块。空数据由各表格自己渲染空状态，这里去掉最小高度。
