@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
+import { CheckField } from "@/components/common/CheckField";
 import { Field } from "@/components/common/Field";
 import {
   FormDialog,
@@ -11,7 +12,6 @@ import {
 } from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { RuntimeEnvironment } from "@/pages/environments";
 
@@ -165,22 +165,13 @@ export function BuildVariableDialog({
             control={control}
             name="isSecret"
             render={({ field }) => (
-              <label
-                className="flex min-h-11 cursor-pointer items-center gap-3 text-sm lg:min-h-0"
-                htmlFor="build-variable-secret"
-              >
-                <Checkbox
-                  checked={field.value}
-                  id="build-variable-secret"
-                  onCheckedChange={(checked) => field.onChange(checked === true)}
-                />
-                <span>
-                  这是密钥
-                  <span className="block text-muted-foreground text-xs">
-                    保存后不再显示，日志里也会隐藏
-                  </span>
-                </span>
-              </label>
+              <CheckField
+                checked={field.value}
+                hint="保存后不再显示，日志里也会隐藏"
+                id="build-variable-secret"
+                label="这是密钥"
+                onChange={field.onChange}
+              />
             )}
           />
           {submitError ? <Alert variant="danger">{submitError}</Alert> : null}

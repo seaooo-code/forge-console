@@ -29,8 +29,7 @@ export function buildInitialForm(
     dockerfilePath: buildConfig.dockerfilePath || defaultForm.dockerfilePath,
     id: module.id,
     name: module.name,
-    owner: module.owner,
-    ownerUserId: module.ownerUserId,
+    owner: { id: module.ownerUserId, name: module.owner },
     repository: {
       connectionId: module.codeSourceConnectionId,
       defaultBranch: module.defaultBranch,
@@ -81,7 +80,7 @@ export function buildModuleInput(
     id: form.id.trim(),
     kind: commonModuleId ? "Feature" : "Common",
     name: form.name.trim(),
-    ownerUserId: form.ownerUserId,
+    ownerUserId: form.owner.id,
     repository: {
       connectionId: form.repository?.connectionId ?? "",
       externalRepositoryId: form.repository?.externalRepositoryId ?? "",

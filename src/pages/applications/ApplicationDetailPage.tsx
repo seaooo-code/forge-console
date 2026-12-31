@@ -1,230 +1,203 @@
-import { Activity, ArchiveX, PenLine } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LayoutGrid, Pencil, Power, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
 
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { DetailList, PageHeader } from "@/components/layout";
-import { Alert } from "@/components/ui/alert";
+import { DeleteDialog } from "@/components/common/DeleteDialog";
+import { PageErrorState, PageFrame } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { listHref } from "@/hooks/use-list-params";
 import { usePermission } from "@/hooks/use-permission";
-import { cn } from "@/lib/utils";
+import { showToast } from "@/store/use-toast-store";
 
-import { ApplicationChannelsSection } from "./components/ApplicationChannelsSection";
-import { ApplicationDetailFallback } from "./components/ApplicationDetailFallback";
-import { ApplicationEnvironmentsGrid } from "./components/ApplicationEnvironmentsGrid";
-import { ApplicationMembersSection } from "./components/ApplicationMembersSection";
-import { ApplicationModulesGrid } from "./components/ApplicationModulesGrid";
-import { ApplicationNotificationsSection } from "./components/ApplicationNotificationsSection";
-import { ApplicationReleaseHealthSection } from "./components/ApplicationReleaseHealthSection";
-import { ApplicationSigningSection } from "./components/ApplicationSigningSection";
-import { ClientIntegrationSection } from "./components/ClientIntegrationSection";
-import { applicationStatusClass } from "./constants";
-import { useApplicationDetail, useApplicationStatusToggle } from "./hooks";
+import {
+  applicationDetailQueryKey,
+  applicationsRootQueryKey,
+} from "./api/application-list-filters";
+import {
+  deleteApplication,
+  fetchApplicationDetailSnapshot,
+  updateApplicationStatus,
+} from "./api/applications-snapshot";
+import { ApplicationFormDialog } from "./components/ApplicationFormDialog";
+import { ApplicationIntegrationTab } from "./components/ApplicationIntegrationTab";
+import { ApplicationMembersTab } from "./components/ApplicationMembersTab";
+import { ApplicationNotificationsTab } from "./components/ApplicationNotificationsTab";
+import { ApplicationOverviewTab } from "./components/ApplicationOverviewTab";
+import { PackageSigningCard } from "./components/PackageSigningCard";
+import { ReleaseChannelsCard } from "./components/ReleaseChannelsCard";
+import { ReleaseHealthCard } from "./components/ReleaseHealthCard";
+import type { ApplicationWithDetail } from "./types";
 
-type ApplicationDetailPageProps = {
-  applicationSlug: string;
-  onBack: () => void;
-  onEditApplication: (applicationSlug: string) => void;
-  onOpenApplicationBuilds: (applicationId: string) => void;
-  onOpenApplicationModules: (applicationId: string) => void;
-  onOpenApplicationReleases: (applicationId: string) => void;
-};
+const parent = { href: "/apps", label: "应用" };
 
-export function ApplicationDetailPage({
-  applicationSlug,
-  onBack,
-  onEditApplication,
-  onOpenApplicationBuilds,
-  onOpenApplicationModules,
-  onOpenApplicationReleases,
-}: ApplicationDetailPageProps) {
-  const { application, detail, isFetching, refreshApplicationDetail, setOverrideDetail } =
-    useApplicationDetail(applicationSlug);
-  const { can } = usePermission();
-  const {
-    actionError,
-    closeStatusDialog,
-    handleUpdateApplicationStatus,
-    isStatusDialogOpen,
-    isUpdatingStatus,
-    nextStatus,
-    openStatusDialog,
-    statusActionLabel,
-  } = useApplicationStatusToggle(application, setOverrideDetail);
+export function ApplicationDetailPage({ applicationSlug }: { applicationSlug: string }) {
+  const { data, error, refetch } = useQuery({
+    queryFn: () => fetchApplicationDetailSnapshot(applicationSlug),
+    queryKey: applicationDetailQueryKey(applicationSlug),
+  });
+  const application = data?.applications[0];
+  const detail = application && data.details[application.slug];
 
-  if (!(application && detail)) {
-    return <ApplicationDetailFallback isFetching={isFetching} onBack={onBack} />;
-  }
-
-  const StatusActionIcon = application.status === "已下线" ? Activity : ArchiveX;
-  const canEditApplication = can("application:update", detail.id);
-  const canManageMembers = can("application:member:manage", detail.id);
-  const canUpdateStatus = can("application:status", detail.id);
-  const jump = (label: string, value: string, onClick: () => void) => (
-    <Button className="h-7 gap-1.5 rounded-lg px-2 font-normal" onClick={onClick} variant="ghost">
-      <span className="font-semibold text-foreground tabular-nums">{value}</span>
-      <span className="text-muted-foreground">{label}</span>
-    </Button>
+  if (application && detail)
+    return <ApplicationDetailView application={application} detail={detail} />;
+  return (
+    <PageFrame parent={parent} title="应用详情">
+      {error ? (
+        <PageErrorState
+          message={error.message}
+          onRetry={() => void refetch()}
+          title="应用加载失败"
+        />
+      ) : (
+        <div className="h-110 animate-pulse rounded-[22px] bg-card" />
+      )}
+    </PageFrame>
   );
-  const moduleCount = String(application.moduleCount ?? detail.modules.length);
+}
+
+function ApplicationDetailView({ application, detail }: ApplicationWithDetail) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { can } = usePermission();
+  const [dialog, setDialog] = useState<"delete" | "edit" | "status" | null>(null);
+  const isOffline = application.status === "已下线";
+  const canUpdate = can("application:update", detail.id);
+  const memberCount = new Set(detail.members.map((member) => member.user.id)).size;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: applicationsRootQueryKey });
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        onBack={onBack}
-        backLabel="应用"
-        title={
-          <span className="flex flex-wrap items-center gap-2.5">
-            {application.name}
-            <span
-              className={cn(
-                "inline-flex h-6 items-center rounded-md px-2 font-medium text-xs leading-none",
-                applicationStatusClass[application.status],
-              )}
-            >
-              {application.status}
-            </span>
-          </span>
-        }
-        description={
-          <>
-            <span className="font-mono text-xs">{application.slug}</span> · {application.platform} ·
-            负责人 {application.owner || "-"}
-            {detail.description ? ` · ${detail.description}` : ""}
-          </>
-        }
+    <>
+      <PageFrame
         actions={
           <>
-            <Button
-              variant="outline"
-              disabled={!canEditApplication}
-              onClick={() => onEditApplication(application.slug)}
-            >
-              <PenLine />
-              编辑配置
-            </Button>
-            <Button
-              variant={nextStatus === "offline" ? "danger-outline" : "outline"}
-              disabled={!canUpdateStatus || isUpdatingStatus}
-              onClick={openStatusDialog}
-            >
-              <StatusActionIcon />
-              {isUpdatingStatus ? "处理中" : `${statusActionLabel}应用`}
+            {canUpdate ? (
+              <Button onClick={() => setDialog("edit")} size="lg" type="button" variant="outline">
+                <Pencil />
+                编辑
+              </Button>
+            ) : null}
+            <Button asChild size="lg">
+              <Link to={`/?applicationId=${encodeURIComponent(detail.id)}`}>
+                <LayoutGrid />
+                看线上现状
+              </Link>
             </Button>
           </>
         }
-        below={
-          <div className="flex flex-col gap-3">
-            <div className="-ml-2 flex flex-wrap items-center gap-0.5 text-sm">
-              {jump("个模块", moduleCount, () => onOpenApplicationModules(application.id))}
-              {jump("个环境", String(detail.environments.length), () =>
-                onOpenApplicationBuilds(application.id),
-              )}
-              <Button
-                className="h-7 rounded-lg px-2 font-normal text-muted-foreground"
-                onClick={() => onOpenApplicationBuilds(application.id)}
-                variant="ghost"
-              >
-                查看构建
-              </Button>
-              <Button
-                className="h-7 rounded-lg px-2 font-normal text-muted-foreground"
-                onClick={() => onOpenApplicationReleases(application.id)}
-                variant="ghost"
-              >
-                查看发布
-              </Button>
-            </div>
-            {actionError ? <Alert variant="danger">{actionError}</Alert> : null}
-          </div>
-        }
-      />
-      <ConfirmDialog
-        isOpen={isStatusDialogOpen}
-        isPending={isUpdatingStatus}
-        title={`${statusActionLabel}应用`}
-        description={`确认${statusActionLabel}「${application.name}」？应用状态将更新为${nextStatus === "running" ? "运行中" : "已下线"}。`}
-        confirmLabel={`${statusActionLabel}应用`}
-        tone={nextStatus === "offline" ? "danger" : "default"}
-        onCancel={closeStatusDialog}
-        onConfirm={() => {
-          void handleUpdateApplicationStatus();
-        }}
+        parent={parent}
+        summary={detail.description || "没有说明"}
+        title={application.name}
       >
-        {actionError ? <Alert variant="danger">{actionError}</Alert> : null}
-      </ConfirmDialog>
-
-      <Tabs defaultValue="integration">
-        <TabsList>
-          <TabsTrigger value="integration">接入</TabsTrigger>
-          <TabsTrigger value="members">
-            成员 · {new Set(detail.members.map((member) => member.user.id)).size}
-          </TabsTrigger>
-          <TabsTrigger value="environments">环境 · {detail.environments.length}</TabsTrigger>
-          <TabsTrigger value="modules">模块 · {detail.modules.length}</TabsTrigger>
-          <TabsTrigger value="channels">发布渠道</TabsTrigger>
-          <TabsTrigger value="signing">包签名</TabsTrigger>
-          <TabsTrigger value="release-health">发布健康</TabsTrigger>
-          <TabsTrigger value="notifications">通知</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="integration" className="mt-5 flex flex-col gap-4">
-          <section className="rounded-xl bg-card p-5 shadow-edge">
-            <h2 className="m-0 mb-4 font-medium text-muted-foreground text-xs">接入凭证</h2>
-            <DetailList
-              items={[
-                { hint: "客户端拉包时携带", label: "App Key", mono: true, value: detail.appKey },
-                { label: "支持平台", value: application.platform },
-              ]}
+        <Tabs className="gap-4" defaultValue="overview">
+          <TabsList className="max-lg:w-full">
+            <TabsTrigger className="max-lg:px-3" value="overview">
+              概览
+            </TabsTrigger>
+            <TabsTrigger className="max-lg:px-3" value="members">
+              成员 {memberCount}
+            </TabsTrigger>
+            <TabsTrigger className="max-lg:px-3" value="release">
+              发布设置
+            </TabsTrigger>
+            <TabsTrigger className="max-lg:px-3" value="notifications">
+              通知
+            </TabsTrigger>
+            <TabsTrigger className="max-lg:px-3" value="integration">
+              客户端接入
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview">
+            <ApplicationOverviewTab application={application} detail={detail} />
+            <div className="mt-6 flex flex-wrap gap-2">
+              {can("application:status", detail.id) ? (
+                <Button onClick={() => setDialog("status")} type="button" variant="outline">
+                  <Power />
+                  {isOffline ? "重新上线" : "下线应用"}
+                </Button>
+              ) : null}
+              {can("application:delete", detail.id) ? (
+                <Button onClick={() => setDialog("delete")} type="button" variant="danger-outline">
+                  <Trash2 />
+                  删除应用
+                </Button>
+              ) : null}
+            </div>
+          </TabsContent>
+          <TabsContent value="members">
+            <ApplicationMembersTab
+              applicationId={detail.id}
+              canManage={can("application:member:manage", detail.id)}
+              members={detail.members}
             />
-          </section>
-          <ClientIntegrationSection clientIntegration={detail.clientIntegration} />
-        </TabsContent>
+          </TabsContent>
+          <TabsContent value="release">
+            <div className="grid items-start gap-3 lg:grid-cols-2 lg:gap-4">
+              <div className="grid gap-3 lg:gap-4">
+                <ReleaseChannelsCard applicationSlug={application.slug} canManage={canUpdate} />
+                <ReleaseHealthCard applicationSlug={application.slug} canManage={canUpdate} />
+              </div>
+              <PackageSigningCard applicationSlug={application.slug} canManage={canUpdate} />
+            </div>
+          </TabsContent>
+          <TabsContent value="notifications">
+            <ApplicationNotificationsTab applicationSlug={application.slug} canManage={canUpdate} />
+          </TabsContent>
+          <TabsContent value="integration">
+            <ApplicationIntegrationTab endpoint={detail.clientIntegration.endpoint} />
+          </TabsContent>
+        </Tabs>
+      </PageFrame>
 
-        <TabsContent value="members" className="mt-5">
-          <ApplicationMembersSection
-            applicationId={detail.id}
-            canManageMembers={canManageMembers}
-            members={detail.members}
-            refreshApplicationDetail={refreshApplicationDetail}
-          />
-        </TabsContent>
-
-        <TabsContent value="environments" className="mt-5">
-          <ApplicationEnvironmentsGrid environments={detail.environments} />
-        </TabsContent>
-
-        <TabsContent value="modules" className="mt-5">
-          <ApplicationModulesGrid modules={detail.modules} />
-        </TabsContent>
-
-        <TabsContent value="channels" className="mt-5">
-          <ApplicationChannelsSection
-            applicationSlug={application.slug}
-            canManage={canEditApplication}
-          />
-        </TabsContent>
-
-        <TabsContent value="notifications" className="mt-5">
-          <ApplicationNotificationsSection
-            applicationSlug={application.slug}
-            canManage={canEditApplication}
-          />
-        </TabsContent>
-
-        <TabsContent value="signing" className="mt-5">
-          <ApplicationSigningSection
-            applicationSlug={application.slug}
-            canManage={canEditApplication}
-          />
-        </TabsContent>
-
-        <TabsContent value="release-health" className="mt-5">
-          <ApplicationReleaseHealthSection
-            applicationSlug={application.slug}
-            canManage={canEditApplication}
-          />
-        </TabsContent>
-      </Tabs>
-    </div>
+      {dialog === "edit" ? (
+        <ApplicationFormDialog
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            showToast("已保存");
+          }}
+          source={{ application, detail }}
+        />
+      ) : null}
+      {dialog === "status" ? (
+        <DeleteDialog
+          confirmLabel={isOffline ? "重新上线" : "下线"}
+          description={
+            isOffline
+              ? "App 会重新拿到各环境线上的版本。"
+              : "App 会拿不到新版本，退回内置的版本。之后可以重新上线。"
+          }
+          name={application.name}
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await updateApplicationStatus(application.slug, isOffline ? "running" : "offline");
+            await refresh();
+            setDialog(null);
+            showToast(`${application.name} 已${isOffline ? "重新上线" : "下线"}`);
+          }}
+          tone={isOffline ? "default" : "danger"}
+        />
+      ) : null}
+      {dialog === "delete" ? (
+        <DeleteDialog
+          blockedReason={
+            detail.modules.length
+              ? `它下面还有 ${detail.modules.length} 个模块，要先删除这些模块。`
+              : undefined
+          }
+          description="它的成员、渠道、密钥和通知会一起删除，不能恢复。"
+          name={application.name}
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await deleteApplication(application.slug);
+            navigate(listHref("/apps"), { replace: true });
+            showToast(`${application.name} 已删除`);
+            queryClient.removeQueries({ queryKey: applicationDetailQueryKey(application.slug) });
+            await refresh();
+          }}
+        />
+      ) : null}
+    </>
   );
 }

@@ -8,7 +8,7 @@ const form = {
   applicationId: "app-demo",
   id: "module-profile",
   name: "用户资料",
-  ownerUserId: "user-1",
+  owner: { id: "user-1", name: "林溪" },
 };
 
 describe("buildModuleInput", () => {

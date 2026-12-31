@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { Link } from "react-router";
 
-import { resolveAssignableUser, searchAssignableUsers } from "@/api/feishu-user-search";
 import { Field } from "@/components/common/Field";
 import {
   FormDialog,
@@ -13,7 +12,7 @@ import {
   FormDialogFooter,
   FormDialogHeader,
 } from "@/components/common/FormDialog";
-import { OwnerPicker } from "@/components/common/OwnerPicker";
+import { UserPicker, validatePickedUser } from "@/components/common/UserPicker";
 import { PageEmptyState, PageErrorState } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -137,7 +136,7 @@ function ModuleForm({
   const form = useForm<ModuleFormState>({
     defaultValues: module
       ? initialForm
-      : { ...initialForm, owner: user?.name ?? "", ownerUserId: user?.id ?? "" },
+      : { ...initialForm, owner: { id: user?.id ?? "", name: user?.name ?? "" } },
   });
   const {
     control,
@@ -272,30 +271,14 @@ function ModuleForm({
               <Controller
                 control={control}
                 name="owner"
-                rules={{
-                  validate: () => Boolean(getValues("ownerUserId")) || "从搜索结果里选一个人",
-                }}
+                rules={{ validate: validatePickedUser }}
                 render={({ field }) => (
-                  <OwnerPicker
+                  <UserPicker
                     id="module-owner"
-                    inputName={field.name}
                     inputRef={field.ref}
                     invalid={Boolean(errors.owner)}
                     onBlur={field.onBlur}
-                    onChange={(value) => {
-                      setValue("ownerUserId", "");
-                      field.onChange(value);
-                    }}
-                    onSelect={async (selected) => {
-                      // 通讯录里的人先换成当前租户的 Forge 用户，表单只提交用户 id。
-                      const resolved = await resolveAssignableUser(selected);
-                      setValue("ownerUserId", resolved.id);
-                      setValue("owner", resolved.name, {
-                        shouldValidate: Boolean(errors.owner),
-                      });
-                    }}
-                    placeholder="搜索姓名或邮箱"
-                    searchUsers={searchAssignableUsers}
+                    onChange={field.onChange}
                     value={field.value}
                   />
                 )}

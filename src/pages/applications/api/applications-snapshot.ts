@@ -1,14 +1,10 @@
 import { type APISchemas, createFetchClient } from "@/api/client";
 import { fetchAllPaginatedItems } from "@/api/pagination";
 
-import {
-  applicationEnvironmentStatusLabelByCode,
-  applicationStatusLabelByCode,
-} from "../constants";
+import { applicationStatusLabelByCode } from "../constants";
 import type {
   ApplicationDeleteCheck,
   ApplicationDetail,
-  ApplicationEnvironmentRecord,
   ApplicationListFilters,
   ApplicationListRequest,
   ApplicationMutationInput,
@@ -95,7 +91,7 @@ export async function fetchApplicationDetailSnapshot(
     `/api/v1/applications/${encodeURIComponent(applicationSlug)}`,
   );
   const application = normalizeApplication(payload.application);
-  const detail = normalizeApplicationDetail(payload.detail);
+  const detail = payload.detail;
 
   return {
     applications: [application],
@@ -228,66 +224,13 @@ function normalizeApplicationDetailPayload(
 
   return {
     application,
-    detail: normalizeApplicationDetail(payload.detail),
+    detail: payload.detail,
   };
 }
 
 function normalizeApplication(application: ApplicationAPIRecord): HostApplication {
   return {
     ...application,
-    createdAt: formatDate(application.createdAt),
     status: applicationStatusLabelByCode[application.status],
   };
-}
-
-function normalizeApplicationDetail(detail: APISchemas["ApplicationDetail"]): ApplicationDetail {
-  return {
-    ...detail,
-    environments: detail.environments.map(normalizeApplicationEnvironment),
-  };
-}
-
-function normalizeApplicationEnvironment(
-  environment: APISchemas["ApplicationEnvironment"],
-): ApplicationEnvironmentRecord {
-  return {
-    ...environment,
-    status: applicationEnvironmentStatusLabelByCode[environment.status],
-    updatedAt: formatUpdatedAt(environment.updatedAt),
-  };
-}
-
-function formatDate(value: string) {
-  if (!value) {
-    return "";
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("zh-CN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(date);
-}
-
-function formatUpdatedAt(value: string) {
-  if (!value) {
-    return "";
-  }
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("zh-CN", {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "2-digit",
-  }).format(date);
 }

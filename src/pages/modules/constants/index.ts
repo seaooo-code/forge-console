@@ -22,8 +22,7 @@ export const defaultForm: ModuleFormState = {
   dockerfilePath: "Dockerfile",
   id: "",
   name: "",
-  owner: "",
-  ownerUserId: "",
+  owner: { id: "", name: "" },
   repository: null,
 };
 

@@ -17,10 +17,6 @@ const AccountPage = lazy(async () => ({
   default: (await import("@/pages/account")).AccountPage,
 }));
 
-const ApplicationCreatePage = lazy(async () => ({
-  default: (await import("@/pages/applications")).ApplicationCreatePage,
-}));
-
 const ApplicationDetailPage = lazy(async () => ({
   default: (await import("@/pages/applications")).ApplicationDetailPage,
 }));
@@ -188,9 +184,8 @@ function ConsoleRoutes() {
       <Route element={<ConsoleLayout />}>
         <Route index element={<OverviewRoute />} />
         <Route path="account" element={<AccountRoute />} />
-        <Route path="apps" element={<ApplicationsRoute />} />
-        <Route path="apps/new" element={<ApplicationCreateRoute />} />
-        <Route path="apps/:applicationSlug/edit" element={<ApplicationEditRoute />} />
+        <Route path="apps" element={<ApplicationsPage />} />
+        <Route path="apps/new" element={<ApplicationsPage isCreating />} />
         <Route path="apps/:applicationSlug" element={<ApplicationDetailRoute />} />
         <Route path="modules" element={<ModulesPage />} />
         <Route path="modules/new" element={<ModulesPage isCreating />} />
@@ -251,79 +246,12 @@ function OverviewRoute() {
   );
 }
 
-function ApplicationsRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <ApplicationsPage
-      onConfigureApplication={(applicationSlug: string) =>
-        navigate(`/apps/${encodeURIComponent(applicationSlug)}/edit`)
-      }
-      onCreateApplication={() => navigate("/apps/new")}
-      onOpenApplication={(applicationSlug: string) =>
-        navigate(`/apps/${encodeURIComponent(applicationSlug)}`)
-      }
-    />
-  );
-}
-
-function ApplicationCreateRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <ApplicationCreatePage
-      onBack={() => navigate("/apps")}
-      onCreateEnvironment={() => navigate("/environments/new")}
-      onSaved={(applicationSlug: string) =>
-        navigate(`/apps/${encodeURIComponent(applicationSlug)}`)
-      }
-    />
-  );
-}
-
-function ApplicationEditRoute() {
-  const navigate = useNavigate();
-  const { applicationSlug } = useParams<{ applicationSlug: string }>();
-
-  if (!applicationSlug) {
-    return <Navigate to="/apps" replace />;
-  }
-
-  return (
-    <ApplicationCreatePage
-      applicationSlug={applicationSlug}
-      mode="edit"
-      onBack={() => navigate(`/apps/${encodeURIComponent(applicationSlug)}`)}
-      onSaved={(savedApplicationSlug: string) =>
-        navigate(`/apps/${encodeURIComponent(savedApplicationSlug)}`)
-      }
-    />
-  );
-}
-
 function ApplicationDetailRoute() {
-  const navigate = useNavigate();
   const { applicationSlug } = useParams<{ applicationSlug: string }>();
-
-  if (!applicationSlug) {
-    return <Navigate to="/apps" replace />;
-  }
-
-  return (
-    <ApplicationDetailPage
-      applicationSlug={applicationSlug}
-      onBack={() => navigate("/apps")}
-      onEditApplication={(slug: string) => navigate(`/apps/${encodeURIComponent(slug)}/edit`)}
-      onOpenApplicationBuilds={(applicationId: string) =>
-        navigate(`/builds?applicationId=${encodeURIComponent(applicationId)}`)
-      }
-      onOpenApplicationModules={(applicationId: string) =>
-        navigate(`/modules?applicationId=${encodeURIComponent(applicationId)}`)
-      }
-      onOpenApplicationReleases={(applicationId: string) =>
-        navigate(`/release-records?applicationId=${encodeURIComponent(applicationId)}`)
-      }
-    />
+  return applicationSlug ? (
+    <ApplicationDetailPage key={applicationSlug} applicationSlug={applicationSlug} />
+  ) : (
+    <Navigate to="/apps" replace />
   );
 }
 

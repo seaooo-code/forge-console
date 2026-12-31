@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
+import { CheckField } from "@/components/common/CheckField";
 import { Field } from "@/components/common/Field";
 import {
   FormDialog,
@@ -11,7 +12,6 @@ import {
 } from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import type { RuntimeEnvironment } from "@/pages/environments";
 
@@ -124,17 +124,12 @@ export function BuildVariablesPasteDialog({
             control={control}
             name="isSecret"
             render={({ field }) => (
-              <label
-                className="flex min-h-11 cursor-pointer items-center gap-3 text-sm lg:min-h-0"
-                htmlFor="build-variables-secret"
-              >
-                <Checkbox
-                  checked={field.value}
-                  id="build-variables-secret"
-                  onCheckedChange={(checked) => field.onChange(checked === true)}
-                />
-                全部作为密钥保存
-              </label>
+              <CheckField
+                checked={field.value}
+                id="build-variables-secret"
+                label="全部作为密钥保存"
+                onChange={field.onChange}
+              />
             )}
           />
           {variables.length ? (

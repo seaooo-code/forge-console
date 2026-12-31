@@ -1,4 +1,5 @@
 import type { APISchemas } from "@/api/client";
+import type { PickedUser } from "@/components/common/UserPicker";
 import type { BuildMode } from "@/types/build-adapters";
 import type { BuildRunRecord } from "@/types/builds";
 import type { ModuleRecord } from "@/types/modules";
@@ -70,9 +71,7 @@ export type ModuleFormState = {
   dockerfilePath: string;
   id: string;
   name: string;
-  /** 搜索框里的文字；真正提交的是 ownerUserId。 */
-  owner: string;
-  ownerUserId: string;
+  owner: PickedUser;
   repository: ModuleRepositorySelection | null;
 };
 

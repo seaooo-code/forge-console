@@ -12,10 +12,14 @@ type DeleteDialogProps = {
   confirmLabel?: string;
   /** 删除后会怎样。 */
   description: string;
-  name: string;
+  name?: string;
   onClose: () => void;
   /** 抛错时错误显示在弹窗里；成功后由调用方关闭弹窗。 */
   onConfirm: () => Promise<unknown>;
+  /** 默认是“删除 X？”。 */
+  title?: string;
+  /** 不是破坏性操作时传 default，确认按钮用黑色。 */
+  tone?: "danger" | "default";
 };
 
 /** 删除确认：写清影响；还有内容在用、不能删除时直接说明原因。 */
@@ -24,9 +28,11 @@ export function DeleteDialog({
   children,
   confirmLabel = "删除",
   description,
-  name,
+  name = "",
   onClose,
   onConfirm,
+  title = `${confirmLabel} ${name}？`,
+  tone = "danger",
 }: DeleteDialogProps) {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState("");
@@ -41,7 +47,7 @@ export function DeleteDialog({
       <ModalHeader
         description={blockedReason ? undefined : description}
         descriptionId="delete-dialog-description"
-        title={blockedReason ? `现在不能${confirmLabel} ${name}` : `${confirmLabel} ${name}？`}
+        title={blockedReason ? `现在不能${confirmLabel} ${name}` : title}
         titleId="delete-dialog-title"
       >
         {blockedReason ? (
@@ -79,7 +85,7 @@ export function DeleteDialog({
                 setIsPending(false);
               }}
               type="button"
-              variant="destructive"
+              variant={tone === "danger" ? "destructive" : "default"}
             >
               {confirmLabel}
             </Button>
