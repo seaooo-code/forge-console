@@ -129,20 +129,26 @@ export function BuildReleaseDialog({
               />
             )}
           />
-
-          {isDuplicateFullRelease ? (
-            <Alert variant="warning">这个构建已经是线上全量，不需要再发布。</Alert>
-          ) : null}
-          {isRollbackFullRelease ? (
-            <Alert variant="warning">
-              线上是更新的构建 {activeFullRelease?.buildNumber}，发布这个构建等于回退。
-            </Alert>
-          ) : null}
-
-          {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
         </FormDialogBody>
 
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={
+            isDuplicateFullRelease || isRollbackFullRelease || submitError ? (
+              <>
+                {" "}
+                {isDuplicateFullRelease ? (
+                  <Alert variant="warning">这个构建已经是线上全量，不需要再发布。</Alert>
+                ) : null}
+                {isRollbackFullRelease ? (
+                  <Alert variant="warning">
+                    线上是更新的构建 {activeFullRelease?.buildNumber}，发布这个构建等于回退。
+                  </Alert>
+                ) : null}
+                {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+              </>
+            ) : null
+          }
+        >
           <FormDialogCancel disabled={isSubmitting} />
           <Button type="submit" disabled={isSubmitting || isDuplicateFullRelease}>
             {isSubmitting ? (

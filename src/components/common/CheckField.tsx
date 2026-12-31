@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ export function CheckField({
   disabled,
   hint,
   id,
+  inputRef,
   label,
   onChange,
 }: {
@@ -18,6 +19,7 @@ export function CheckField({
   disabled?: boolean;
   hint?: ReactNode;
   id: string;
+  inputRef?: Ref<HTMLButtonElement>;
   label: ReactNode;
   onChange: (checked: boolean) => void;
 }) {
@@ -34,6 +36,7 @@ export function CheckField({
         checked={checked}
         disabled={disabled}
         id={id}
+        ref={inputRef}
         onCheckedChange={(next) => onChange(next === true)}
       />
       <span className="min-w-0">

@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import {
   createRole,
   type PermissionInfo,
   type RoleRecord,
-  roleScopeLabels,
   rolesQueryKey,
   updateRole,
 } from "@/api/roles";
+import { CheckField } from "@/components/common/CheckField";
 import { Field } from "@/components/common/Field";
 import {
   FormDialog,
@@ -19,7 +19,6 @@ import {
 } from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -28,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 import type { RoleFormState } from "../types";
 import { groupPermissions } from "../utils";
@@ -50,7 +48,6 @@ export function RoleFormDialog({ role, permissions, onClose, onSaved }: RoleForm
     handleSubmit,
     register,
     setValue,
-    watch,
   } = useForm<RoleFormState>({
     defaultValues: {
       description: role?.description ?? "",
@@ -59,8 +56,7 @@ export function RoleFormDialog({ role, permissions, onClose, onSaved }: RoleForm
       scope: role?.scope ?? "application",
     },
   });
-  const scope = watch("scope");
-  const selected = watch("permissions");
+  const [scope, selected] = useWatch({ control, name: ["scope", "permissions"] });
   const visiblePermissions = permissions.filter(
     (permission) => scope === "tenant" || permission.scope === "application",
   );
@@ -80,62 +76,61 @@ export function RoleFormDialog({ role, permissions, onClose, onSaved }: RoleForm
     },
   });
 
-  const togglePermission = (key: PermissionInfo["key"], checked: boolean) => {
-    const next = checked ? [...selected, key] : selected.filter((item) => item !== key);
-    setValue("permissions", next, { shouldDirty: true, shouldValidate: true });
-  };
-
   return (
-    <FormDialog isOpen onClose={mutation.isPending ? undefined : onClose} className="max-w-xl">
+    <FormDialog
+      className="max-w-xl"
+      isOpen
+      labelledBy="role-form-title"
+      onClose={mutation.isPending ? undefined : onClose}
+    >
       <form
         className="flex min-h-0 flex-1 flex-col"
         onSubmit={handleSubmit((form) => mutation.mutate(form))}
       >
         <FormDialogHeader
-          title={role ? `编辑角色「${role.name}」` : "新建角色"}
-          description="修改权限会立即对所有持有该角色的人生效"
+          description={role?.bindingCount ? "保存后，拥有这个角色的人马上按新的权限算" : undefined}
+          title={role ? `编辑 ${role.name}` : "新建角色"}
+          titleId="role-form-title"
         />
-        <FormDialogBody className="space-y-4">
-          {mutation.error ? <Alert variant="danger">{mutation.error.message}</Alert> : null}
-          <Field label="名称" htmlFor="role-name" required error={errors.name?.message}>
+        <FormDialogBody className="space-y-5">
+          <Field error={errors.name?.message} htmlFor="role-name" label="名称">
             <Input
+              aria-invalid={errors.name ? true : undefined}
               id="role-name"
-              autoComplete="off"
               maxLength={32}
               placeholder="例如：模块维护"
-              {...register("name", {
-                validate: (value) => value.trim().length > 0 || "请填写名称",
-              })}
+              {...register("name", { validate: (value) => Boolean(value.trim()) || "请填写名称" })}
             />
           </Field>
-          <Field label="说明" htmlFor="role-description">
-            <Textarea
+          <Field htmlFor="role-description" label="说明（选填）">
+            <Input
               id="role-description"
               maxLength={200}
-              rows={2}
-              placeholder="这个角色给谁用、能做什么"
+              placeholder="给谁用、能做什么"
               {...register("description")}
             />
           </Field>
           <Field
-            label="范围"
             hint={
-              scope === "tenant"
-                ? "租户级角色里的应用权限对租户内所有应用生效"
-                : "应用级角色在授予时选择应用，只在该应用内生效"
+              role
+                ? "建好后不能改"
+                : scope === "tenant"
+                  ? "授予后，对现在和以后的所有应用都生效。建好后不能改。"
+                  : "授予时选一个应用，只在那个应用里生效。建好后不能改。"
             }
+            htmlFor="role-scope"
+            label="范围"
           >
             <Controller
               control={control}
               name="scope"
               render={({ field }) => (
                 <Select
-                  value={field.value}
                   disabled={Boolean(role)}
                   onValueChange={(value) => {
                     field.onChange(value);
                     if (value === "application") {
-                      // 切到应用级时去掉租户权限。
+                      // 换成单个应用后，去掉只能对所有应用生效的权限。
                       setValue(
                         "permissions",
                         selected.filter((key) =>
@@ -147,13 +142,14 @@ export function RoleFormDialog({ role, permissions, onClose, onSaved }: RoleForm
                       );
                     }
                   }}
+                  value={field.value}
                 >
-                  <SelectTrigger className="w-full" aria-label="范围">
+                  <SelectTrigger className="w-full" id="role-scope">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="application">{roleScopeLabels.application}</SelectItem>
-                    <SelectItem value="tenant">{roleScopeLabels.tenant}</SelectItem>
+                    <SelectItem value="application">单个应用</SelectItem>
+                    <SelectItem value="tenant">所有应用</SelectItem>
                   </SelectContent>
                 </Select>
               )}
@@ -162,49 +158,53 @@ export function RoleFormDialog({ role, permissions, onClose, onSaved }: RoleForm
           <Controller
             control={control}
             name="permissions"
-            rules={{ validate: (value) => value.length > 0 || "至少选择一项权限" }}
-            render={() => (
-              <Field label="权限" required error={errors.permissions?.message}>
-                <div className="space-y-4">
-                  {groupPermissions(visiblePermissions).map((group) => (
-                    <div key={group.name}>
-                      <div className="mb-1.5 text-muted-foreground text-xs">{group.name}</div>
-                      <div className="space-y-2">
-                        {group.items.map((permission) => {
-                          const id = `role-permission-${permission.key}`;
-                          return (
-                            <div key={permission.key} className="flex items-start gap-2">
-                              <Checkbox
-                                id={id}
-                                checked={selected.includes(permission.key)}
-                                onCheckedChange={(checked) =>
-                                  togglePermission(permission.key, checked === true)
-                                }
-                              />
-                              <label htmlFor={id} className="cursor-pointer text-sm leading-5">
-                                <span className="text-foreground">{permission.name}</span>
-                                <span className="ml-1.5 font-mono text-faint text-xs">
-                                  {permission.key}
-                                </span>
-                                <span className="mt-0.5 block text-muted-foreground text-xs">
-                                  {permission.description}
-                                </span>
-                              </label>
-                            </div>
-                          );
-                        })}
+            render={({ field }) => (
+              <Field error={errors.permissions?.message} label="权限">
+                <div className="grid gap-2">
+                  {groupPermissions(visiblePermissions).map((group, groupIndex) => (
+                    <fieldset
+                      className="m-0 min-w-0 rounded-xl border-0 bg-card p-4"
+                      key={group.name}
+                    >
+                      <legend className="float-left mb-2 w-full p-0 font-semibold text-sm">
+                        {group.name}
+                      </legend>
+                      <div className="clear-both grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                        {group.items.map((permission, index) => (
+                          <CheckField
+                            checked={field.value.includes(permission.key)}
+                            className="items-start"
+                            hint={permission.description}
+                            id={`role-permission-${permission.key}`}
+                            inputRef={groupIndex || index ? undefined : field.ref}
+                            key={permission.key}
+                            label={permission.name}
+                            onChange={(checked) =>
+                              setValue(
+                                "permissions",
+                                checked
+                                  ? [...field.value, permission.key]
+                                  : field.value.filter((key) => key !== permission.key),
+                                { shouldDirty: true, shouldValidate: Boolean(errors.permissions) },
+                              )
+                            }
+                          />
+                        ))}
                       </div>
-                    </div>
+                    </fieldset>
                   ))}
                 </div>
               </Field>
             )}
+            rules={{ validate: (value) => value.length > 0 || "至少选一项权限" }}
           />
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={mutation.error ? <Alert variant="danger">{mutation.error.message}</Alert> : null}
+        >
           <FormDialogCancel disabled={mutation.isPending} />
-          <Button type="submit" loading={mutation.isPending}>
-            {role ? "保存修改" : "新建角色"}
+          <Button loading={mutation.isPending} type="submit">
+            {role ? "保存" : "创建"}
           </Button>
         </FormDialogFooter>
       </form>

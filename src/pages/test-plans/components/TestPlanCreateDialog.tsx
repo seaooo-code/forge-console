@@ -228,9 +228,10 @@ export function TestPlanCreateDialog({
                 {...register("link", { validate: validateTestPlanLink })}
               />
             </Field>
-            {errors.root ? <Alert variant="danger">{errors.root.message}</Alert> : null}
           </FormDialogBody>
-          <FormDialogFooter>
+          <FormDialogFooter
+            message={errors.root ? <Alert variant="danger">{errors.root.message}</Alert> : null}
+          >
             <FormDialogCancel disabled={isSubmitting} />
             <Button loading={isSubmitting} type="submit">
               创建

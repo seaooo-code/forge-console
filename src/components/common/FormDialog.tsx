@@ -154,18 +154,17 @@ export function FormDialogBody({
 export function FormDialogFooter({
   className,
   children,
+  message,
 }: {
   className?: string;
   children: ReactNode;
+  /** 提交结果等提示，固定在按钮上面，内容再长也看得到。 */
+  message?: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "flex shrink-0 justify-end gap-2 bg-background px-5 pt-3 pb-5 max-sm:[&>*]:flex-1 sm:px-6",
-        className,
-      )}
-    >
-      {children}
+    <div className={cn("shrink-0 bg-background px-5 pt-3 pb-5 sm:px-6", className)}>
+      {message ? <div className="mb-3 grid gap-2">{message}</div> : null}
+      <div className="flex justify-end gap-2 max-sm:[&>*]:flex-1">{children}</div>
     </div>
   );
 }

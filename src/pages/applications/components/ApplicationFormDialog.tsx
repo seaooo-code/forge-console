@@ -239,9 +239,10 @@ function ApplicationForm({
               rules={{ validate: (value) => value.length > 0 || group.empty }}
             />
           ))}
-          {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+        >
           <FormDialogCancel disabled={isSubmitting} />
           <Button loading={isSubmitting} type="submit">
             {source ? "保存" : "创建"}

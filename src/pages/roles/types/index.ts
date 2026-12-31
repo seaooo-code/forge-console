@@ -7,11 +7,3 @@ export type RoleFormState = {
   scope: RoleScope;
   permissions: Permission[];
 };
-
-export type TenantGrantFormState = {
-  memberName: string;
-  userId: string;
-  roleKey: string;
-  /** 0 表示永久。 */
-  durationDays: number;
-};

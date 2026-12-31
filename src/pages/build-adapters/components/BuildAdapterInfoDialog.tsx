@@ -159,9 +159,10 @@ export function BuildAdapterInfoDialog({
               />
             </Field>
           )}
-          {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+        >
           <FormDialogCancel disabled={isSubmitting} />
           <Button loading={isSubmitting} type="submit">
             {adapter ? "保存" : "创建"}

@@ -123,9 +123,10 @@ export function GitLabConnectionDialog({
               })}
             />
           </Field>
-          {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+        >
           <FormDialogCancel disabled={isSubmitting} />
           <Button loading={isSubmitting} type="submit">
             {connection ? "保存" : "测试并保存"}

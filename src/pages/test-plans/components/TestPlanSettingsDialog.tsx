@@ -109,9 +109,8 @@ export function TestPlanSettingsDialog({
               )}
             />
           </Field>
-          {error ? <Alert variant="danger">{error}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter message={error ? <Alert variant="danger">{error}</Alert> : null}>
           <FormDialogCancel disabled={isPending} />
           <Button loading={isPending} type="submit">
             保存

@@ -1,10 +1,5 @@
 import type { APISchemas } from "@/api/client";
-import type { StorageAdapter, StorageStatus } from "@/types/storage";
-
-export type StorageAdapterOption = {
-  label: string;
-  value: StorageAdapter;
-};
+import type { PickedUser } from "@/components/common/UserPicker";
 
 export type StorageMutationInput = APISchemas["StorageConfigurationCreateRequest"];
 
@@ -12,20 +7,12 @@ export type StorageTestResult = APISchemas["StorageConfigurationTestResponse"];
 
 export type StorageFormState = {
   accessKeyId: string;
-  adapter: StorageAdapter;
   bucket: string;
   endpoint: string;
   forcePathStyle: boolean;
   name: string;
-  owner: string;
-  ownerAvatarUrl: string;
-  ownerEmail: string;
-  ownerFeishuOpenId: string;
-  ownerFeishuUnionId: string;
-  ownerFeishuUserId: string;
-  ownerUserId: string;
+  owner: PickedUser;
   publicBaseUrl: string;
   region: string;
   secretAccessKey: string;
-  status: StorageStatus;
 };

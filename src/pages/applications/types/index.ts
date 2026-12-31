@@ -51,13 +51,6 @@ export type ApplicationFormState = {
 /** 编辑应用时表单的来源。 */
 export type ApplicationWithDetail = { application: HostApplication; detail: ApplicationDetail };
 
-export type ApplicationMemberFormState = {
-  /** 0 表示永久。 */
-  durationDays: number;
-  roleKey: string;
-  user: PickedUser;
-};
-
 export type ReleaseChannelFormState = {
   code: string;
   description: string;

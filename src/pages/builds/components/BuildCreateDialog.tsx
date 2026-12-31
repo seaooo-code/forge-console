@@ -194,17 +194,26 @@ function BuildCreateForm({
               <div className="text-destructive text-xs">{errors.environment.message}</div>
             ) : null}
           </Field>
-
-          {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
-          {!isModulesFetching && !hasModuleOptions ? (
-            <Alert variant="warning">暂无可用模块，请先在模块管理中创建模块。</Alert>
-          ) : null}
-          {!isEnvironmentsFetching && !hasEnvironmentOptions ? (
-            <Alert variant="warning">暂无可用环境，请先在环境管理中创建环境。</Alert>
-          ) : null}
         </FormDialogBody>
 
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={
+            submitError ||
+            (!isModulesFetching && !hasModuleOptions) ||
+            (!isEnvironmentsFetching && !hasEnvironmentOptions) ? (
+              <>
+                {" "}
+                {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+                {!isModulesFetching && !hasModuleOptions ? (
+                  <Alert variant="warning">还没有模块，要先登记一个模块。</Alert>
+                ) : null}
+                {!isEnvironmentsFetching && !hasEnvironmentOptions ? (
+                  <Alert variant="warning">还没有环境，要先新建一个环境。</Alert>
+                ) : null}
+              </>
+            ) : null
+          }
+        >
           <FormDialogCancel disabled={isSubmitting} />
           <Button
             type="submit"

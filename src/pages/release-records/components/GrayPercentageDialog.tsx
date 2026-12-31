@@ -80,9 +80,8 @@ export function GrayPercentageDialog({
           {hasRollout ? (
             <Alert variant="info">手动调整后，分阶段放量会暂停，之后可以再继续。</Alert>
           ) : null}
-          {error ? <Alert variant="danger">{error}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter message={error ? <Alert variant="danger">{error}</Alert> : null}>
           <FormDialogCancel disabled={isSubmitting} />
           <Button disabled={value === current} loading={isSubmitting} type="submit">
             调整到 {value}%

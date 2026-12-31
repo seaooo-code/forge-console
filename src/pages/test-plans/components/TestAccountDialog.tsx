@@ -141,9 +141,10 @@ export function TestAccountDialog({
               {...register("note")}
             />
           </Field>
-          {save.error ? <Alert variant="danger">{save.error.message}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={save.error ? <Alert variant="danger">{save.error.message}</Alert> : null}
+        >
           <FormDialogCancel disabled={save.isPending} />
           <Button loading={save.isPending} type="submit">
             {submitLabel}

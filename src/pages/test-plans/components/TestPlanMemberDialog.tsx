@@ -73,9 +73,8 @@ export function TestPlanMemberDialog({
               {...register("text", { validate: validateTestPlanMembers })}
             />
           </Field>
-          {error ? <Alert variant="danger">{error}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter message={error ? <Alert variant="danger">{error}</Alert> : null}>
           <FormDialogCancel disabled={isPending} />
           <Button loading={isPending} type="submit">
             {members.length > 1 ? `添加 ${members.length} 个账号` : "添加"}

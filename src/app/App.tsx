@@ -203,12 +203,10 @@ function ConsoleRoutes() {
         <Route path="build-adapters" element={<BuildAdaptersPage />} />
         <Route path="build-adapters/new" element={<BuildAdaptersPage isCreating />} />
         <Route path="build-adapters/:adapterId" element={<BuildAdapterDetailRoute />} />
-        <Route path="storage" element={<StorageRoute />} />
-        <Route path="storage/new" element={<StorageRoute />} />
-        <Route path="storage/:storageId/edit" element={<StorageRoute />} />
-        <Route path="environments" element={<EnvironmentsRoute />} />
-        <Route path="environments/new" element={<EnvironmentsRoute />} />
-        <Route path="environments/:environmentId/edit" element={<EnvironmentsRoute />} />
+        <Route path="storage" element={<StoragePage />} />
+        <Route path="storage/new" element={<StoragePage isCreating />} />
+        <Route path="environments" element={<EnvironmentsPage />} />
+        <Route path="environments/new" element={<EnvironmentsPage isCreating />} />
         <Route path="tenants" element={<TenantsRoute />} />
         <Route path="tenants/new" element={<TenantsRoute />} />
         <Route path="tenants/:tenantId/edit" element={<TenantsRoute />} />
@@ -291,29 +289,6 @@ function DeploymentDetailRedirect() {
   );
 }
 
-function EnvironmentsRoute() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { environmentId } = useParams<{ environmentId: string }>();
-  const dialog = environmentId
-    ? { environmentId, mode: "edit" as const }
-    : location.pathname === "/environments/new"
-      ? { mode: "create" as const }
-      : undefined;
-
-  return (
-    <EnvironmentsPage
-      dialog={dialog}
-      onCloseDialog={() => navigate("/environments")}
-      onCreateEnvironment={() => navigate("/environments/new")}
-      onCreateStorage={() => navigate("/storage/new")}
-      onEditEnvironment={(nextEnvironmentId: string) =>
-        navigate(`/environments/${encodeURIComponent(nextEnvironmentId)}/edit`)
-      }
-    />
-  );
-}
-
 function AuditLogsRoute() {
   const navigate = useNavigate();
   const { logId } = useParams<{ logId: string }>();
@@ -345,28 +320,6 @@ function TenantsRoute() {
       onCreateTenant={() => navigate("/tenants/new")}
       onEditTenant={(nextTenantId: string) =>
         navigate(`/tenants/${encodeURIComponent(nextTenantId)}/edit`)
-      }
-    />
-  );
-}
-
-function StorageRoute() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { storageId } = useParams<{ storageId: string }>();
-  const dialog = storageId
-    ? { mode: "edit" as const, storageId }
-    : location.pathname === "/storage/new"
-      ? { mode: "create" as const }
-      : undefined;
-
-  return (
-    <StoragePage
-      dialog={dialog}
-      onCloseDialog={() => navigate("/storage")}
-      onCreateStorage={() => navigate("/storage/new")}
-      onEditStorage={(nextStorageId: string) =>
-        navigate(`/storage/${encodeURIComponent(nextStorageId)}/edit`)
       }
     />
   );

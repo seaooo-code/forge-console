@@ -228,9 +228,10 @@ function ReleaseHealthDialog({
               />
             </>
           ) : null}
-          {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
         </FormDialogBody>
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+        >
           <FormDialogCancel disabled={isSubmitting} />
           <Button loading={isSubmitting} type="submit">
             保存

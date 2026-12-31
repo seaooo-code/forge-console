@@ -1,235 +1,208 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Plus, Trash2, UserCog } from "lucide-react";
 import { useState } from "react";
 
 import {
   deleteRole,
   fetchPermissions,
+  fetchRoleBindings,
   fetchRoles,
-  type PermissionInfo,
   permissionsQueryKey,
   type RoleRecord,
-  roleScopeLabels,
+  type RoleScope,
+  roleBindingsQueryKey,
   rolesQueryKey,
 } from "@/api/roles";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { ErrorMessage, ListHeader, SummaryStats } from "@/components/layout";
-import { Alert } from "@/components/ui/alert";
+import { DeleteDialog } from "@/components/common/DeleteDialog";
+import { RoleBindings } from "@/components/common/RoleBindings";
+import { EntityCard, EntityList, PageErrorState, PageFrame } from "@/components/layout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermission } from "@/hooks/use-permission";
+import { showToast } from "@/store/use-toast-store";
 
 import { RoleFormDialog } from "./components/RoleFormDialog";
-import { TenantBindingsSection } from "./components/TenantBindingsSection";
-import { groupPermissions } from "./utils";
+import { RolePermissionsDialog } from "./components/RolePermissionsDialog";
 
-/** 角色与权限：查看内置角色和权限清单，管理自定义角色和租户级授权。规则见后端 docs/permissions.md。 */
+const scopeGroups: { scope: RoleScope; title: string }[] = [
+  { scope: "tenant", title: "对所有应用生效" },
+  { scope: "application", title: "只在被授予的应用里生效" },
+];
+
+/** 角色和对所有应用生效的授权。规则见后端 docs/permissions.md。 */
 export function RolesPage() {
   const queryClient = useQueryClient();
   const canManage = usePermission().can("role:manage");
-  const [editing, setEditing] = useState<RoleRecord | "new" | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<RoleRecord | null>(null);
-  const [message, setMessage] = useState("");
   const rolesQuery = useQuery({ queryFn: fetchRoles, queryKey: rolesQueryKey });
-  const permissionsQuery = useQuery({ queryFn: fetchPermissions, queryKey: permissionsQueryKey });
-  const deleteMutation = useMutation({
-    mutationFn: (role: RoleRecord) => deleteRole(role.key),
-    onSuccess: async (_, role) => {
-      setDeleteTarget(null);
-      setMessage(`角色「${role.name}」已删除。`);
-      await queryClient.invalidateQueries({ queryKey: rolesQueryKey });
-    },
+  const { data: permissions = [] } = useQuery({
+    queryFn: fetchPermissions,
+    queryKey: permissionsQueryKey,
   });
+  const bindingsQuery = useQuery({
+    queryFn: () => fetchRoleBindings(),
+    queryKey: roleBindingsQueryKey(),
+  });
+  const [dialog, setDialog] = useState<
+    { kind: "create" } | { kind: "delete" | "edit" | "permissions"; role: RoleRecord } | null
+  >(null);
   const roles = rolesQuery.data;
-  const permissions = permissionsQuery.data ?? [];
-  const customCount = roles?.filter((role) => !role.builtin).length ?? 0;
+  const bindings = bindingsQuery.data;
 
   return (
     <>
-      <div className="flex flex-col gap-5">
-        <ListHeader
-          title="角色与权限"
-          summary={
-            <SummaryStats
-              items={[
-                { id: "total", label: "个角色", value: roles ? roles.length : "-" },
-                { id: "custom", label: "个自定义", value: roles ? customCount : "-" },
-              ]}
-            />
-          }
-          actions={
-            <Button
-              type="button"
-              disabled={!canManage}
-              onClick={() => {
-                setMessage("");
-                setEditing("new");
-              }}
-            >
+      <PageFrame
+        actions={
+          canManage ? (
+            <Button onClick={() => setDialog({ kind: "create" })} size="lg" type="button">
               <Plus />
               新建角色
             </Button>
-          }
-        />
-        <p className="-mt-2 m-0 text-muted-foreground text-sm">
-          角色是权限的组合。租户级角色在整个租户生效，应用级角色只在被授予的应用生效；受保护环境的发布还需要「受保护环境」权限。
-        </p>
-        {message ? <Alert variant="success">{message}</Alert> : null}
-
-        <Tabs defaultValue="roles">
-          <TabsList>
-            <TabsTrigger value="roles">角色</TabsTrigger>
-            <TabsTrigger value="bindings">租户级授权</TabsTrigger>
+          ) : null
+        }
+        parent={{ href: "/settings", label: "设置" }}
+        summary="角色是一组权限，授予某个人后生效"
+        title="角色"
+      >
+        <Tabs className="gap-4" defaultValue="roles">
+          <TabsList className="max-lg:w-full">
+            <TabsTrigger value="roles">角色{roles ? ` ${roles.length}` : ""}</TabsTrigger>
+            <TabsTrigger value="bindings">
+              平台级授权{bindings ? ` ${bindings.length}` : ""}
+            </TabsTrigger>
           </TabsList>
-          <TabsContent value="roles" className="mt-5">
-            {!roles ? (
-              rolesQuery.isError ? (
-                <ErrorMessage error={rolesQuery.error} onRetry={() => void rolesQuery.refetch()} />
-              ) : (
-                <div className="h-64 animate-pulse rounded-xl bg-muted" />
-              )
-            ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
-                {roles.map((role) => (
-                  <RoleCard
-                    key={role.key}
-                    role={role}
-                    permissions={permissions}
-                    canManage={canManage}
-                    onEdit={() => {
-                      setMessage("");
-                      setEditing(role);
-                    }}
-                    onDelete={() => {
-                      deleteMutation.reset();
-                      setDeleteTarget(role);
-                    }}
-                  />
-                ))}
-              </div>
+          <TabsContent className="grid gap-6" value="roles">
+            {scopeGroups.map((group, index) =>
+              // 还没加载完或加载失败时，两组只显示一份占位。
+              roles || !index ? (
+                <section key={group.scope}>
+                  {roles ? (
+                    <h2 className="m-0 mb-3 font-semibold text-base">{group.title}</h2>
+                  ) : null}
+                  <EntityList
+                    empty={<p className="m-0 text-muted-foreground text-sm">还没有这类角色</p>}
+                    errorTitle="角色加载失败"
+                    items={roles?.filter((role) => role.scope === group.scope)}
+                    query={rolesQuery}
+                  >
+                    {(role) => (
+                      <EntityCard
+                        actions={
+                          <>
+                            <Button
+                              aria-label={`看 ${role.name} 的权限`}
+                              onClick={() => setDialog({ kind: "permissions", role })}
+                              type="button"
+                              variant="outline"
+                            >
+                              {role.permissions.length} 项权限
+                            </Button>
+                            {canManage && !role.builtin ? (
+                              <>
+                                <Button
+                                  aria-label={`编辑 ${role.name}`}
+                                  onClick={() => setDialog({ kind: "edit", role })}
+                                  size="icon"
+                                  type="button"
+                                  variant="ghost"
+                                >
+                                  <Pencil />
+                                </Button>
+                                <Button
+                                  aria-label={`删除 ${role.name}`}
+                                  onClick={() => setDialog({ kind: "delete", role })}
+                                  size="icon"
+                                  type="button"
+                                  variant="ghost"
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </>
+                            ) : null}
+                          </>
+                        }
+                        icon={UserCog}
+                        key={role.key}
+                        status={
+                          role.builtin ? (
+                            <Badge className="bg-background" variant="secondary">
+                              内置
+                            </Badge>
+                          ) : null
+                        }
+                        sub={[
+                          role.description,
+                          role.bindingCount ? `已授予 ${role.bindingCount} 次` : "还没有授予过",
+                        ]
+                          .filter(Boolean)
+                          .join("，")}
+                        title={role.name}
+                      />
+                    )}
+                  </EntityList>
+                </section>
+              ) : null,
             )}
           </TabsContent>
-          <TabsContent value="bindings" className="mt-5">
-            <TenantBindingsSection
-              canManage={canManage}
-              tenantRoles={roles?.filter((role) => role.scope === "tenant") ?? []}
-            />
+          <TabsContent value="bindings">
+            {bindings ? (
+              <RoleBindings
+                addLabel="授予角色"
+                bindings={bindings}
+                canManage={canManage}
+                defaultRoleKey="Auditor"
+                emptyDescription="管理员可以在这里授予，其他人可以到“权限申请”里申请。"
+                intro="这些角色对所有应用生效。只在一个应用里生效的角色，在应用的“成员”里授予。"
+              />
+            ) : bindingsQuery.error ? (
+              <PageErrorState
+                message={bindingsQuery.error.message}
+                onRetry={() => void bindingsQuery.refetch()}
+                title="授权加载失败"
+              />
+            ) : (
+              <div className="h-30 animate-pulse rounded-[22px] bg-card" />
+            )}
           </TabsContent>
         </Tabs>
-      </div>
+      </PageFrame>
 
-      {editing ? (
+      {dialog?.kind === "create" || dialog?.kind === "edit" ? (
         <RoleFormDialog
-          role={editing === "new" ? null : editing}
-          permissions={permissions}
-          onClose={() => setEditing(null)}
+          onClose={() => setDialog(null)}
           onSaved={(saved) => {
-            setMessage(`角色「${saved.name}」已${editing === "new" ? "创建" : "保存"}。`);
-            setEditing(null);
+            setDialog(null);
+            showToast(`角色 ${saved.name} 已保存`);
+          }}
+          permissions={permissions}
+          role={dialog.kind === "edit" ? dialog.role : null}
+        />
+      ) : null}
+      {dialog?.kind === "permissions" ? (
+        <RolePermissionsDialog
+          onClose={() => setDialog(null)}
+          permissions={permissions}
+          role={dialog.role}
+        />
+      ) : null}
+      {dialog?.kind === "delete" ? (
+        <DeleteDialog
+          blockedReason={
+            dialog.role.bindingCount
+              ? `它还有 ${dialog.role.bindingCount} 条授权，要先收回。`
+              : undefined
+          }
+          description="现在没有人拥有它，删除后不能恢复。"
+          name={dialog.role.name}
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await deleteRole(dialog.role.key);
+            await queryClient.invalidateQueries({ queryKey: rolesQueryKey });
+            setDialog(null);
+            showToast(`角色 ${dialog.role.name} 已删除`);
           }}
         />
       ) : null}
-
-      <ConfirmDialog
-        isOpen={deleteTarget !== null}
-        isPending={deleteMutation.isPending}
-        title="删除角色"
-        description={
-          deleteTarget
-            ? `确认删除角色「${deleteTarget.name}」？有授权或待审批申请时不能删除，需先收回。`
-            : ""
-        }
-        confirmLabel="删除角色"
-        tone="danger"
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            deleteMutation.mutate(deleteTarget);
-          }
-        }}
-      >
-        {deleteMutation.error ? (
-          <Alert variant="danger">{deleteMutation.error.message}</Alert>
-        ) : null}
-      </ConfirmDialog>
     </>
-  );
-}
-
-function RoleCard({
-  canManage,
-  onDelete,
-  onEdit,
-  permissions,
-  role,
-}: {
-  canManage: boolean;
-  onDelete: () => void;
-  onEdit: () => void;
-  permissions: PermissionInfo[];
-  role: RoleRecord;
-}) {
-  const granted = permissions.filter((permission) => role.permissions.includes(permission.key));
-
-  return (
-    <section className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-edge">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-foreground text-sm">{role.name}</span>
-            <Badge variant={role.scope === "tenant" ? "warning" : "info"}>
-              {roleScopeLabels[role.scope]}
-            </Badge>
-            {role.builtin ? <Badge variant="neutral">内置</Badge> : null}
-          </div>
-          <p className="m-0 mt-1 text-muted-foreground text-xs">
-            {role.description || "无说明"} · {role.bindingCount} 条授权
-          </p>
-        </div>
-        {!role.builtin && canManage ? (
-          <div className="flex shrink-0 gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-8"
-              aria-label="编辑角色"
-              onClick={onEdit}
-            >
-              <Pencil className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-8 text-destructive hover:bg-destructive-soft hover:text-destructive"
-              aria-label="删除角色"
-              onClick={onDelete}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        ) : null}
-      </div>
-      <div className="space-y-2">
-        {groupPermissions(granted).map((group) => (
-          <div key={group.name} className="flex items-start gap-1.5">
-            <span className="w-8 shrink-0 pt-0.5 text-faint text-xs">{group.name}</span>
-            <div className="flex min-w-0 flex-wrap gap-1.5">
-              {group.items.map((permission) => (
-                <span
-                  key={permission.key}
-                  className="rounded-md bg-surface-2 px-1.5 py-0.5 text-foreground text-xs"
-                  title={`${permission.key}：${permission.description}`}
-                >
-                  {permission.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }

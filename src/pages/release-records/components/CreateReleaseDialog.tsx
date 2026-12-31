@@ -308,14 +308,21 @@ export function CreateReleaseDialog({
               />
             </>
           ) : null}
-
-          {isDuplicateFull ? (
-            <Alert variant="warning">这个构建已经是线上全量，不需要再发布。</Alert>
-          ) : null}
-          {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
         </FormDialogBody>
 
-        <FormDialogFooter>
+        <FormDialogFooter
+          message={
+            isDuplicateFull || submitError ? (
+              <>
+                {" "}
+                {isDuplicateFull ? (
+                  <Alert variant="warning">这个构建已经是线上全量，不需要再发布。</Alert>
+                ) : null}
+                {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+              </>
+            ) : null
+          }
+        >
           <FormDialogCancel disabled={isSubmitting} />
           <Button
             disabled={isDuplicateFull || builds.length === 0}

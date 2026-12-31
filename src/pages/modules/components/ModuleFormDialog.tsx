@@ -368,9 +368,10 @@ function ModuleForm({
                 onAdd={() => setIsAddingVariable(true)}
               />
             )}
-            {submitError ? <Alert variant="danger">{submitError}</Alert> : null}
           </FormDialogBody>
-          <FormDialogFooter>
+          <FormDialogFooter
+            message={submitError ? <Alert variant="danger">{submitError}</Alert> : null}
+          >
             <FormDialogCancel disabled={isSubmitting} />
             <Button disabled={commonModule.isPending} loading={isSubmitting} type="submit">
               {module ? "保存" : "创建"}
