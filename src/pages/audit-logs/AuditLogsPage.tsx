@@ -10,6 +10,7 @@ import {
   ErrorMessage,
   FilterBar,
   ListHeader,
+  PageCrumb,
   SidePanel,
   SummaryStats,
   TablePagination,
@@ -59,6 +60,7 @@ export function AuditLogsPage({ onSelectLog, selectedLogId }: AuditLogsPageProps
   return (
     <>
       <Canvas className={cn(hasPanel && "hidden xl:block")}>
+        <PageCrumb parent={{ href: "/settings", label: "设置" }} title="审计日志" />
         <div className="flex flex-col gap-5">
           <ListHeader
             title="审计日志"

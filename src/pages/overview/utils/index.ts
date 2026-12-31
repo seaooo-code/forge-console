@@ -2,14 +2,18 @@ import { formatDistanceToNowStrict } from "date-fns";
 import { zhCN } from "date-fns/locale";
 
 import type { CodeSourceConnection } from "@/pages/code-sources";
+import type { ReleasePointerRecord } from "@/pages/release-records";
 import type { BuildRunRecord } from "@/types/builds";
+import type { ModuleRecord } from "@/types/modules";
+import { isMainlineBranch } from "@/utils";
 
 import { credentialExpiringWithinMs } from "../constants";
 import type {
-  AttentionItem,
-  CandidateAction,
   CellKey,
+  CellState,
+  ModuleRow,
   OverviewModel,
+  ReleaseBlocker,
   RouteCell,
   RouteEntry,
   RuntimeGroup,
@@ -102,55 +106,142 @@ export function buildRouteCells(model: OverviewModel) {
   return cells;
 }
 
-export const isEmptyCell = (cell: RouteCell | undefined) =>
-  !cell || (!cell.full && !cell.percentage);
-
 /**
  * 格子里列出的构建：同一运行时版本的成功构建。还没产出版本号的排队、进行中和失败构建不知道属于哪个版本，
  * 只在 includePending 为 true 时列出（线上现状只放进最上面那一段，避免每段重复出现）。
  */
-export function cellBuilds(builds: BuildRunRecord[], key: CellKey, includePending: boolean) {
-  return builds
-    .filter(
-      (build) =>
-        build.moduleId === key.moduleId &&
-        build.environment === key.environment &&
-        (build.status === "success" ? build.runtimeVersion === key.runtimeVersion : includePending),
-    )
-    .sort((a, b) => b.number - a.number);
-}
-
-export function routeUsages(cell: RouteCell | undefined, buildId: string) {
-  if (!cell) return [];
-  const usages: { kind: "full" | "percentage"; label: string }[] = [];
-  if (cell.full?.release.buildRecordId === buildId) usages.push({ kind: "full", label: "全量" });
-  if (cell.percentage?.release.buildRecordId === buildId) {
-    usages.push({ kind: "percentage", label: `比例 ${cell.percentage.release.grayPercentage}%` });
-  }
-  return usages;
-}
-
-export function candidateAction(
-  build: BuildRunRecord,
+export function buildCellState(
+  model: Pick<OverviewModel, "builds" | "modules">,
   cell: RouteCell | undefined,
-): CandidateAction {
-  if (build.status === "queued" || build.status === "running") return { kind: "busy" };
-  if (build.status === "failed") return { kind: "failed" };
-  const full = cell?.full;
-  if (full?.release.buildRecordId === build.id) return { kind: "current" };
-  const fullNumber = full?.build?.number;
-  if (fullNumber !== undefined && build.number < fullNumber) return { kind: "rollback" };
-  return { kind: "release" };
+  key: CellKey,
+  includePending: boolean,
+): CellState {
+  const builds = model.builds
+    .filter((build) => build.moduleId === key.moduleId && build.environment === key.environment)
+    .sort((a, b) => b.number - a.number);
+  const succeeded = builds.filter(
+    (build) => build.status === "success" && build.runtimeVersion === key.runtimeVersion,
+  );
+  const full = cell?.full ?? null;
+  const percentage = cell?.percentage ?? null;
+  const fullNumber = full?.build?.number ?? full?.release.buildNumber ?? 0;
+  const latest = builds.find((build) => build.status !== "canceled");
+
+  return {
+    candidates: succeeded.filter(
+      (build) => build.number > fullNumber && build.id !== percentage?.release.buildRecordId,
+    ),
+    failed: includePending && latest?.status === "failed" ? latest : null,
+    full,
+    older: succeeded.filter(
+      (build) => build.number < fullNumber && build.id !== percentage?.release.buildRecordId,
+    ),
+    percentage,
+    running: includePending
+      ? builds.filter((build) => build.status === "queued" || build.status === "running")
+      : [],
+  };
 }
 
-/** 比当前全量更新、且还没被任何路由使用的成功构建数。 */
-export function newerBuildCount(builds: BuildRunRecord[], cell: RouteCell | undefined) {
-  const base = cell?.full?.build?.number ?? 0;
-  return builds.filter(
-    (build) =>
-      build.status === "success" && build.number > base && routeUsages(cell, build.id).length === 0,
-  ).length;
+/** 格子上「发布」按钮直接对应的构建：主线分支上最新的那个，功能分支的构建要点开格子再选。 */
+export const quickReleaseBuild = (state: CellState) =>
+  state.candidates.find((build) => isMainlineBranch(build.branch, build.defaultBranch));
+
+/** Common 模块在前，依赖它的模块紧跟其后；没有绑定 Common 的模块排在最后。 */
+export function orderModules(modules: ModuleRecord[]): ModuleRow[] {
+  const commons = modules.filter((module) => module.kind === "Common");
+  const commonIds = new Set(commons.map((module) => module.id));
+  const rows: ModuleRow[] = [];
+  for (const common of commons) {
+    const dependents = modules.filter((module) => module.commonModuleId === common.id);
+    rows.push({ dependents, isLastDependent: false, module: common, parent: null });
+    dependents.forEach((module, index) => {
+      rows.push({
+        dependents: [],
+        isLastDependent: index === dependents.length - 1,
+        module,
+        parent: common,
+      });
+    });
+  }
+  for (const module of modules) {
+    if (module.kind !== "Common" && !commonIds.has(module.commonModuleId ?? "")) {
+      rows.push({ dependents: [], isLastDependent: false, module, parent: null });
+    }
+  }
+  return rows;
 }
+
+const satisfies = (provides: Record<string, number>, requires: Record<string, number>) =>
+  Object.entries(requires).every(([name, level]) => (provides[name] ?? 0) >= level);
+
+/**
+ * 发布到默认渠道前先检查能力约束，规则和后端一致（forge-server/docs/release-operations.md 1.3）：
+ * 业务包的要求要被 Common 每一条生效中的发布满足；Common 要满足所有依赖它的模块线上的版本。
+ * 只看默认渠道，其他渠道由后端在提交时检查。
+ */
+export function findReleaseBlocker(
+  build: BuildRunRecord,
+  model: OverviewModel,
+): ReleaseBlocker | null {
+  const module = model.modules.find((item) => item.id === build.moduleId);
+  if (!module) return null;
+  const buildsById = new Map(model.builds.map((item) => [item.id, item]));
+  const activeReleases = (moduleId: string) =>
+    model.releases.filter(
+      (release) =>
+        release.moduleId === moduleId &&
+        release.environment === build.environment &&
+        release.runtimeVersion === build.runtimeVersion &&
+        release.channel === "" &&
+        release.status === "active",
+    );
+
+  if (module.kind === "Common") {
+    for (const feature of model.modules) {
+      if (feature.commonModuleId !== module.id) continue;
+      const release = activeReleases(feature.id).find(
+        (item) => !satisfies(build.provides, buildsById.get(item.buildRecordId)?.requires ?? {}),
+      );
+      if (release) return { feature, kind: "feature-needs-newer", release };
+    }
+    return null;
+  }
+
+  const common = model.modules.find((item) => item.id === module.commonModuleId);
+  if (!common || Object.keys(build.requires).length === 0) return null;
+  const releases = activeReleases(common.id);
+  if (releases.length === 0) return { common, kind: "common-missing" };
+  const release = releases.find((item) => {
+    const commonBuild = buildsById.get(item.buildRecordId);
+    // 构建记录不在列表里时不知道它的能力，交给后端判断。
+    return commonBuild ? !satisfies(commonBuild.provides, build.requires) : false;
+  });
+  if (!release) return null;
+  const fix = model.builds
+    .filter(
+      (item) =>
+        item.moduleId === common.id &&
+        item.environment === build.environment &&
+        item.runtimeVersion === build.runtimeVersion &&
+        item.status === "success" &&
+        satisfies(item.provides, build.requires),
+    )
+    .sort((a, b) => b.number - a.number)[0];
+  return { common, fix: fix ?? null, kind: "common-outdated", release };
+}
+
+/** 全量构建打包时用的 Common 构建号；没有依赖或没有记录时返回 0。 */
+export const bundledCommonNumber = (entry: RouteEntry | null, commonId: string) =>
+  entry?.build?.dependencyBuilds.find((item) => item.moduleId === commonId)?.buildNumber ?? 0;
+
+/** 构建怎么称呼：优先用提交说明，旧构建没有记录时退回构建号。 */
+export const buildName = (build: BuildRunRecord) => build.commit.title || `构建 ${build.number}`;
+
+/** 发布怎么称呼：同上；构建已被删除时没有构建号。 */
+export const releaseName = (release: ReleasePointerRecord) =>
+  release.commit.title ||
+  (release.buildNumber ? `构建 ${release.buildNumber}` : "没有记录提交说明");
 
 export function relativeTime(value: string) {
   if (!value) return "";
@@ -167,38 +258,15 @@ export function expiresInLabel(value: string) {
   return `${formatDistanceToNowStrict(date, { locale: zhCN })}后过期`;
 }
 
-/** 首页「需要处理」：每个格子最近一次构建失败、即将过期的代码源凭证。 */
-export function collectAttentionItems(
-  model: OverviewModel,
-  connections: CodeSourceConnection[],
-  now = Date.now(),
-): AttentionItem[] {
-  const items: AttentionItem[] = [];
-  const modulesById = new Map(model.modules.map((module) => [module.id, module]));
-
-  const latestByCell = new Map<string, BuildRunRecord>();
-  for (const build of model.builds) {
-    const key = `${build.moduleId}::${build.environment}`;
-    const latest = latestByCell.get(key);
-    if (!latest || build.number > latest.number) latestByCell.set(key, build);
-  }
-  for (const build of latestByCell.values()) {
-    if (build.status === "failed") {
-      items.push({
-        build,
-        id: `build-${build.id}`,
-        kind: "build-failed",
-        module: modulesById.get(build.moduleId) ?? null,
-      });
-    }
-  }
-
-  for (const connection of connections) {
-    if (connection.status !== "active" || !connection.credentialExpiresAt) continue;
-    const expiresAt = new Date(connection.credentialExpiresAt).getTime();
-    if (Number.isNaN(expiresAt) || expiresAt - now > credentialExpiringWithinMs) continue;
-    items.push({ connection, id: `connection-${connection.id}`, kind: "credential-expiring" });
-  }
-
-  return items;
+/** 14 天内到期的代码源凭证，按到期时间从近到远。 */
+export function expiringConnections(connections: CodeSourceConnection[], now = Date.now()) {
+  return connections
+    .filter((connection) => {
+      if (connection.status !== "active" || !connection.credentialExpiresAt) return false;
+      const expiresAt = Date.parse(connection.credentialExpiresAt);
+      return !Number.isNaN(expiresAt) && expiresAt - now <= credentialExpiringWithinMs;
+    })
+    .sort(
+      (a, b) => Date.parse(a.credentialExpiresAt ?? "") - Date.parse(b.credentialExpiresAt ?? ""),
+    );
 }

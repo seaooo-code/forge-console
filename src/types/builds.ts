@@ -64,6 +64,11 @@ export type BuildRunRecord = {
   runtimeVersion: string;
   /** 签名该构建文件列表的密钥 id，未签名时为空字符串。 */
   signingKeyId: string;
+  /** 打包时用到的 Common 构建；没有依赖或旧构建没记录时为空数组。 */
+  dependencyBuilds: APISchemas["BuildDependency"][];
+  /** forge.json 声明的能力和版本号，用于发布前检查 Common 与业务包是否兼容。 */
+  provides: Record<string, number>;
+  requires: Record<string, number>;
   /** forge.json 的能力声明，格式化成 "commonApi 3" 这样的文本，没有声明时为空字符串。 */
   providedCapabilities: string;
   requiredCapabilities: string;

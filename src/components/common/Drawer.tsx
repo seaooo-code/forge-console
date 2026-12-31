@@ -1,9 +1,10 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+import { useModalLayer } from "./Modal";
 
 type DrawerProps = {
   isOpen: boolean;
@@ -26,29 +27,16 @@ export function Drawer({
   className,
   children,
 }: DrawerProps) {
-  useEffect(() => {
-    if (!isOpen || !onClose) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  const layerRef = useModalLayer(isOpen, onClose);
 
   if (!isOpen) {
     return null;
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: 点遮罩关闭；Esc 在上面处理
+    // biome-ignore lint/a11y/noStaticElementInteractions: 点遮罩关闭；Esc 在 useModalLayer 里处理
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-foreground/30 p-2 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-black/40 lg:p-3"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();
@@ -56,12 +44,14 @@ export function Drawer({
       }}
     >
       <section
+        ref={layerRef}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         className={cn(
-          "fade-in-0 slide-in-from-right-8 flex w-full max-w-md animate-in flex-col overflow-hidden rounded-2xl bg-card text-card-foreground shadow-raise duration-200",
+          "fade-in-0 slide-in-from-right-8 flex w-full max-w-md animate-in flex-col overflow-hidden bg-background text-foreground outline-none duration-200 max-lg:max-w-none lg:rounded-panel",
           className,
         )}
       >
@@ -123,7 +113,7 @@ export function DrawerBody({ className, children }: { className?: string; childr
 
 export function DrawerFooter({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn("flex shrink-0 justify-end gap-2 bg-card px-6 pt-3 pb-5", className)}>
+    <div className={cn("flex shrink-0 justify-end gap-2 bg-background px-6 pt-3 pb-5", className)}>
       {children}
     </div>
   );

@@ -1,6 +1,7 @@
-import type { CodeSourceConnection } from "@/pages/code-sources";
+import type { UpdateMode } from "@/constants";
 import type { RuntimeEnvironment } from "@/pages/environments";
 import type { ReleasePointerRecord } from "@/pages/release-records";
+import type { TestPlanDetail } from "@/pages/test-plans";
 import type { BuildRunRecord } from "@/types/builds";
 import type { ModuleRecord } from "@/types/modules";
 
@@ -18,14 +19,10 @@ export type RouteCell = {
   percentage: RouteEntry | null;
 };
 
-/** 网格里的一行一列：模块 × 环境，不区分运行时版本（例如「需要处理」里的失败构建还没有版本号）。 */
-export type CellLocation = {
+/** 网格里的一个格子：运行时版本分段 × 模块 × 环境。 */
+export type CellKey = {
   environment: string;
   moduleId: string;
-};
-
-/** 网格里的一个格子：运行时版本分段 × 模块 × 环境。 */
-export type CellKey = CellLocation & {
   runtimeVersion: string;
 };
 
@@ -47,25 +44,71 @@ export type OverviewModel = {
   releases: ReleasePointerRecord[];
 };
 
-export type AttentionItem =
-  | { build: BuildRunRecord; id: string; kind: "build-failed"; module: ModuleRecord | null }
-  | { connection: CodeSourceConnection; id: string; kind: "credential-expiring" };
-
 export type ReleaseKind = "full" | "percentage";
 
 export type ReleaseComposerForm = {
   grayPercentage: number;
   kind: ReleaseKind;
+  /** 空字符串表示跟随环境默认的生效方式。 */
+  updateMode: UpdateMode | "";
 };
 
 export type GrayPercentageForm = {
   grayPercentage: number;
 };
 
-/** 候选构建在当前格子里能做的事。 */
-export type CandidateAction =
-  | { kind: "busy" }
-  | { kind: "failed" }
-  | { kind: "current" }
-  | { kind: "release" }
-  | { kind: "rollback" };
+/** 左侧模块列：Common 模块后面紧跟依赖它的模块。 */
+export type ModuleRow = {
+  /** 依赖它的模块，只有 Common 模块才有。 */
+  dependents: ModuleRecord[];
+  /** 是不是同一组里的最后一个，用来收住连线。 */
+  isLastDependent: boolean;
+  module: ModuleRecord;
+  /** 它依赖的 Common 模块；没有或不在列表里时为 null。 */
+  parent: ModuleRecord | null;
+};
+
+/** 一个格子要展示的全部内容，由构建和生效中的发布算出来。 */
+export type CellState = {
+  /** 比当前全量新、还没被任何路由使用的成功构建，从新到旧。 */
+  candidates: BuildRunRecord[];
+  /** 最近一次构建失败时是那次构建。 */
+  failed: BuildRunRecord | null;
+  full: RouteEntry | null;
+  /** 比当前全量旧的成功构建，可以回退过去，从新到旧。 */
+  older: BuildRunRecord[];
+  percentage: RouteEntry | null;
+  /** 排队中或构建中的构建，从新到旧。 */
+  running: BuildRunRecord[];
+};
+
+/** 发布这个构建会被后端拒绝的原因：Common 和业务包的能力对不上。 */
+export type ReleaseBlocker =
+  | { common: ModuleRecord; kind: "common-missing" }
+  | {
+      common: ModuleRecord;
+      /** 能满足要求的 Common 构建；没有时要先构建新的 Common。 */
+      fix: BuildRunRecord | null;
+      kind: "common-outdated";
+      release: ReleasePointerRecord;
+    }
+  | { feature: ModuleRecord; kind: "feature-needs-newer"; release: ReleasePointerRecord };
+
+export type CellTab = "current" | "dependency" | "history" | "test-plans";
+
+/** 打开中的格子弹窗。releaseBuildId 不为空时显示发布这个构建的表单。 */
+export type CellDialogState = {
+  key: CellKey;
+  releaseBuildId: string;
+  tab: CellTab;
+};
+
+/** 格子卡片、摘要和弹窗共用的取数和跳转。 */
+export type CellActions = {
+  open: (key: CellKey, tab: CellTab) => void;
+  openBuild: (buildId: string) => void;
+  openRelease: (key: CellKey, buildId: string) => void;
+  stateOf: (key: CellKey) => CellState;
+  /** 这个模块在这个环境里进行中的提测单。 */
+  testPlansOf: (key: CellKey) => TestPlanDetail[];
+};

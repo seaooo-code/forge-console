@@ -21,12 +21,12 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-9 w-fit min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none transition-colors",
+        "flex h-10 w-fit min-w-0 items-center justify-between gap-2 whitespace-nowrap rounded-full bg-secondary px-4 py-2 text-sm max-lg:min-h-11 outline-none transition-colors",
         // 选中值过长时截断显示省略号，箭头图标保持原尺寸。
         "[&>span]:min-w-0 [&>span]:truncate",
-        "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+        "focus-visible:ring-2 focus-visible:ring-ring",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+        "aria-invalid:ring-2 aria-invalid:ring-destructive",
         className,
       )}
       {...props}
@@ -56,7 +56,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "relative z-50 max-h-96 min-w-32 overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-raise",
+          "relative z-50 max-h-96 min-w-32 overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-raise",
           className,
         )}
         position={position}
@@ -64,7 +64,7 @@ function SelectContent({
       >
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
-          className={cn("min-w-32 p-1", position === "popper" && "w-full scroll-my-1")}
+          className={cn("min-w-32 p-1.5", position === "popper" && "w-full scroll-my-1")}
         >
           {isEmpty ? (
             // 空选项时给出占位，宽度跟随触发器，避免弹层缩成一条细线。
@@ -91,7 +91,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-default select-none items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-none",
+        "relative flex w-full cursor-default select-none items-center gap-2 rounded-lg py-2 pr-8 pl-3 text-sm max-lg:min-h-11 outline-none",
         "focus:bg-hover focus:text-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,

@@ -45,7 +45,12 @@ import { TestPlanItemDialog } from "./components/TestPlanItemDialog";
 import { TestPlanItemOnlineDiff } from "./components/TestPlanItemOnlineDiff";
 import { TestPlanMemberDialog } from "./components/TestPlanMemberDialog";
 import { TestPlanSettingsDialog } from "./components/TestPlanSettingsDialog";
-import { testPlanItemModeLabels, testPlanStatusClass, testPlanStatusLabels } from "./constants";
+import {
+  pendingBuildRefetchMs,
+  testPlanItemModeLabels,
+  testPlanStatusClass,
+  testPlanStatusLabels,
+} from "./constants";
 import { useTestPlanAction } from "./hooks";
 import {
   describeTestPlanEvent,
@@ -69,9 +74,6 @@ type DialogState =
   /** joinAfterSave：从「添加测试账号并加入」打开时，保存账号后直接加入这张提测单。 */
   | { kind: "accounts"; joinAfterSave?: boolean }
   | null;
-
-/** 有条目在等分支第一次构建时，详情按这个间隔刷新，构建成功后条目自动显示新构建。 */
-const pendingBuildRefetchMs = 10_000;
 
 export function TestPlanDetailPage({
   id,

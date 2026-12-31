@@ -1,15 +1,47 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
+  fetchTestPlanDetail,
+  fetchTestPlans,
   TestPlanAPIError,
   type TestPlanDetail,
   type TestPlanMemberConflict,
   type TestPlanMutationResult,
   type TestPlanRef,
   testPlanDetailQueryKey,
+  testPlansQueryKey,
   testPlansRootQueryKey,
 } from "../api";
+import { pendingBuildRefetchMs } from "../constants";
+import type { TestPlanListFilters } from "../types";
+
+/** 应用下全部进行中的提测单，带条目和成员。有条目在等构建时轮询，构建成功后自动更新。 */
+export function useOpenTestPlans(applicationId: string) {
+  const filters: TestPlanListFilters = { applicationId, environment: "", status: "open" };
+  const list = useQuery({
+    enabled: Boolean(applicationId),
+    queryFn: () => fetchTestPlans(filters),
+    queryKey: testPlansQueryKey(filters),
+  });
+  // 列表接口不返回条目和成员，需要逐张读详情。
+  const details = useQueries({
+    queries: (list.data?.testPlans ?? []).map((plan) => ({
+      queryFn: () => fetchTestPlanDetail(plan.id),
+      queryKey: testPlanDetailQueryKey(plan.id),
+      refetchInterval: (query: { state: { data?: TestPlanDetail } }) =>
+        query.state.data?.items.some((item) => !item.buildRecordId) ? pendingBuildRefetchMs : false,
+    })),
+  });
+
+  return {
+    error: list.error ?? details.find((detail) => detail.error)?.error ?? null,
+    isLoading: list.isLoading || details.some((detail) => detail.isLoading),
+    testPlans: details
+      .flatMap((detail) => detail.data ?? [])
+      .filter((detail) => detail.testPlan.status === "open"),
+  };
+}
 
 type TestPlanAction = (
   resolveConflicts: boolean,

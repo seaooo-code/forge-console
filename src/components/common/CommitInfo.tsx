@@ -57,7 +57,7 @@ export function CommitLink({ commit, className }: { commit: CommitDetail; classN
       title={commit.sha}
       data-build-row-action="true"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 font-mono text-primary text-xs hover:underline",
+        "inline-flex shrink-0 items-center gap-1 font-mono text-foreground text-xs hover:underline",
         className,
       )}
       onClick={(event) => event.stopPropagation()}
@@ -89,12 +89,7 @@ export function CommitCard({ commit, className }: { commit: CommitDetail; classN
   const byline = commitByline(commit);
   const date = parseCommitTime(commit.committedAt);
   return (
-    <div
-      className={cn(
-        "flex items-start gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5",
-        className,
-      )}
-    >
+    <div className={cn("flex items-start gap-2.5 rounded-2xl bg-muted px-4 py-3", className)}>
       <GitCommitHorizontal className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start justify-between gap-3">

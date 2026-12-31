@@ -1,127 +1,113 @@
-import type { LucideIcon } from "lucide-react";
-import {
-  Activity,
-  Building2,
-  CircleArrowUp,
-  ClipboardCheck,
-  Database,
-  GitFork,
-  KeyRound,
-  Layers,
-  LayoutGrid,
-  Package,
-  ScrollText,
-  Server,
-  ShieldCheck,
-  Smartphone,
-  UserRoundPlus,
-} from "lucide-react";
+import { PanelLeft } from "lucide-react";
+import { Link } from "react-router";
 
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { useConsoleLayoutStore } from "../model/use-console-layout-store";
-import type { NavGroup, NavIconName, NavItem } from "../types";
-import { ApplicationSwitcher } from "./ApplicationSwitcher";
-import { TenantSwitcher } from "./TenantSwitcher";
-import { ThemeSwitch } from "./ThemeSwitch";
+import type { NavGroup, NavItem } from "../types";
 import { UserMenu } from "./UserMenu";
 
-const navIcons: Record<NavIconName, LucideIcon> = {
-  accessRequest: UserRoundPlus,
-  accessToken: KeyRound,
-  app: Smartphone,
-  auditLog: ScrollText,
-  build: Package,
-  buildAdapter: Layers,
-  codeSource: GitFork,
-  environment: Server,
-  feishuTenant: Building2,
-  module: LayoutGrid,
-  overview: Activity,
-  releaseRecord: CircleArrowUp,
-  role: ShieldCheck,
-  storage: Database,
-  testPlan: ClipboardCheck,
-};
-
 type AppSidebarProps = {
+  activeNavId: string;
   navGroups: NavGroup[];
-  onNavigate: (item: NavItem) => void;
 };
 
-export function AppSidebar({ navGroups, onNavigate }: AppSidebarProps) {
-  const activeNavId = useConsoleLayoutStore((state) => state.activeNavId);
+export function AppSidebar({ activeNavId, navGroups }: AppSidebarProps) {
+  const isNarrow = useMediaQuery("(max-width: 1199.98px)");
+  const isSidebarCollapsed = useConsoleLayoutStore((state) => state.isSidebarCollapsed);
+  const toggleSidebar = useConsoleLayoutStore((state) => state.toggleSidebar);
+  const collapsed = isNarrow || isSidebarCollapsed;
 
   return (
-    <aside className="flex w-full shrink-0 flex-col px-3 pt-3 pb-2 lg:sticky lg:top-0 lg:h-screen lg:w-57">
-      <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-4">
-        <span className="flex size-6 items-center justify-center rounded-md bg-primary font-semibold text-[10px] text-primary-foreground">
-          RN
+    <aside
+      className={cn(
+        "flex h-full shrink-0 flex-col overflow-y-auto px-3 pt-5 pb-4 max-lg:hidden",
+        collapsed ? "w-17" : "w-57",
+      )}
+    >
+      <div className={cn("flex items-center gap-2.5 pb-6", collapsed ? "flex-col px-1" : "pl-2")}>
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary font-semibold text-base text-primary-foreground"
+        >
+          F
         </span>
-        <span className="font-semibold text-foreground text-sm">RN Bundle 平台</span>
+        <span className={cn("flex-1 font-semibold text-base", collapsed && "sr-only")}>Forge</span>
+        {isNarrow ? null : (
+          <Button
+            aria-label={collapsed ? "展开导航" : "收起导航"}
+            className="text-muted-foreground hover:bg-background/60"
+            onClick={toggleSidebar}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <PanelLeft />
+          </Button>
+        )}
       </div>
 
-      <ApplicationSwitcher />
-
-      <nav aria-label="主导航" className="mt-4 flex-1 overflow-y-auto">
+      <nav aria-label="主导航" className="flex flex-1 flex-col gap-5">
         {navGroups.map((group) => (
-          <div key={group.label ?? "main"} className={cn(group.label && "mt-4")}>
-            {group.label ? (
-              <div className="px-2.5 pb-1.5 text-faint text-xs">{group.label}</div>
-            ) : null}
-            <div className="flex flex-col gap-px">
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.id}
-                  active={activeNavId === item.id}
-                  icon={navIcons[item.icon]}
-                  item={item}
-                  onClick={() => onNavigate(item)}
-                />
-              ))}
+          <div key={group.label} className="flex flex-col gap-0.5">
+            <div
+              className={cn("px-3.5 pb-1.5 text-muted-foreground text-xs", collapsed && "sr-only")}
+            >
+              {group.label}
             </div>
+            {group.items.map((item) => (
+              <NavLink
+                key={item.id}
+                active={activeNavId === item.id}
+                collapsed={collapsed}
+                item={item}
+              />
+            ))}
           </div>
         ))}
       </nav>
 
-      <TenantSwitcher />
-      <div className="flex items-center gap-2 pt-2">
-        <UserMenu />
-        <ThemeSwitch />
-      </div>
+      <UserMenu active={activeNavId === "account"} collapsed={collapsed} />
     </aside>
   );
 }
 
-type NavLinkProps = {
+function NavLink({
+  active,
+  collapsed,
+  item: { badge, href, icon: Icon, label },
+}: {
   active: boolean;
-  icon: LucideIcon;
+  collapsed: boolean;
   item: NavItem;
-  onClick: () => void;
-};
-
-function NavLink({ active, icon: Icon, item, onClick }: NavLinkProps) {
+}) {
   return (
-    <Button
-      variant="ghost"
-      type="button"
-      onClick={onClick}
+    <Link
       aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? label : undefined}
       className={cn(
-        "h-8.5 w-full justify-start gap-2.5 rounded-lg px-2.5 font-normal text-sm",
-        active
-          ? "bg-background font-medium text-foreground shadow-edge hover:bg-background [&_svg]:text-primary"
-          : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground [&_svg]:text-faint hover:[&_svg]:text-muted-foreground",
+        "relative flex h-10.5 shrink-0 items-center gap-3 rounded-full px-3.5 font-medium text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        collapsed && "h-11 justify-center px-0",
+        active ? "bg-background dark:bg-secondary" : "hover:bg-background/50",
       )}
+      title={collapsed ? label : undefined}
+      to={href}
     >
-      <Icon />
-      <span className="truncate">{item.label}</span>
-      {item.badge ? (
-        <span className="ml-auto rounded-full bg-primary px-1.5 font-medium text-[11px] text-primary-foreground leading-4.5">
-          {item.badge}
+      <Icon aria-hidden="true" className="size-4.5 shrink-0" />
+      {collapsed ? null : <span className="flex-1 truncate">{label}</span>}
+      {badge?.count ? (
+        <span
+          className={cn(
+            "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-medium text-primary-foreground text-xs",
+            collapsed && "absolute top-1 right-1 size-2 min-w-0 p-0 text-[0px]",
+          )}
+        >
+          <span aria-hidden="true">{badge.count}</span>
+          <span className="sr-only">{badge.label}</span>
         </span>
       ) : null}
-    </Button>
+    </Link>
   );
 }

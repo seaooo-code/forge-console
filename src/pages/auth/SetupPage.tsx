@@ -99,9 +99,9 @@ export function SetupPage() {
         <div className="w-full max-w-lg rounded-2xl bg-card p-8 shadow-raise">
           <div className="flex items-center gap-2.5">
             <span className="flex size-7 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground text-xs">
-              RN
+              F
             </span>
-            <span className="font-semibold text-sm">RN Bundle 平台</span>
+            <span className="font-semibold text-sm">Forge</span>
           </div>
 
           {error ? (

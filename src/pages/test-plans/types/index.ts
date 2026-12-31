@@ -36,3 +36,11 @@ export type TestAccountFormState = {
   userId: string;
   note: string;
 };
+
+/** 在线上现状里为一个模块建提测单的表单。 */
+export type ModuleTestPlanFormState = {
+  branch: string;
+  members: string;
+  name: string;
+  ttlDays: string;
+};

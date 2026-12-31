@@ -18,16 +18,9 @@ import {
 import type { BuildCreateFormState, BuildEnvironmentOption, BuildModuleOption } from "../types";
 import { Field } from "./Field";
 
-export function BuildCreateDialog({
-  environmentOptions,
-  isEnvironmentsFetching,
-  isModulesFetching,
-  isOpen,
-  moduleOptions,
-  onClose,
-  onSubmit,
-  submitError,
-}: {
+type BuildCreateDialogProps = {
+  /** 从某个模块或环境点进来时预先选好的值。 */
+  defaults?: { environment?: string; moduleId?: string };
   environmentOptions: BuildEnvironmentOption[];
   isEnvironmentsFetching: boolean;
   isModulesFetching: boolean;
@@ -36,20 +29,41 @@ export function BuildCreateDialog({
   onClose: () => void;
   onSubmit: (form: BuildCreateFormState) => Promise<void>;
   submitError: string;
-}) {
+};
+
+/** 每次打开都重新挂载表单，不保留上次填写的内容。 */
+export function BuildCreateDialog(props: BuildCreateDialogProps) {
+  return props.isOpen ? <BuildCreateForm {...props} /> : null;
+}
+
+function BuildCreateForm({
+  defaults,
+  environmentOptions,
+  isEnvironmentsFetching,
+  isModulesFetching,
+  isOpen,
+  moduleOptions,
+  onClose,
+  onSubmit,
+  submitError,
+}: BuildCreateDialogProps) {
+  const firstModule =
+    moduleOptions.find((module) => module.value === defaults?.moduleId) ?? moduleOptions[0];
+  const firstEnvironment =
+    environmentOptions.find((item) => item.value === defaults?.environment) ??
+    environmentOptions[0];
   const {
     control,
     formState: { errors, isSubmitting },
     getValues,
     handleSubmit,
-    reset,
     setValue,
     watch,
   } = useForm<BuildCreateFormState>({
     defaultValues: {
-      branch: "",
-      environment: "",
-      moduleId: "",
+      branch: firstModule?.defaultBranch ?? "",
+      environment: firstEnvironment?.value ?? "",
+      moduleId: firstModule?.value ?? "",
     },
   });
   const hasModuleOptions = moduleOptions.length > 0;
@@ -57,41 +71,19 @@ export function BuildCreateDialog({
   const selectedModuleId = watch("moduleId");
   const selectedModule = moduleOptions.find((module) => module.value === selectedModuleId);
 
+  // 打开时选项可能还没加载完，加载完再补上默认值。
   useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    reset({
-      branch: "",
-      environment: "",
-      moduleId: "",
-    });
-  }, [isOpen, reset]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const firstModule = moduleOptions[0];
-    const firstEnvironment = environmentOptions[0];
-    const currentForm = getValues();
-
-    if (!currentForm.moduleId && firstModule) {
+    const form = getValues();
+    if (!form.moduleId && firstModule) {
       setValue("moduleId", firstModule.value, { shouldValidate: true });
-      if (!currentForm.branch) {
+      if (!form.branch) {
         setValue("branch", firstModule.defaultBranch, { shouldValidate: true });
       }
     }
-    if (!currentForm.environment && firstEnvironment) {
+    if (!form.environment && firstEnvironment) {
       setValue("environment", firstEnvironment.value, { shouldValidate: true });
     }
-  }, [environmentOptions, getValues, isOpen, moduleOptions, setValue]);
-
-  if (!isOpen) {
-    return null;
-  }
+  }, [firstEnvironment, firstModule, getValues, setValue]);
 
   return (
     <Drawer
@@ -104,7 +96,7 @@ export function BuildCreateDialog({
       <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit(onSubmit)}>
         <DrawerHeader
           onClose={onClose}
-          title="新增构建"
+          title="新建构建"
           description="选择模块、分支与环境后提交构建，产物会上传到环境绑定的存储配置。"
           titleId="build-create-dialog-title"
           descriptionId="build-create-dialog-description"

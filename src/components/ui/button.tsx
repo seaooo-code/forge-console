@@ -6,27 +6,26 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 max-lg:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/30",
-        outline: "bg-card text-foreground shadow-edge hover:bg-hover hover:text-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        outline: "bg-secondary text-foreground hover:bg-primary-soft",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-primary-soft",
         ghost: "hover:bg-hover hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-        /** Quiet outline in danger color. For tertiary "danger" actions. */
-        "danger-outline": "bg-card text-destructive shadow-edge hover:bg-destructive-soft",
+        link: "text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-current",
+        /** Quiet fill in danger color. For tertiary "danger" actions. */
+        "danger-outline": "bg-secondary text-destructive hover:bg-destructive-soft",
       },
       size: {
         default: "h-9 px-4 text-sm",
-        sm: "h-8 rounded-md px-3 text-xs",
-        md: "h-9 rounded-md px-4 text-sm",
-        lg: "h-10 rounded-md px-6 text-sm",
-        icon: "size-9",
+        sm: "h-8 px-3.5 text-xs",
+        md: "h-9 px-4 text-sm",
+        lg: "h-10 px-5 text-sm",
+        icon: "size-9 max-lg:min-w-11",
       },
     },
     defaultVariants: {
@@ -69,6 +68,7 @@ function Button({
   return (
     <Comp
       data-slot="button"
+      data-variant={variant ?? "default"}
       className={cn(buttonVariants({ variant, size, className }))}
       disabled={disabled || loading}
       {...props}

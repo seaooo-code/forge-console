@@ -43,9 +43,9 @@ export function LoginPage({ redirectPath }: LoginPageProps) {
         <section className="flex min-w-0 flex-col px-8 py-8 sm:px-12 lg:py-10">
           <div className="flex items-center gap-2.5">
             <span className="flex size-7 items-center justify-center rounded-lg bg-primary font-semibold text-primary-foreground text-xs">
-              RN
+              F
             </span>
-            <span className="font-semibold text-sm">RN Bundle 平台</span>
+            <span className="font-semibold text-sm">Forge</span>
           </div>
 
           <div className="my-auto max-w-xl py-12">

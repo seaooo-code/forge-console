@@ -1,3 +1,4 @@
+import type { BuildRunRecord } from "@/types/builds";
 import type { CommitDetail } from "@/types/commits";
 import type { BuildReleaseFormState, BuildReleaseInput } from "@/types/releases";
 
@@ -117,3 +118,15 @@ export const defaultReleaseRolloutForm = {
   rolloutIntervalMinutes: 30,
   rolloutSteps: "1, 10, 50",
 } as const;
+
+/** 每个「模块 × 环境」最近一次构建如果失败了，就列出来。取消的构建不算结果，往前看一次。 */
+export function latestFailedBuilds(builds: BuildRunRecord[]) {
+  const latest = new Map<string, BuildRunRecord>();
+  for (const build of builds) {
+    if (build.status === "canceled") continue;
+    const key = `${build.moduleId}::${build.environment}`;
+    const known = latest.get(key);
+    if (!known || build.number > known.number) latest.set(key, build);
+  }
+  return [...latest.values()].filter((build) => build.status === "failed");
+}

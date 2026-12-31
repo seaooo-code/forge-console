@@ -3,10 +3,11 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "re
 
 import { fetchAuthSession } from "@/api/feishu-auth";
 import { FeishuCallbackPage, LoginPage, SetupPage } from "@/pages/auth";
+import { SettingsPage } from "@/pages/settings";
 import { useAuthStore } from "@/store/use-auth-store";
 import { useSystemThemeSync } from "@/store/use-system-theme-sync";
-
 import { ConsoleLayout, ConsoleRouteNotFound } from "./layouts/ConsoleLayout";
+import { usePendingRequestCount } from "./layouts/hooks";
 
 const AccessTokensPage = lazy(async () => ({
   default: (await import("@/pages/access-tokens")).AccessTokensPage,
@@ -172,8 +173,8 @@ function isAuthRoute(path: string) {
 
 function SessionLoadingPage() {
   return (
-    <main className="flex min-h-screen bg-shell p-2 text-foreground">
-      <div className="flex-1 animate-pulse rounded-2xl bg-background shadow-edge" />
+    <main className="flex min-h-dvh p-3 text-foreground">
+      <div className="flex-1 animate-pulse rounded-panel bg-background" />
     </main>
   );
 }
@@ -200,6 +201,7 @@ function ConsoleRoutes() {
         <Route path="test-plans/:testPlanId" element={<TestPlanDetailRoute />} />
         <Route path="deployments" element={<Navigate to="/release-records" replace />} />
         <Route path="deployments/:releaseId" element={<DeploymentDetailRedirect />} />
+        <Route path="settings" element={<SettingsRoute />} />
         <Route path="code-sources" element={<CodeSourcesPage />} />
         <Route path="build-adapters" element={<BuildAdaptersRoute />} />
         <Route path="build-adapters/new" element={<BuildAdapterCreateRoute />} />
@@ -224,6 +226,10 @@ function ConsoleRoutes() {
   );
 }
 
+function SettingsRoute() {
+  return <SettingsPage pendingRequestCount={usePendingRequestCount()} />;
+}
+
 function AccountRoute() {
   const navigate = useNavigate();
   return <AccountPage onBack={() => navigate(-1)} />;
@@ -239,7 +245,6 @@ function OverviewRoute() {
       onCreateModule={() => navigate("/modules/new")}
       onCreateStorage={() => navigate("/storage/new")}
       onOpenBuild={(buildId: string) => navigate(`/builds/${encodeURIComponent(buildId)}`)}
-      onOpenCodeSources={() => navigate("/code-sources")}
     />
   );
 }

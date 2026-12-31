@@ -6,6 +6,7 @@ import { moduleBranchesQueryKey, searchModuleBranches } from "@/api/modules";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 
@@ -94,39 +95,45 @@ export function BranchPicker({
   };
 
   return (
-    <div className="relative">
-      <Input
-        id={id}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={shouldSearch}
-        aria-invalid={invalid || undefined}
-        autoComplete="off"
-        value={value}
-        disabled={!moduleId}
-        placeholder={moduleId ? "搜索或输入 Git 分支" : "请先选择模块"}
-        onBlur={() => {
-          onBlur?.();
-          window.setTimeout(close, 150);
-        }}
-        onChange={(event) => {
-          onChange(event.target.value);
-          setIsOpen(true);
-          setHasTyped(true);
-          setActiveIndex(-1);
-        }}
-        onClick={() => {
-          if (!isOpen) {
-            open();
-          }
-        }}
-        onFocus={open}
-        onKeyDown={handleKeyDown}
-      />
+    <Popover open={shouldSearch}>
+      <PopoverAnchor asChild>
+        <Input
+          id={id}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={shouldSearch}
+          aria-invalid={invalid || undefined}
+          autoComplete="off"
+          value={value}
+          disabled={!moduleId}
+          placeholder={moduleId ? "搜索或输入 Git 分支" : "请先选择模块"}
+          onBlur={() => {
+            onBlur?.();
+            window.setTimeout(close, 150);
+          }}
+          onChange={(event) => {
+            onChange(event.target.value);
+            setIsOpen(true);
+            setHasTyped(true);
+            setActiveIndex(-1);
+          }}
+          onClick={() => {
+            if (!isOpen) {
+              open();
+            }
+          }}
+          onFocus={open}
+          onKeyDown={handleKeyDown}
+        />
+      </PopoverAnchor>
       {shouldSearch ? (
-        <div
+        // 挂到 body 上，避免被弹窗的滚动区域裁掉；焦点始终留在输入框，由输入框负责开关。
+        <PopoverContent
           role="listbox"
-          className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl bg-popover p-1 shadow-raise"
+          align="start"
+          className="max-h-72 w-(--radix-popover-trigger-width) overflow-auto p-1.5"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
         >
           {isFetching ? (
             <div className="flex h-10 items-center gap-2 px-3 text-muted-foreground text-sm">
@@ -172,8 +179,8 @@ export function BranchPicker({
                 </Button>
               ))
             : null}
-        </div>
+        </PopoverContent>
       ) : null}
-    </div>
+    </Popover>
   );
 }

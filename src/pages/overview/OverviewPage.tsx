@@ -1,34 +1,34 @@
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, Plus } from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
-import { applicationScopeOptionsQueryKey, fetchApplicationScopeOptions } from "@/api/applications";
-import { PageErrorState } from "@/components/layout";
+import { buildsRootQueryKey, createBuild } from "@/api/builds";
+import { ApplicationSwitcher } from "@/components/common/ApplicationSwitcher";
+import { EnvironmentIconGlyph } from "@/components/common/EnvironmentIcon";
+import { Canvas, PageCrumb, PageEmptyState, PageErrorState } from "@/components/layout";
 import { Button } from "@/components/ui/button";
+import { phoneLayoutQuery, useMediaQuery } from "@/hooks/use-media-query";
 import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
+import { BuildCreateDialog } from "@/pages/builds";
+import { useOpenTestPlans } from "@/pages/test-plans";
 import { useApplicationScopeStore } from "@/store/use-application-scope-store";
-import type { BuildRunRecord } from "@/types/builds";
 
-import { AttentionList } from "./components/AttentionList";
-import { CreateApplicationGuide } from "./components/CreateApplicationGuide";
-import { RouteInspector } from "./components/RouteInspector";
+import { CellDialog } from "./components/CellDialog";
+import { OverviewSummary } from "./components/OverviewSummary";
+import { PhoneRoutes } from "./components/PhoneRoutes";
+import { PickApplication } from "./components/PickApplication";
+import { RecentReleases } from "./components/RecentReleases";
 import { RouteMatrix } from "./components/RouteMatrix";
-import { releaseKindLabels } from "./constants";
+import { useOverviewData } from "./hooks";
+import type { CellActions, CellDialogState, RuntimeGroup } from "./types";
 import {
-  useOverviewData,
-  useRebuild,
-  useReleaseBuild,
-  useSetupProgress,
-  useUpdateGrayPercentage,
-} from "./hooks";
-import type { CellKey, CellLocation, ReleaseComposerForm, RouteEntry, RuntimeGroup } from "./types";
-import {
+  buildCellState,
   buildRouteCells,
-  cellBuilds,
   cellId,
-  collectAttentionItems,
   collectRuntimeGroups,
-  newerBuildCount,
+  orderModules,
+  relativeTime,
   splitRuntimeGroups,
 } from "./utils";
 
@@ -38,10 +38,7 @@ type OverviewPageProps = {
   onCreateModule: () => void;
   onCreateStorage: () => void;
   onOpenBuild: (buildId: string) => void;
-  onOpenCodeSources: () => void;
 };
-
-const canvas = "min-h-0 rounded-xl bg-background shadow-edge";
 
 export function OverviewPage({
   onCreateApplication,
@@ -49,277 +46,293 @@ export function OverviewPage({
   onCreateModule,
   onCreateStorage,
   onOpenBuild,
-  onOpenCodeSources,
 }: OverviewPageProps) {
   const applicationId = useApplicationScopeStore((state) => state.applicationId);
+  const isPhone = useMediaQuery(phoneLayoutQuery);
+  const queryClient = useQueryClient();
   const { can, canRelease } = usePermission();
-  const canCreateBuild = can("build:create", applicationId);
   const { connections, error, isLoading, model, refetch } = useOverviewData(applicationId);
+  // 提测单读不到时线上现状照常显示，只是没有提测单标记。
+  const { testPlans } = useOpenTestPlans(applicationId);
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [picked, setPicked] = useState<CellKey | null>(null);
-  const [composerBuildId, setComposerBuildId] = useState("");
+  const [phoneEnvironmentId, setPhoneEnvironmentId] = useState("");
+  const [dialog, setDialog] = useState<CellDialogState | null>(null);
+  const [buildDefaults, setBuildDefaults] = useState<{
+    environment?: string;
+    moduleId?: string;
+  } | null>(null);
+  const [buildError, setBuildError] = useState("");
   const [toast, setToast] = useState("");
-
-  const releaseBuild = useReleaseBuild();
-  const updateGray = useUpdateGrayPercentage();
-  const rebuild = useRebuild();
 
   const { history, leading } = useMemo(
     () => splitRuntimeGroups(model ? collectRuntimeGroups(model) : []),
     [model],
   );
-  const visibleGroups = useMemo(
-    () => (isHistoryOpen ? [...leading, ...history] : leading),
-    [history, isHistoryOpen, leading],
-  );
-  // 还没产出版本号的构建（排队、构建中、失败）不知道属于哪个版本，统一放在最上面那一段。
-  const pendingRuntimeVersion = leading[0]?.runtimeVersion ?? "";
+  const rows = useMemo(() => orderModules(model?.modules ?? []), [model]);
   const cells = useMemo(() => (model ? buildRouteCells(model) : new Map()), [model]);
-  const modules = model?.modules ?? [];
-  const environments = model?.environments ?? [];
-  const selected = resolveSelection(picked, modules, environments, visibleGroups);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 2800);
+    const timer = window.setTimeout(() => setToast(""), 3200);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  /** 没带运行时版本的位置（例如「需要处理」里的失败构建）落到最上面那一段。 */
-  const select = useCallback(
-    (key: CellLocation & { runtimeVersion?: string }) => {
-      setPicked({ ...key, runtimeVersion: key.runtimeVersion ?? pendingRuntimeVersion });
-      setComposerBuildId("");
-    },
-    [pendingRuntimeVersion],
-  );
-
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, [role=dialog]")) return;
-      if (event.key === "Escape") {
-        setComposerBuildId("");
-        return;
-      }
-      const moves: Record<string, [number, number]> = {
-        ArrowDown: [1, 0],
-        ArrowLeft: [0, -1],
-        ArrowRight: [0, 1],
-        ArrowUp: [-1, 0],
-      };
-      const move = moves[event.key];
-      if (!move || !selected) return;
-      event.preventDefault();
-      // 上下方向键在所有展开的分段之间连续移动：分段内是模块行，到底后进入下一段。
-      const rows = visibleGroups.flatMap((group) =>
-        modules.map((module) => ({ moduleId: module.id, runtimeVersion: group.runtimeVersion })),
-      );
-      const row = rows.findIndex(
-        (item) =>
-          item.moduleId === selected.moduleId && item.runtimeVersion === selected.runtimeVersion,
-      );
-      const col = environments.findIndex((env) => env.id === selected.environment);
-      const next = {
-        ...rows[clamp(row + move[0], rows.length)],
-        environment: environments[clamp(col + move[1], environments.length)].id,
-      };
-      select(next);
-      document.querySelector<HTMLElement>(`[data-cell-id="${cellId(next)}"]`)?.focus();
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [environments, modules, select, selected, visibleGroups]);
-
   if (!applicationId) {
     return (
-      <PickApplication
-        onCreateApplication={onCreateApplication}
-        onCreateEnvironment={onCreateEnvironment}
-        onCreateStorage={onCreateStorage}
-      />
+      <OverviewFrame isPhone={isPhone} summary="线上现状按应用展示，先选一个应用。">
+        <PickApplication
+          onCreateApplication={onCreateApplication}
+          onCreateEnvironment={onCreateEnvironment}
+          onCreateStorage={onCreateStorage}
+        />
+      </OverviewFrame>
     );
   }
   if (error) {
     return (
-      <section className={cn(canvas, "flex-1 p-8")}>
+      <OverviewFrame isPhone={isPhone}>
         <PageErrorState
           message={error instanceof Error ? error.message : undefined}
           onRetry={() => void refetch()}
           title="线上现状加载失败"
         />
-      </section>
+      </OverviewFrame>
     );
   }
   if (isLoading || !model) {
     return (
-      <>
-        <section className={cn(canvas, "flex-1 animate-pulse")} />
-        <aside className={cn(canvas, "hidden w-100 shrink-0 animate-pulse xl:block")} />
-      </>
+      <OverviewFrame isPhone={isPhone} summary="正在加载">
+        <div className="h-110 animate-pulse rounded-[22px] bg-card" />
+      </OverviewFrame>
     );
   }
 
-  const attention = collectAttentionItems(model, connections);
-  const moduleName = (moduleId: string) =>
-    modules.find((module) => module.id === moduleId)?.name ?? moduleId;
-  // 只统计默认展示的分段，历史版本没有生效路由。
-  let percentageCount = 0;
-  let newerCells = 0;
-  for (const group of leading) {
-    for (const module of modules) {
-      for (const env of environments) {
-        const key = {
-          environment: env.id,
-          moduleId: module.id,
-          runtimeVersion: group.runtimeVersion,
-        };
-        const cell = cells.get(cellId(key));
-        if (cell?.percentage) percentageCount += 1;
-        const builds = cellBuilds(
-          model.builds,
-          key,
-          group.runtimeVersion === pendingRuntimeVersion,
-        );
-        if (newerBuildCount(builds, cell)) newerCells += 1;
-      }
-    }
-  }
-
-  const selectedModule = modules.find((module) => module.id === selected?.moduleId);
-  const selectedEnv = environments.find((env) => env.id === selected?.environment);
-  const selectedCell = selected ? cells.get(cellId(selected)) : undefined;
-
-  const handleRelease = async (
-    build: BuildRunRecord,
-    form: ReleaseComposerForm,
-    rollback: boolean,
-  ) => {
-    await releaseBuild.mutateAsync({ buildId: build.id, form });
-    setComposerBuildId("");
-    const where = `${moduleName(build.moduleId)} ${selectedEnv?.name ?? build.environment}`;
-    if (rollback) setToast(`已回退：${where}全量回到 #${build.number}`);
-    else if (form.kind === "percentage") {
-      setToast(`已开始比例灰度：${where} #${build.number}，${form.grayPercentage}%`);
-    } else {
-      setToast(`已${releaseKindLabels[form.kind]}发布：${where} #${build.number}`);
-    }
+  const { environments, modules } = model;
+  const canCreateBuild = can("build:create", applicationId);
+  const actions: CellActions = {
+    open: (key, tab) => setDialog({ key, releaseBuildId: "", tab }),
+    openBuild: onOpenBuild,
+    openRelease: (key, buildId) => setDialog({ key, releaseBuildId: buildId, tab: "current" }),
+    // 还没产出版本号的构建（排队、构建中、失败）不知道属于哪个版本，统一放在最上面那一段。
+    stateOf: (key) =>
+      buildCellState(
+        model,
+        cells.get(cellId(key)),
+        key,
+        key.runtimeVersion === leading[0]?.runtimeVersion,
+      ),
+    testPlansOf: (key) =>
+      testPlans.filter(
+        (plan) =>
+          plan.testPlan.environment === key.environment &&
+          plan.items.some(
+            (item) =>
+              item.moduleId === key.moduleId &&
+              // 条目还没有构建时不知道版本，和等待中的构建一样放在最上面那一段。
+              (item.runtimeVersion || leading[0]?.runtimeVersion) === key.runtimeVersion,
+          ),
+      ),
   };
+  const canReleaseTo = (environmentId: string) =>
+    canRelease(
+      applicationId,
+      environments.find((item) => item.id === environmentId)?.protected ?? true,
+    );
+  const phoneEnvironment =
+    environments.find((item) => item.id === phoneEnvironmentId) ?? environments.at(-1);
+  const hasContent = modules.length > 0 && environments.length > 0;
 
-  const handleUpdateGray = async (entry: RouteEntry, grayPercentage: number) => {
-    try {
-      await updateGray.mutateAsync({ grayPercentage, releaseId: entry.release.id });
-      setToast(
-        grayPercentage >= 100
-          ? `比例灰度 #${entry.build?.number ?? "-"} 已转为全量`
-          : `灰度比例已更新为 ${grayPercentage}%`,
-      );
-    } catch (mutationError) {
-      setToast(mutationError instanceof Error ? mutationError.message : "灰度比例更新失败");
-    }
-  };
-
-  const handleRebuild = async (input: {
-    branch: string;
-    environment: string;
-    moduleId: string;
-  }) => {
-    try {
-      const result = await rebuild.mutateAsync(input);
-      select({ environment: input.environment, moduleId: input.moduleId });
-      setToast(`已触发构建 #${result.number}：${moduleName(input.moduleId)}`);
-    } catch (mutationError) {
-      setToast(mutationError instanceof Error ? mutationError.message : "构建触发失败");
-    }
-  };
+  const renderGroup = (group: RuntimeGroup) => (
+    <section
+      key={group.runtimeVersion || "none"}
+      aria-label={group.runtimeVersion ? `运行时版本 ${group.runtimeVersion}` : "模块与环境"}
+    >
+      {leading.length > 1 || !leading.includes(group) ? (
+        <p className="m-0 mb-2.5 text-muted-foreground text-xs max-lg:px-2">
+          <span className="mr-2 font-semibold text-foreground text-sm">
+            运行时 {group.runtimeVersion}
+          </span>
+          {group.isActive ? "" : "没有生效中的发布，"}
+          {relativeTime(group.lastActivityRaw)}有活动
+        </p>
+      ) : null}
+      {isPhone && phoneEnvironment ? (
+        <PhoneRoutes
+          actions={actions}
+          canRelease={canReleaseTo(phoneEnvironment.id)}
+          environment={phoneEnvironment}
+          model={model}
+          rows={rows}
+          runtimeVersion={group.runtimeVersion}
+        />
+      ) : (
+        <RouteMatrix
+          actions={actions}
+          canReleaseTo={canReleaseTo}
+          model={model}
+          rows={rows}
+          runtimeVersion={group.runtimeVersion}
+        />
+      )}
+    </section>
+  );
 
   return (
     <>
-      <section className={cn(canvas, "min-w-0 flex-1 overflow-y-auto px-6 py-6 lg:px-7")}>
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="m-0 font-semibold text-2xl tracking-tight">线上现状</h1>
-            <p className="m-0 mt-1.5 text-muted-foreground text-sm">
-              {modules.length} 个模块 · {percentageCount} 条比例灰度生效中 · {newerCells}{" "}
-              个格子有新构建可发布
-            </p>
-          </div>
-        </header>
-
-        <AttentionList
-          canCreateBuild={canCreateBuild}
-          environments={environments}
-          items={attention}
-          moduleName={moduleName}
-          onOpenBuild={onOpenBuild}
-          onOpenCodeSources={onOpenCodeSources}
-          onRebuild={handleRebuild}
-          onSelect={select}
-          isRebuilding={rebuild.isPending}
-        />
-
-        {modules.length === 0 ? (
-          <div className="mt-7 rounded-2xl bg-card px-5 py-6 shadow-edge">
-            <p className="m-0 font-medium text-sm">这个应用还没有模块</p>
-            <p className="m-0 mt-1 text-muted-foreground text-sm">
-              新建模块并完成第一次构建后，这里会显示它在各个环境的线上构建。
-            </p>
-            <Button className="mt-4" onClick={onCreateModule}>
-              新建模块
+      <OverviewFrame
+        action={
+          canCreateBuild && hasContent ? (
+            <Button onClick={() => setBuildDefaults({})} size="lg" type="button">
+              <Plus />
+              新建构建
             </Button>
+          ) : null
+        }
+        filters={
+          hasContent
+            ? environments.map((environment) => {
+                const failedCount = modules.filter(
+                  (module) =>
+                    actions.stateOf({
+                      environment: environment.id,
+                      moduleId: module.id,
+                      runtimeVersion: leading[0].runtimeVersion,
+                    }).failed,
+                ).length;
+                const isSelected = environment.id === phoneEnvironment?.id;
+                return (
+                  <Button
+                    key={environment.id}
+                    aria-pressed={isSelected}
+                    className={cn(
+                      "h-11 bg-background dark:bg-secondary",
+                      isSelected &&
+                        "bg-env text-background hover:bg-env hover:text-background dark:bg-env",
+                    )}
+                    data-env-tone={environment.tone}
+                    onClick={() => setPhoneEnvironmentId(environment.id)}
+                    type="button"
+                    variant="ghost"
+                  >
+                    <EnvironmentIconGlyph icon={environment.icon} />
+                    {environment.name}
+                    {failedCount ? ` ${failedCount} 个失败` : ""}
+                  </Button>
+                );
+              })
+            : null
+        }
+        isPhone={isPhone}
+        summary={
+          hasContent ? (
+            <OverviewSummary
+              actions={actions}
+              connections={connections}
+              groups={leading}
+              model={model}
+              rows={rows}
+            />
+          ) : undefined
+        }
+      >
+        {hasContent ? (
+          <div className="flex flex-col gap-7">
+            {leading.map(renderGroup)}
+            {history.length ? (
+              <Button
+                aria-expanded={isHistoryOpen}
+                className="-my-2 -ml-3 max-w-full self-start px-3 font-normal text-muted-foreground"
+                onClick={() => setIsHistoryOpen(!isHistoryOpen)}
+                type="button"
+                variant="ghost"
+              >
+                <ChevronRight
+                  className={cn("transition-transform", isHistoryOpen && "rotate-90")}
+                />
+                <span className="truncate">
+                  {history.length} 个历史版本
+                  {isHistoryOpen
+                    ? ""
+                    : `：${history
+                        .slice(0, 3)
+                        .map((group) => group.runtimeVersion)
+                        .join("、")}${history.length > 3 ? " 等" : ""}`}
+                </span>
+              </Button>
+            ) : null}
+            {isHistoryOpen ? history.map(renderGroup) : null}
           </div>
         ) : (
-          <RouteMatrix
-            builds={model.builds}
-            cells={cells}
-            environments={environments}
-            history={history}
-            isHistoryOpen={isHistoryOpen}
-            leading={leading}
-            modules={modules}
-            onSelect={select}
-            onToggleHistory={() => setIsHistoryOpen((open) => !open)}
-            pendingRuntimeVersion={pendingRuntimeVersion}
-            selected={selected}
+          <PageEmptyState
+            title={modules.length ? "还没有环境" : "这个应用还没有模块"}
+            description={
+              modules.length
+                ? "先创建环境，再把构建发布到环境里。"
+                : "新建模块并完成第一次构建后，这里会显示它在各个环境的线上版本。"
+            }
+            action={
+              <Button onClick={modules.length ? onCreateEnvironment : onCreateModule} type="button">
+                {modules.length ? "创建环境" : "新建模块"}
+              </Button>
+            }
           />
         )}
-      </section>
+        <RecentReleases applicationId={applicationId} environments={environments} />
+      </OverviewFrame>
 
-      <aside
-        aria-label="所选路由"
-        className={cn(canvas, "hidden w-100 shrink-0 overflow-y-auto px-5 py-5.5 xl:block")}
-      >
-        {selectedModule && selectedEnv && selected ? (
-          <RouteInspector
-            builds={cellBuilds(
-              model.builds,
-              selected,
-              selected.runtimeVersion === pendingRuntimeVersion,
-            )}
-            canCreateRelease={canRelease(applicationId, selectedEnv.protected)}
-            cell={selectedCell}
-            composerBuildId={composerBuildId}
-            environment={selectedEnv}
-            module={selectedModule}
-            onCloseComposer={() => setComposerBuildId("")}
-            onOpenBuild={onOpenBuild}
-            onOpenComposer={setComposerBuildId}
-            onRelease={handleRelease}
-            onUpdateGray={handleUpdateGray}
-            runtimeVersion={selected.runtimeVersion || "（暂无）"}
-          />
-        ) : (
-          <p className="m-0 text-muted-foreground text-sm">
-            选择一个格子，查看它的路由和可发布的构建。
-          </p>
-        )}
-      </aside>
+      {dialog ? (
+        <CellDialog
+          actions={actions}
+          dialog={dialog}
+          model={model}
+          openTestPlans={testPlans}
+          rows={rows}
+          onChange={setDialog}
+          onCreateBuild={setBuildDefaults}
+          onNotice={setToast}
+        />
+      ) : null}
+
+      <BuildCreateDialog
+        defaults={buildDefaults ?? undefined}
+        environmentOptions={environments.map((item) => ({ label: item.name, value: item.id }))}
+        isEnvironmentsFetching={false}
+        isModulesFetching={false}
+        isOpen={buildDefaults !== null}
+        moduleOptions={modules.map((module) => ({
+          applicationName: module.applicationName,
+          defaultBranch: module.defaultBranch ?? "",
+          label: module.name,
+          repositoryFullName: module.repositoryFullName ?? "",
+          value: module.id,
+        }))}
+        submitError={buildError}
+        onClose={() => {
+          setBuildDefaults(null);
+          setBuildError("");
+        }}
+        onSubmit={async (form) => {
+          setBuildError("");
+          try {
+            await createBuild(form);
+            setBuildDefaults(null);
+            setToast(
+              `已开始构建 ${modules.find((module) => module.id === form.moduleId)?.name ?? ""}`,
+            );
+            await queryClient.invalidateQueries({ queryKey: buildsRootQueryKey });
+          } catch (createError) {
+            setBuildError(
+              createError instanceof Error ? createError.message : "提交构建失败，请稍后重试",
+            );
+          }
+        }}
+      />
 
       <output
         aria-live="polite"
         className={cn(
-          "pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-foreground px-4.5 py-2.5 text-background text-sm shadow-raise transition-all",
+          "pointer-events-none fixed bottom-24 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-foreground px-5 py-2.5 text-background text-sm shadow-raise transition-all motion-reduce:transition-none lg:bottom-8",
           toast ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
         )}
       >
@@ -329,92 +342,54 @@ export function OverviewPage({
   );
 }
 
-function clamp(index: number, length: number) {
-  return Math.min(length - 1, Math.max(0, index));
-}
-
-/** 选中的格子不在当前展开的分段里（例如收起了历史版本）时，回到第一段第一个模块的最后一个环境。 */
-function resolveSelection(
-  picked: CellKey | null,
-  modules: { id: string }[],
-  environments: { id: string }[],
-  groups: RuntimeGroup[],
-): CellKey | null {
-  if (
-    picked &&
-    modules.some((module) => module.id === picked.moduleId) &&
-    environments.some((env) => env.id === picked.environment) &&
-    groups.some((group) => group.runtimeVersion === picked.runtimeVersion)
-  ) {
-    return picked;
-  }
-  const module = modules[0];
-  const env = environments[environments.length - 1];
-  const group = groups[0];
-  return module && env && group
-    ? { environment: env.id, moduleId: module.id, runtimeVersion: group.runtimeVersion }
-    : null;
-}
-
-function PickApplication({
-  onCreateApplication,
-  onCreateEnvironment,
-  onCreateStorage,
+/** 页面框架：电脑上标题在白色主区里；手机上标题和环境切换在渐变底上，下面是白色内容区。 */
+function OverviewFrame({
+  action,
+  children,
+  filters,
+  isPhone,
+  summary,
 }: {
-  onCreateApplication: () => void;
-  onCreateEnvironment: () => void;
-  onCreateStorage: () => void;
+  action?: ReactNode;
+  children: ReactNode;
+  /** 手机上的环境切换。 */
+  filters?: ReactNode;
+  isPhone: boolean;
+  summary?: ReactNode;
 }) {
-  const setApplicationId = useApplicationScopeStore((state) => state.setApplicationId);
-  const { can } = usePermission();
-  const { isReady, ...progress } = useSetupProgress();
-  const { data: applications = [], isSuccess } = useQuery({
-    queryFn: fetchApplicationScopeOptions,
-    queryKey: applicationScopeOptionsQueryKey,
-  });
-
-  return (
-    <section className={cn(canvas, "flex-1 overflow-y-auto px-8 py-10")}>
-      <h1 className="m-0 font-semibold text-2xl tracking-tight">线上现状</h1>
-      <p className="m-0 mt-1.5 text-muted-foreground text-sm">
-        {isSuccess && applications.length === 0
-          ? "线上现状按应用展示每个模块在各环境的全量与灰度。"
-          : "线上现状按应用展示。选一个应用开始，之后也可以在左上角切换。"}
-      </p>
-      {isSuccess && applications.length === 0 ? (
-        <CreateApplicationGuide
-          capabilities={{
-            application: can("application:create"),
-            environment: can("environment:manage"),
-            storage: can("storage:manage"),
-          }}
-          isReady={isReady}
-          onCreateApplication={onCreateApplication}
-          onCreateEnvironment={onCreateEnvironment}
-          onCreateStorage={onCreateStorage}
-          progress={progress}
-        />
-      ) : null}
-      <div className="mt-6 grid max-w-3xl grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {applications.map((application) => (
-          <Button
-            key={application.id}
-            variant="ghost"
-            onClick={() => setApplicationId(application.id)}
-            className="h-auto justify-start gap-3 rounded-xl bg-card px-4 py-3.5 text-left shadow-edge hover:bg-hover"
-          >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-foreground font-medium text-background">
-              {application.name.slice(0, 1)}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate font-medium text-sm">{application.name}</span>
-              <span className="block truncate font-normal text-faint text-xs">
-                {application.moduleCount} 个模块 · {application.slug}
-              </span>
-            </span>
-          </Button>
-        ))}
+  if (isPhone) {
+    return (
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="px-5 pt-3 pb-3">
+          <div className="flex min-h-11 items-center gap-2">
+            <h1 className="m-0 flex-1 font-semibold text-2xl tracking-tight">线上现状</h1>
+            <ApplicationSwitcher className="-mr-3" />
+          </div>
+          {summary ? <p className="m-0 text-muted-foreground text-sm">{summary}</p> : null}
+        </header>
+        {filters ? (
+          <div className="flex gap-2 overflow-x-auto px-4 pt-0.5 pb-3 [scrollbar-width:none]">
+            {filters}
+          </div>
+        ) : null}
+        <Canvas className="px-3 pt-3">
+          {action ? <div className="mb-3 grid px-1 pt-1">{action}</div> : null}
+          {children}
+        </Canvas>
       </div>
-    </section>
+    );
+  }
+  return (
+    <Canvas>
+      <PageCrumb scoped title="线上现状" />
+      <header className="mb-5 flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="m-0 font-semibold text-2xl tracking-tight">线上现状</h1>
+          {summary ? <p className="m-0 mt-1 text-muted-foreground text-sm">{summary}</p> : null}
+        </div>
+        {action}
+      </header>
+      {children}
+    </Canvas>
   );
 }

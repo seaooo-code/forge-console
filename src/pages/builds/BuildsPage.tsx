@@ -13,6 +13,7 @@ import {
   ErrorMessage,
   FilterBar,
   ListHeader,
+  PageCrumb,
   SidePanel,
   SummaryStats,
   TablePagination,
@@ -202,6 +203,7 @@ export function BuildsPage({
   return (
     <>
       <Canvas className={cn(hasPanel && "hidden xl:block")}>
+        <PageCrumb scoped title="构建" />
         <div className="flex flex-col gap-5">
           <ListHeader
             title="构建"
