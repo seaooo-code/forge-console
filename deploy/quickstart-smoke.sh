@@ -30,8 +30,13 @@ start_compose="${FORGE_QUICKSTART_START_COMPOSE:-true}"
 work_dir="$(mktemp -d)"
 cookie_jar="$work_dir/cookies"
 response_file="$work_dir/response"
+access_token_id=""
 
 cleanup() {
+  if [[ -n "$access_token_id" ]]; then
+    curl --silent --request DELETE --cookie "$cookie_jar" \
+      "$base_url/api/v1/artifact-access-tokens/$access_token_id" >/dev/null || true
+  fi
   rm -rf "$work_dir"
 }
 trap cleanup EXIT
@@ -46,7 +51,8 @@ usage() {
 用法：
   FORGE_QUICKSTART_APPLY=1 ./deploy/quickstart-smoke.sh
 
-脚本会创建 Quickstart 存储、环境、应用、Common/Feature 模块、构建、发布和访问令牌。
+脚本会创建 Quickstart 存储、环境、应用、签名密钥、Common/Feature 构建和发布，
+再用临时访问令牌验证签名 Manifest 与全部文件；验证结束会删除临时令牌。
 默认连接 http://127.0.0.1:5173，并用 quickstart profile 启动 Docker Worker。
 
 首次运行前，需要在控制台「代码源」中创建并安装 GitHub App，授权 seaooo-code/forge-server。
@@ -72,7 +78,7 @@ FORGE_QUICKSTART_STORAGE_ID 复用已有存储，或用以下变量创建 S3 兼
   FORGE_QUICKSTART_STORAGE_SECRET_ACCESS_KEY
 
 脚本只会在 FORGE_QUICKSTART_APPLY=1 时写入数据。
-存储、环境、应用和模块会按固定标识复用；每次执行仍会新建构建、发布和访问令牌。
+存储、环境、应用、模块和 active 签名密钥会复用；每次执行仍会新建构建和发布。
 USAGE
 }
 
@@ -94,7 +100,7 @@ if [[ "$storage_force_path_style" != "true" && "$storage_force_path_style" != "f
   fail "FORGE_QUICKSTART_STORAGE_FORCE_PATH_STYLE 只能是 true 或 false"
 fi
 
-for command_name in curl jq; do
+for command_name in bun curl jq; do
   command -v "$command_name" >/dev/null 2>&1 || fail "缺少命令 $command_name"
 done
 if [[ "$start_compose" == "true" ]]; then
@@ -248,6 +254,16 @@ else
     || fail "应用 $application_slug 已存在，但没有绑定环境 $environment_code"
 fi
 
+signing="$(api_request GET "/applications/$application_slug/signing")"
+signing_key_id="$(jq -r '.keys[] | select(.status == "active") | .keyId' <<<"$signing" | head -n 1)"
+if [[ -z "$signing_key_id" ]]; then
+  signing_key="$(api_request POST "/applications/$application_slug/signing/keys" '{}')"
+  signing_key_id="$(jq -er '.keyId' <<<"$signing_key")"
+  signing_public_key="$(jq -er '.publicKey' <<<"$signing_key")"
+else
+  signing_public_key="$(jq -er --arg keyId "$signing_key_id" '.keys[] | select(.keyId == $keyId) | .publicKey' <<<"$signing")"
+fi
+
 modules="$(api_request GET '/modules?page=1&pageSize=100')"
 ensure_module() {
   local module_id="$1"
@@ -329,7 +345,9 @@ build_and_release() {
   build="$(api_request POST /builds "$build_payload")"
   build_id="$(jq -er '.build.id' <<<"$build")"
   completed="$(wait_for_build "$build_id" "$module_id")"
-  jq -e '.build.runtimeVersion == "quickstart-v1" and (.build.platforms | index("ios") != null)' <<<"$completed" >/dev/null \
+  jq -e --arg signingKeyId "$signing_key_id" \
+    '.build.runtimeVersion == "quickstart-v1" and (.build.platforms | index("ios") != null) and .build.signingKeyId == $signingKeyId' \
+    <<<"$completed" >/dev/null \
     || fail "$module_id 构建产物不符合 Quickstart 契约"
   release_payload="$(jq -n --arg buildRecordId "$build_id" '{buildRecordId:$buildRecordId,channel:"",releaseType:"full",grayStrategy:"",grayPercentage:0,updateMode:"next_launch",description:"Quickstart 自动发布"}')"
   api_request POST /releases "$release_payload" >/dev/null
@@ -340,25 +358,27 @@ build_and_release quickstart-common
 echo "构建并发布 Quickstart Feature……"
 build_and_release quickstart-feature
 
+signing="$(api_request PATCH "/applications/$application_slug/signing" '{"requireSignedReleases":true}')"
+jq -e '.requireSignedReleases == true' <<<"$signing" >/dev/null \
+  || fail "没有成功开启只允许发布已签名构建"
+
 token="$(api_request POST /artifact-access-tokens/generate '{}')"
 plain_token="$(jq -er '.plainToken' <<<"$token")"
 token_name="Quickstart $(date -u +%Y%m%dT%H%M%SZ)"
 token_payload="$(jq -n --arg name "$token_name" --arg token "$plain_token" '{name:$name,token:$token,expiresAt:""}')"
-api_request POST /artifact-access-tokens "$token_payload" >/dev/null
+created_token="$(api_request POST /artifact-access-tokens "$token_payload")"
+access_token_id="$(jq -er '.token.id' <<<"$created_token")"
+signing_keys="$(jq -cn --arg keyId "$signing_key_id" --arg publicKey "$signing_public_key" '{($keyId):$publicKey}')"
 
-manifest_url="$base_url/api/v1/artifacts/applications/$application_slug/environments/$environment_code/manifest?platform=ios&runtimeVersion=quickstart-v1&userId=quickstart-user"
-manifest="$(curl --silent --show-error --fail --header "Authorization: Bearer $plain_token" "$manifest_url")"
-jq -e '[.modules[].id] | sort == ["quickstart-common","quickstart-feature"]' <<<"$manifest" >/dev/null \
-  || fail "Manifest 没有同时返回 Common 和 Feature"
+FORGE_ARTIFACT_TOKEN="$plain_token" FORGE_SIGNING_KEYS="$signing_keys" \
+  bun "$repo_root/deploy/verify-artifact-manifest.mjs" \
+    --base-url "$base_url" \
+    --application "$application_slug" \
+    --environment "$environment_code" \
+    --platform ios \
+    --runtime-version quickstart-v1 \
+    --expect-module quickstart-common \
+    --expect-module quickstart-feature
 
-while IFS=$'\t' read -r module_id file_url; do
-  [[ -n "$module_id" && -n "$file_url" ]] || fail "Manifest 缺少 Quickstart 产物地址"
-  if [[ "$file_url" == /* ]]; then
-    file_url="$base_url$file_url"
-  fi
-  artifact="$(curl --silent --show-error --fail --header "Authorization: Bearer $plain_token" "$file_url")"
-  grep -q "$module_id" <<<"$artifact" || fail "$module_id 下载内容不正确"
-done < <(jq -r '.modules[] | [.id, (.files[] | select(.path == "index.txt") | .url)] | @tsv' <<<"$manifest")
-
-echo "验证通过：初始化、MinIO、GitHub 代码源、Common/Feature 构建、依赖注入、发布、Manifest 和下载均正常。"
+echo "验证通过：初始化、MinIO、GitHub 代码源、签名构建、依赖注入、发布、Manifest 验签和下载校验均正常。"
 echo "控制台：$base_url/apps/$application_slug"

@@ -9,10 +9,11 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
+    "test": "bun test deploy/verify-artifact-manifest.test.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
     "gen:api": "openapi-typescript ../forge-server/docs/openapi.json -o src/api/openapi.ts",
-    "validate": "bun run lint && bun run typecheck && bun run build"
+    "validate": "bun run lint && bun run typecheck && bun run test && bun run build"
   },
   "dependencies": {
     "@fontsource/roboto-mono": "^5.2.9",

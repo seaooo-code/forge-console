@@ -49,6 +49,10 @@ jobs:
         working-directory: forge-console
         run: bun run typecheck
 
+      - name: Test
+        working-directory: forge-console
+        run: bun run test
+
       - name: Build
         working-directory: forge-console
         run: bun run build
