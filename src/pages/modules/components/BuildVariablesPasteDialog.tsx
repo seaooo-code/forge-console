@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+
 import { Field } from "@/components/common/Field";
 import {
   FormDialog,
@@ -11,159 +12,111 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { RuntimeEnvironment } from "@/pages/environments";
 
-import { emptySelectValue } from "../constants";
 import type { BuildVariableFormState, ModuleBuildVariable } from "../types";
 import { parseBuildVariablesText } from "../utils";
-
-type PasteFormState = {
-  text: string;
-  environmentCode: string;
-  isSecret: boolean;
-};
+import { VariableEnvironmentSelect } from "./VariableEnvironmentSelect";
 
 type BuildVariablesPasteDialogProps = {
-  environmentOptions: Array<{ label: string; value: string }>;
-  existingVariables: Array<Pick<ModuleBuildVariable, "environmentCode" | "key">>;
-  isOpen: boolean;
+  environments: RuntimeEnvironment[];
+  existingVariables: Pick<ModuleBuildVariable, "environmentCode" | "key">[];
   onClose: () => void;
-  /** 逐个保存一个变量；抛错时记录失败原因并继续保存其余变量。 */
+  /** 全部保存成功后调用。 */
+  onDone: (count: number) => void;
+  /** 逐个保存一个变量；抛错时记下原因，继续保存其余变量。 */
   onSave: (variable: BuildVariableFormState) => Promise<void>;
-  /** 全部处理完后调用，用于刷新列表。 */
-  onDone: () => Promise<void>;
 };
 
-/**
- * 批量粘贴构建变量：粘贴 .env 格式的多行 KEY=VALUE，统一选择作用环境和是否为密钥。
- * 同一作用环境下已有的同名变量会被覆盖，提交前在预览里标出。
- */
+/** 批量粘贴变量：每行一个 KEY=VALUE，同一环境里的同名变量会被覆盖，保存前在预览里标出。 */
 export function BuildVariablesPasteDialog({
-  environmentOptions,
+  environments,
   existingVariables,
-  isOpen,
   onClose,
-  onSave,
   onDone,
+  onSave,
 }: BuildVariablesPasteDialogProps) {
   const {
     control,
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
-    reset,
-  } = useForm<PasteFormState>({
-    defaultValues: { environmentCode: "", isSecret: false, text: "" },
-  });
+    watch,
+  } = useForm({ defaultValues: { environmentCode: "", isSecret: false, text: "" } });
   const [failures, setFailures] = useState<string[]>([]);
-  const [text, environmentCode] = useWatch({ control, name: ["text", "environmentCode"] });
-  const parsed = parseBuildVariablesText(text);
+  const { variables } = parseBuildVariablesText(watch("text"));
+  const environmentCode = watch("environmentCode");
   const overwritten = new Set(
     existingVariables
       .filter((item) => item.environmentCode === environmentCode)
       .map((item) => item.key),
   );
 
-  useEffect(() => {
-    if (isOpen) {
-      reset({ environmentCode: "", isSecret: false, text: "" });
-      setFailures([]);
-    }
-  }, [isOpen, reset]);
-
-  if (!isOpen) {
-    return null;
-  }
-
   return (
     <FormDialog
-      isOpen={isOpen}
-      onClose={isSubmitting ? undefined : onClose}
+      describedBy="build-variables-paste-description"
+      isOpen
       labelledBy="build-variables-paste-title"
-      className="max-w-lg"
+      onClose={isSubmitting ? undefined : onClose}
     >
       <form
         className="flex min-h-0 flex-1 flex-col"
         onSubmit={handleSubmit(async (form) => {
           const failed: string[] = [];
-          for (const variable of parsed.variables) {
+          for (const { key, value } of variables) {
             try {
               await onSave({
                 environmentCode: form.environmentCode,
                 isSecret: form.isSecret,
-                key: variable.key,
-                value: variable.value,
+                key,
+                value,
               });
-            } catch (cause) {
-              failed.push(
-                `${variable.key}：${cause instanceof Error ? cause.message : "保存失败"}`,
-              );
+            } catch (error) {
+              failed.push(`${key}：${error instanceof Error ? error.message : "保存失败"}`);
             }
           }
-          await onDone();
           setFailures(failed);
-          if (failed.length === 0) {
-            onClose();
-          }
+          if (!failed.length) onDone(variables.length);
         })}
       >
         <FormDialogHeader
-          title="批量粘贴构建变量"
+          description="每行一个 KEY=VALUE，# 开头的行会忽略。"
+          descriptionId="build-variables-paste-description"
+          title="批量粘贴变量"
           titleId="build-variables-paste-title"
-          description="粘贴 .env 格式的内容，每行一个 KEY=VALUE，# 开头的行会忽略。同一作用环境下的同名变量会被覆盖。"
         />
         <FormDialogBody className="space-y-5">
-          <Field
-            label="变量"
-            required
-            htmlFor="build-variables-paste-text"
-            error={errors.text?.message}
-          >
+          <Field error={errors.text?.message} htmlFor="build-variables-text" label="内容">
             <Textarea
-              id="build-variables-paste-text"
-              className="min-h-40 font-mono"
-              placeholder={"API_BASE_URL=https://example.com\nYRN_PLATFORMS=android,ios"}
+              aria-invalid={errors.text ? true : undefined}
+              className="min-h-36 font-mono"
+              id="build-variables-text"
+              placeholder={"API_BASE_URL=https://example.com\nPLATFORMS=android,ios"}
               {...register("text", {
                 validate: (value) => {
                   const result = parseBuildVariablesText(value);
-                  if (result.invalid.length > 0) {
+                  if (result.invalid.length) {
                     return result.invalid
                       .map((item) => `第 ${item.line} 行：${item.reason}`)
                       .join("；");
                   }
-                  return result.variables.length > 0 ? true : "请至少粘贴一个变量";
+                  return result.variables.length > 0 || "请粘贴至少一个变量";
                 },
               })}
             />
           </Field>
-          <Field label="作用环境">
+          <Field htmlFor="build-variables-environment" label="用在哪个环境">
             <Controller
               control={control}
               name="environmentCode"
               render={({ field }) => (
-                <Select
-                  value={field.value || emptySelectValue}
-                  onValueChange={(value) => field.onChange(value === emptySelectValue ? "" : value)}
-                >
-                  <SelectTrigger className="w-full" aria-label="作用环境">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={emptySelectValue}>全部环境</SelectItem>
-                    {environmentOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <VariableEnvironmentSelect
+                  environments={environments}
+                  id="build-variables-environment"
+                  onChange={field.onChange}
+                  value={field.value}
+                />
               )}
             />
           </Field>
@@ -171,69 +124,60 @@ export function BuildVariablesPasteDialog({
             control={control}
             name="isSecret"
             render={({ field }) => (
-              <div className="flex items-start gap-2">
+              <label
+                className="flex min-h-11 cursor-pointer items-center gap-3 text-sm lg:min-h-0"
+                htmlFor="build-variables-secret"
+              >
                 <Checkbox
-                  id="build-variables-paste-secret"
                   checked={field.value}
+                  id="build-variables-secret"
                   onCheckedChange={(checked) => field.onChange(checked === true)}
                 />
-                <label
-                  htmlFor="build-variables-paste-secret"
-                  className="cursor-pointer text-sm leading-5"
-                >
-                  <span className="text-foreground">全部作为密钥变量</span>
-                  <span className="mt-0.5 block text-muted-foreground text-xs">
-                    密钥变量只写不读，保存后界面不再显示值。
-                  </span>
-                </label>
-              </div>
+                全部作为密钥保存
+              </label>
             )}
           />
-          {parsed.variables.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-muted-foreground text-xs">
-                将保存 {parsed.variables.length} 个变量
-                {parsed.variables.some((variable) => overwritten.has(variable.key))
-                  ? "，标「覆盖」的会替换已有的值"
+          {variables.length ? (
+            <div>
+              <p className="m-0 mb-1.5 text-sm">
+                会保存 {variables.length} 个变量
+                {variables.some((item) => overwritten.has(item.key))
+                  ? "，标着“覆盖”的会换掉原来的值"
                   : ""}
-              </span>
-              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto">
-                {parsed.variables.map((variable) => (
-                  <div
-                    key={variable.key}
-                    className="flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-xs"
+              </p>
+              <ul className="m-0 max-h-44 list-none space-y-1 overflow-y-auto p-0">
+                {variables.map((item) => (
+                  <li
+                    className="flex min-h-9 items-center gap-2 rounded-xl bg-card px-3.5 text-sm"
+                    key={item.key}
                   >
-                    <span className="font-mono text-foreground">{variable.key}</span>
+                    <span className="max-w-3/5 truncate font-mono">{item.key}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">
-                      {variable.value}
+                      {item.value}
                     </span>
-                    {overwritten.has(variable.key) ? (
-                      <span className="shrink-0 rounded bg-warning/14 px-1.5 text-warning-foreground dark:text-warning">
-                        覆盖
-                      </span>
+                    {overwritten.has(item.key) ? (
+                      <span className="shrink-0 font-medium text-xs">覆盖</span>
                     ) : null}
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           ) : null}
-          {failures.length > 0 ? (
+          {failures.length ? (
             <Alert variant="danger">
-              <div className="space-y-1">
-                <div>以下变量没有保存成功，其余已保存：</div>
-                {failures.map((failure) => (
-                  <div key={failure} className="font-mono text-xs">
-                    {failure}
-                  </div>
-                ))}
-              </div>
+              这些变量没有保存成功，其余的已经保存：
+              {failures.map((failure) => (
+                <span className="block" key={failure}>
+                  {failure}
+                </span>
+              ))}
             </Alert>
           ) : null}
         </FormDialogBody>
         <FormDialogFooter>
           <FormDialogCancel disabled={isSubmitting} />
-          <Button type="submit" loading={isSubmitting}>
-            {parsed.variables.length > 1 ? `保存 ${parsed.variables.length} 个变量` : "保存"}
+          <Button loading={isSubmitting} type="submit">
+            {variables.length > 1 ? `保存 ${variables.length} 个变量` : "保存"}
           </Button>
         </FormDialogFooter>
       </form>

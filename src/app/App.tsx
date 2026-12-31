@@ -84,10 +84,6 @@ const ModulesPage = lazy(async () => ({
   default: (await import("@/pages/modules")).ModulesPage,
 }));
 
-const ModuleCreatePage = lazy(async () => ({
-  default: (await import("@/pages/modules")).ModuleCreatePage,
-}));
-
 const ModuleDetailPage = lazy(async () => ({
   default: (await import("@/pages/modules")).ModuleDetailPage,
 }));
@@ -196,9 +192,8 @@ function ConsoleRoutes() {
         <Route path="apps/new" element={<ApplicationCreateRoute />} />
         <Route path="apps/:applicationSlug/edit" element={<ApplicationEditRoute />} />
         <Route path="apps/:applicationSlug" element={<ApplicationDetailRoute />} />
-        <Route path="modules" element={<ModulesRoute />} />
-        <Route path="modules/new" element={<ModuleCreateRoute />} />
-        <Route path="modules/:moduleId/edit" element={<ModuleEditRoute />} />
+        <Route path="modules" element={<ModulesPage />} />
+        <Route path="modules/new" element={<ModulesPage isCreating />} />
         <Route path="modules/:moduleId" element={<ModuleDetailRoute />} />
         <Route path="builds" element={<BuildsPage />} />
         <Route path="builds/:buildId" element={<BuildDetailRoute />} />
@@ -375,70 +370,9 @@ function BuildAdapterEditRoute() {
   );
 }
 
-function ModulesRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <ModulesPage
-      onCreateModule={() => navigate("/modules/new")}
-      onEditModule={(moduleId: string) => navigate(`/modules/${encodeURIComponent(moduleId)}/edit`)}
-      onOpenModule={(moduleId: string) => navigate(`/modules/${encodeURIComponent(moduleId)}`)}
-    />
-  );
-}
-
-function ModuleCreateRoute() {
-  const navigate = useNavigate();
-
-  return (
-    <ModuleCreatePage
-      onBack={() => navigate("/modules")}
-      onOpenCodeSources={() => navigate("/code-sources")}
-      // 新建后直接进入模块详情：webhook 地址和构建入口都在详情页。
-      onSaved={(moduleId: string) => navigate(`/modules/${encodeURIComponent(moduleId)}`)}
-    />
-  );
-}
-
-function ModuleEditRoute() {
-  const navigate = useNavigate();
-  const { moduleId } = useParams<{ moduleId: string }>();
-
-  if (!moduleId) {
-    return <Navigate to="/modules" replace />;
-  }
-
-  return (
-    <ModuleCreatePage
-      mode="edit"
-      moduleId={moduleId}
-      onBack={() => navigate("/modules")}
-      onSaved={() => navigate("/modules")}
-    />
-  );
-}
-
 function ModuleDetailRoute() {
-  const navigate = useNavigate();
   const { moduleId } = useParams<{ moduleId: string }>();
-
-  if (!moduleId) {
-    return <Navigate to="/modules" replace />;
-  }
-
-  return (
-    <ModuleDetailPage
-      moduleId={moduleId}
-      onBack={() => navigate("/modules")}
-      onOpenBuild={(buildId: string) => navigate(`/builds/${encodeURIComponent(buildId)}`)}
-      onOpenBuildAdapter={(adapterId: string) =>
-        navigate(`/build-adapters/${encodeURIComponent(adapterId)}`)
-      }
-      onEditModule={(editableModuleId: string) =>
-        navigate(`/modules/${encodeURIComponent(editableModuleId)}/edit`)
-      }
-    />
-  );
+  return moduleId ? <ModuleDetailPage moduleId={moduleId} /> : <Navigate to="/modules" replace />;
 }
 
 function BuildDetailRoute() {

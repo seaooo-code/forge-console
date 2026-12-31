@@ -1,146 +1,100 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useMemo } from "react";
+
 import { buildAdaptersQueryKey, fetchBuildAdapters } from "@/api/build-adapters";
+import { buildsAllQueryKey, fetchAllBuildsSnapshot } from "@/api/builds";
 import { applicationsAllQueryKey, fetchAllApplicationsSnapshot } from "@/pages/applications";
 import { codeSourceConnectionsQueryKey, fetchCodeSourceConnections } from "@/pages/code-sources";
 import { environmentsSnapshotQueryKey, fetchEnvironmentsSnapshot } from "@/pages/environments";
+import type { BuildRunRecord } from "@/types/builds";
 
 import {
   fetchAllModulesSnapshot,
-  fetchModuleDetailSnapshot,
-  moduleEditQueryKey,
+  fetchModuleBuildVariables,
+  moduleBuildVariablesQueryKey,
   modulesAllQueryKey,
 } from "../api/modules-snapshot";
-import type { ModuleFormState } from "../types";
-import { buildInitialForm } from "../utils";
+import type { ModuleRow } from "../types";
 
-export function useModuleFormData(mode: "create" | "edit", moduleId: string | undefined) {
-  const isEditMode = mode === "edit";
-  const editModuleId = isEditMode ? moduleId : undefined;
-  const { data: applicationSnapshot, isFetching: isApplicationsFetching } = useQuery({
+/** 模块列表：Common 模块排在前面，附上依赖它的模块数量和最近一次构建。 */
+export function useModuleRows(applicationId: string) {
+  const modules = useQuery({
+    queryFn: () => fetchAllModulesSnapshot({ applicationId }),
+    queryKey: modulesAllQueryKey({ applicationId }),
+  });
+  const builds = useQuery({
+    queryFn: () => fetchAllBuildsSnapshot({ applicationId }),
+    queryKey: buildsAllQueryKey({ applicationId }),
+  });
+  const rows = useMemo<ModuleRow[] | undefined>(() => {
+    const items = modules.data?.modules;
+    if (!items) return undefined;
+    const latestBuilds = new Map<string, BuildRunRecord>();
+    // 构建按时间从新到旧，每个模块只留第一条。
+    for (const build of builds.data?.builds ?? []) {
+      if (!latestBuilds.has(build.moduleId)) latestBuilds.set(build.moduleId, build);
+    }
+    return items
+      .map((module) => ({
+        dependentCount: items.filter((item) => item.commonModuleId === module.id).length,
+        latestBuild: latestBuilds.get(module.id),
+        module,
+      }))
+      .sort(
+        (a, b) =>
+          a.module.applicationId.localeCompare(b.module.applicationId) ||
+          Number(b.module.kind === "Common") - Number(a.module.kind === "Common"),
+      );
+  }, [builds.data, modules.data]);
+
+  return { error: modules.error, refetch: modules.refetch, rows };
+}
+
+/** 模块表单里要选的内容：应用、代码源连接、环境和构建适配器。 */
+export function useModuleFormOptions() {
+  const applications = useQuery({
     queryFn: () => fetchAllApplicationsSnapshot(),
     queryKey: applicationsAllQueryKey,
   });
-  const { data: moduleSnapshot, isFetching: isModuleFetching } = useQuery({
-    queryFn: editModuleId ? () => fetchModuleDetailSnapshot(editModuleId) : skipToken,
-    queryKey: moduleEditQueryKey(editModuleId),
-  });
-  const { data: connections, isFetching: isConnectionsFetching } = useQuery({
+  const connections = useQuery({
     queryFn: fetchCodeSourceConnections,
     queryKey: codeSourceConnectionsQueryKey,
   });
-  const { data: environmentSnapshot } = useQuery({
+  const environments = useQuery({
     queryFn: fetchEnvironmentsSnapshot,
     queryKey: environmentsSnapshotQueryKey,
   });
-  // 自动构建环境提交的是环境 code，接口里环境的 id 就是 code。
-  const environmentOptions = useMemo(
-    () =>
-      environmentSnapshot?.environments.map((environment) => ({
-        label: `${environment.name}（${environment.id}）`,
-        value: environment.id,
-      })) ?? [],
-    [environmentSnapshot],
-  );
-  const activeConnections = useMemo(
-    () => connections?.filter((connection) => connection.status === "active") ?? [],
-    [connections],
-  );
-  const applicationOptions = useMemo(
-    () =>
-      applicationSnapshot?.applications.map((application) => ({
-        label: application.name,
-        value: application.id,
-      })) ?? [],
-    [applicationSnapshot],
-  );
-  const moduleRecord = editModuleId ? moduleSnapshot?.modules[0] : undefined;
-  // 新建时只有一个可用连接就默认选中，减少一次点击。
-  const fallbackConnectionId =
-    !isEditMode && activeConnections.length === 1 ? activeConnections[0].id : "";
-  const initialForm = useMemo(
-    () =>
-      buildInitialForm(
-        isEditMode ? moduleRecord : undefined,
-        applicationOptions[0]?.value,
-        fallbackConnectionId,
-      ),
-    [applicationOptions, fallbackConnectionId, isEditMode, moduleRecord],
-  );
-  const form = useForm<ModuleFormState>({
-    defaultValues: initialForm,
-  });
-  const { control, reset } = form;
-  const selectedApplicationId = useWatch({ control, name: "applicationId" });
-  const selectedKind = useWatch({ control, name: "kind" });
-  const shouldLoadCommonModules = selectedKind === "Feature" && selectedApplicationId !== "";
-  const commonModuleFilters = useMemo(
-    () => ({
-      applicationId: shouldLoadCommonModules ? selectedApplicationId : "",
-      kind: "Common" as const,
-    }),
-    [selectedApplicationId, shouldLoadCommonModules],
-  );
-  const { data: commonModuleSnapshot } = useQuery({
-    queryFn: shouldLoadCommonModules
-      ? () => fetchAllModulesSnapshot(commonModuleFilters)
-      : skipToken,
-    queryKey: modulesAllQueryKey(commonModuleFilters),
-  });
-  const [formError, setFormError] = useState("");
-  const commonModuleOptions = useMemo(
-    () =>
-      commonModuleSnapshot?.modules.filter(
-        (module) => module.applicationId === selectedApplicationId && module.id !== editModuleId,
-      ) ?? [],
-    [commonModuleSnapshot, editModuleId, selectedApplicationId],
-  );
-
-  useEffect(() => {
-    reset(initialForm);
-    setFormError("");
-  }, [initialForm, reset]);
-
-  // 新建模块时，所选应用下还没有通用模块就默认选「通用模块」：功能模块必须依赖一个已有的通用模块。
-  // 用户手动改过类型后不再自动切换。
-  useEffect(() => {
-    if (
-      isEditMode ||
-      !commonModuleSnapshot ||
-      commonModuleOptions.length > 0 ||
-      form.getFieldState("kind").isDirty
-    ) {
-      return;
-    }
-    form.setValue("kind", "Common");
-  }, [commonModuleOptions.length, commonModuleSnapshot, form, isEditMode]);
-
-  return {
-    applicationOptions,
-    applicationSnapshot,
-    commonModuleOptions,
-    connections: connections ?? [],
-    editModuleId,
-    environmentOptions,
-    form,
-    formError,
-    hasActiveConnection: activeConnections.length > 0,
-    isApplicationsFetching,
-    isConnectionsFetching,
-    isEditMode,
-    isModuleFetching,
-    moduleRecord,
-    selectedKind,
-    setFormError,
-  };
-}
-
-/** 构建配置里可选的适配器列表；无读取权限（非平台管理员或应用 Owner）时返回 403。 */
-export function useModuleBuildAdapters() {
-  return useQuery({
+  // 没有读取权限（非平台管理员或应用负责人）时返回 403，不影响填写其他内容。
+  const adapters = useQuery({
     queryFn: () => fetchBuildAdapters(),
     queryKey: buildAdaptersQueryKey(),
     retry: false,
   });
+
+  return {
+    adapters,
+    applications: applications.data?.applications,
+    connections: connections.data,
+    environments: environments.data?.environments,
+    error: applications.error ?? connections.error ?? environments.error,
+  };
 }
+
+/** 应用的通用模块。每个应用最多一个，其他模块都依赖它。 */
+export function useCommonModule(applicationId: string) {
+  const filters = { applicationId, kind: "Common" as const };
+  return useQuery({
+    queryFn: applicationId ? () => fetchAllModulesSnapshot(filters) : skipToken,
+    queryKey: modulesAllQueryKey(filters),
+    select: (snapshot) =>
+      snapshot.modules.find((module) => module.applicationId === applicationId) ?? null,
+  });
+}
+
+/** 模块的构建变量，详情页的标签和列表共用。 */
+export const useModuleVariables = (moduleId: string) =>
+  useQuery({
+    queryFn: () => fetchModuleBuildVariables(moduleId),
+    queryKey: moduleBuildVariablesQueryKey(moduleId),
+    retry: false,
+  });

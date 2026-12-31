@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { ExternalLink, GitFork, LoaderCircle, Lock, X } from "lucide-react";
-import { useState } from "react";
+import { ExternalLink, LoaderCircle, Lock } from "lucide-react";
+import { type Ref, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -17,10 +17,16 @@ import type {
 /** 在指定连接下搜索仓库，选中结果会写入后端仓库缓存，模块只提交连接 id 和外部仓库 id。 */
 export function RepositoryPicker({
   connection,
+  id,
+  inputRef,
+  invalid,
   onChange,
   value,
 }: {
   connection: CodeSourceConnection | undefined;
+  id?: string;
+  inputRef?: Ref<HTMLInputElement>;
+  invalid?: boolean;
   onChange: (value: ModuleRepositorySelection | null) => void;
   value: ModuleRepositorySelection | null;
 }) {
@@ -54,31 +60,28 @@ export function RepositoryPicker({
 
   if (value) {
     return (
-      <div className="flex items-center gap-3 rounded-md bg-surface-2 px-3 py-2">
-        <GitFork className="size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium text-foreground text-sm">{value.fullName}</div>
-          <div className="truncate text-muted-foreground text-xs">
-            {value.defaultBranch ? `默认分支 ${value.defaultBranch}` : "默认分支未知"}
-            {` · 仓库 ID ${value.externalRepositoryId}`}
-          </div>
-        </div>
-        {value.webUrl ? (
-          <Button asChild variant="ghost" size="sm" className="h-8 gap-1 px-2">
-            <a href={value.webUrl} target="_blank" rel="noreferrer">
-              <ExternalLink className="size-3.5" />
-              打开
+      <div className="flex items-center gap-2 rounded-2xl bg-card py-1.5 pr-1.5 pl-4 text-sm">
+        <span className="min-w-0 flex-1 leading-snug">
+          {value.webUrl ? (
+            <a
+              className="inline-flex max-w-full items-center gap-1.5 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              href={value.webUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              <span className="truncate">{value.fullName}</span>
+              <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
             </a>
-          </Button>
-        ) : null}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1 px-2"
-          onClick={() => onChange(null)}
-        >
-          <X className="size-3.5" />
+          ) : (
+            <span className="block truncate font-medium">{value.fullName}</span>
+          )}
+          {value.defaultBranch ? (
+            <span className="block truncate text-muted-foreground text-xs">
+              默认分支 {value.defaultBranch}
+            </span>
+          ) : null}
+        </span>
+        <Button onClick={() => onChange(null)} type="button" variant="outline">
           更换
         </Button>
       </div>
@@ -87,26 +90,27 @@ export function RepositoryPicker({
 
   return (
     <div className="relative">
-      <div className="flex items-center gap-2">
-        <GitFork className="size-4 shrink-0 text-muted-foreground" />
-        <Input
-          value={keyword}
-          disabled={!connection}
-          placeholder={
-            connection
-              ? connection.provider === "gitlab"
-                ? "搜索 GitLab 项目，例如 group/project"
-                : "搜索 GitHub 仓库，例如 org/repo"
-              : "请先选择代码源连接"
-          }
-          onBlur={() => window.setTimeout(() => setIsOpen(false), 150)}
-          onChange={(event) => {
-            setKeyword(event.target.value);
-            setIsOpen(true);
-          }}
-          onFocus={() => setIsOpen(true)}
-        />
-      </div>
+      <Input
+        aria-invalid={invalid || undefined}
+        autoComplete="off"
+        id={id}
+        ref={inputRef}
+        value={keyword}
+        disabled={!connection}
+        placeholder={
+          connection
+            ? connection.provider === "gitlab"
+              ? "搜索 GitLab 项目"
+              : "搜索 GitHub 仓库"
+            : "先选代码源"
+        }
+        onBlur={() => window.setTimeout(() => setIsOpen(false), 150)}
+        onChange={(event) => {
+          setKeyword(event.target.value);
+          setIsOpen(true);
+        }}
+        onFocus={() => setIsOpen(true)}
+      />
       {shouldSearch ? (
         <div className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl bg-popover p-1 shadow-raise">
           {isFetching ? (
@@ -117,18 +121,18 @@ export function RepositoryPicker({
           ) : null}
           {!isFetching && error ? (
             <div className="px-3 py-2 text-destructive text-sm">
-              {error instanceof Error ? error.message : "仓库搜索失败，请检查代码源连接"}
+              {error instanceof Error ? error.message : "没有搜到仓库，请检查代码源"}
             </div>
           ) : null}
           {!isFetching && !error && repositories.length === 0 ? (
-            <div className="px-3 py-2 text-muted-foreground text-sm">未找到匹配仓库</div>
+            <div className="px-3 py-2 text-muted-foreground text-sm">没有找到，换个词试试</div>
           ) : null}
           {repositories.map((repository) => (
             <Button
               key={repository.externalRepositoryId}
               type="button"
               variant="ghost"
-              className="h-auto w-full justify-start rounded-none px-3 py-2 text-left font-normal hover:bg-hover"
+              className="h-auto w-full justify-start rounded-lg px-3 py-2 text-left font-normal hover:bg-hover"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => handleRepositorySelect(repository)}
             >
