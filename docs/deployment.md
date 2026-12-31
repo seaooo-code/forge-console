@@ -151,6 +151,9 @@ docker build -f Dockerfile.xiaomi -t forge-console:xiaomi .
 | `FORGE_SERVER_TAG`、`FORGE_CONSOLE_TAG` | 否 | 镜像版本。生产环境推荐使用完整版本标签，例如 `v0.1.0`；精确定位持续构建时可填 `sha-<完整提交哈希>` |
 | `FORGE_WORKER_CONCURRENCY` | 否 | 同时执行的构建数，默认 1 |
 | `GITHUB_APP_NAME` | 否 | GitHub App 的名称前缀 |
+| `OTEL_ENABLED` | 否 | 设为 `true` 时 `forge-server` 导出每个请求的耗时，默认关闭。只导出耗时，不含请求体和响应体 |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | 否 | 接收耗时数据的 OTLP HTTP 地址，要写完整路径，见 5.4 |
+| `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | 否 | 发送时附带的请求头，格式 `名称=值`，多个用逗号分隔 |
 
 ### 5.2 用 Dokploy 部署
 
@@ -182,6 +185,25 @@ docker compose --env-file <环境变量文件> -f deploy/compose.production.yaml
 - 回滚时优先改回上一个完整版本标签；需要定位到未正式发布的构建时使用 `sha-<完整提交哈希>`。如果新版本的迁移与旧版本不兼容，需要同时恢复升级前的数据库备份。
 - 重新部署时 worker 最多等 2 分钟，没完成的构建会放回队列重新执行。
 - 构建会在宿主机上积累 BuildKit 缓存，磁盘紧张时执行 `docker builder prune`。
+
+### 5.4 观测接口耗时（可选）
+
+[`deploy/compose.openobserve.yaml`](../deploy/compose.openobserve.yaml) 单独部署一个 [OpenObserve](https://github.com/openobserve/openobserve)，用来查看各接口的平均耗时、P95 和最慢的请求。它停机时 Forge 照常工作，只是那段时间的耗时数据可能丢失。
+
+1. 先给看板域名加上访问控制（例如 Cloudflare Access），再开放域名。
+2. 新建 Compose 服务，Compose 路径填 `./deploy/compose.openobserve.yaml`，设置 `ZO_ROOT_USER_EMAIL`、`ZO_ROOT_USER_PASSWORD`、`ZO_WEB_URL`（看板的对外地址）和 `FORGE_NETWORK`（`forge-server` 所在的 Docker 网络名，用 `docker network ls` 查看）。给 `openobserve` 添加域名，容器端口 `5080`。不要打开 Autodeploy。
+3. 登录后在 Data sources 页取写入令牌，它只能写入，不能查询。把 `邮箱:写入令牌` 做 base64 编码。
+4. 在 Forge 的环境变量里设置下面三项，重新部署 Forge：
+
+```dotenv
+OTEL_ENABLED=true
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://openobserve:5080/api/default/v1/traces
+OTEL_EXPORTER_OTLP_TRACES_HEADERS=authorization=Basic <上一步的编码结果>
+```
+
+5. 在 Dashboards 页导入 [`deploy/openobserve-dashboard.json`](../deploy/openobserve-dashboard.json)。
+
+不再需要时把 `OTEL_ENABLED` 改回 `false`，重新部署 Forge，再停掉 OpenObserve。
 
 ## 6. 验证
 
