@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Plus } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { buildsRootQueryKey, createBuild } from "@/api/builds";
 import { EnvironmentIconGlyph } from "@/components/common/EnvironmentIcon";
@@ -9,6 +9,7 @@ import { phoneLayoutQuery, useMediaQuery } from "@/hooks/use-media-query";
 import { usePermission } from "@/hooks/use-permission";
 import { cn } from "@/lib/utils";
 import { BuildCreateDialog } from "@/pages/builds";
+import { EnvironmentOrderDialog } from "@/pages/environments";
 import { useOpenTestPlans } from "@/pages/test-plans";
 import { useApplicationScopeStore } from "@/store/use-application-scope-store";
 import { showToast } from "@/store/use-toast-store";
@@ -27,6 +28,7 @@ import {
   buildRouteCells,
   cellId,
   collectRuntimeGroups,
+  defaultEnvironment,
   orderModules,
   splitRuntimeGroups,
 } from "./utils";
@@ -55,6 +57,7 @@ export function OverviewPage({
   const { testPlans } = useOpenTestPlans(applicationId);
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isOrdering, setIsOrdering] = useState(false);
   const [phoneEnvironmentId, setPhoneEnvironmentId] = useState("");
   const [dialog, setDialog] = useState<CellDialogState | null>(null);
   const [buildDefaults, setBuildDefaults] = useState<{
@@ -102,6 +105,7 @@ export function OverviewPage({
 
   const { environments, modules } = model;
   const canCreateBuild = can("build:create", applicationId);
+  const canOrderEnvironments = can("environment:manage") && environments.length > 1;
   const actions: CellActions = {
     open: (key, tab) => setDialog({ key, releaseBuildId: "", tab }),
     openBuild: onOpenBuild,
@@ -132,7 +136,7 @@ export function OverviewPage({
       environments.find((item) => item.id === environmentId)?.protected ?? true,
     );
   const phoneEnvironment =
-    environments.find((item) => item.id === phoneEnvironmentId) ?? environments.at(-1);
+    environments.find((item) => item.id === phoneEnvironmentId) ?? defaultEnvironment(environments);
   const hasContent = modules.length > 0 && environments.length > 0;
 
   const renderGroup = (group: RuntimeGroup) => (
@@ -176,11 +180,26 @@ export function OverviewPage({
         scoped
         title="线上现状"
         actions={
-          canCreateBuild && hasContent ? (
-            <Button onClick={() => setBuildDefaults({})} size="lg" type="button">
-              <Plus />
-              新建构建
-            </Button>
+          hasContent ? (
+            <>
+              {canOrderEnvironments ? (
+                <Button
+                  onClick={() => setIsOrdering(true)}
+                  size="lg"
+                  type="button"
+                  variant="outline"
+                >
+                  <ArrowLeftRight />
+                  环境顺序
+                </Button>
+              ) : null}
+              {canCreateBuild ? (
+                <Button onClick={() => setBuildDefaults({})} size="lg" type="button">
+                  <Plus />
+                  新建构建
+                </Button>
+              ) : null}
+            </>
           ) : null
         }
         filters={
@@ -284,6 +303,17 @@ export function OverviewPage({
           onChange={setDialog}
           onCreateBuild={setBuildDefaults}
           onNotice={showToast}
+        />
+      ) : null}
+
+      {isOrdering ? (
+        <EnvironmentOrderDialog
+          environments={environments}
+          onClose={() => setIsOrdering(false)}
+          onSaved={() => {
+            setIsOrdering(false);
+            showToast("环境顺序已保存");
+          }}
         />
       ) : null}
 

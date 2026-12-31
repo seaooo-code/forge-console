@@ -59,6 +59,7 @@ export const auditActionLabels: Record<string, string> = {
   "code_source.update": "修改代码源",
   "code_source.verify": "验证代码源",
   "environment.create": "新建环境",
+  "environment.reorder": "调整环境顺序",
   "environment.update": "修改环境",
   "module.create": "新建模块",
   "module.delete": "删除模块",
