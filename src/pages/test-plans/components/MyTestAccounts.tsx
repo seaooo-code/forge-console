@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { DeleteDialog } from "@/components/common/DeleteDialog";
 import { SectionCard } from "@/components/layout";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -19,14 +20,7 @@ export function MyTestAccounts() {
     queryFn: fetchMyTestAccounts,
     queryKey: testAccountsQueryKey,
   });
-  const remove = useMutation({
-    mutationFn: ({ environment, userId }: { environment: string; userId: string }) =>
-      deleteMyTestAccount(environment, userId),
-    onSuccess: async (_, { userId }) => {
-      showToast(`已移除 ${userId}`);
-      await queryClient.invalidateQueries({ queryKey: testAccountsQueryKey });
-    },
-  });
+  const [removing, setRemoving] = useState<{ environment: string; userId: string } | null>(null);
 
   return (
     <SectionCard
@@ -39,9 +33,9 @@ export function MyTestAccounts() {
       description="加入提测单时会自动用这里的账号，不同环境分开保存。"
       title="我的测试账号"
     >
-      {(error ?? remove.error) ? (
+      {error ? (
         <Alert className="mb-3" variant="danger">
-          {(error ?? remove.error)?.message}
+          {error.message}
         </Alert>
       ) : null}
       {accounts?.length === 0 ? (
@@ -65,11 +59,8 @@ export function MyTestAccounts() {
                 ) : null}
               </span>
               <Button
-                aria-label={`移除 ${account.userId}`}
-                disabled={remove.isPending}
-                onClick={() =>
-                  remove.mutate({ environment: account.environment, userId: account.userId })
-                }
+                aria-label={`删除 ${account.userId}`}
+                onClick={() => setRemoving(account)}
                 size="icon"
                 type="button"
                 variant="ghost"
@@ -87,6 +78,19 @@ export function MyTestAccounts() {
             setIsAdding(false);
             showToast(`已保存 ${account.userId}`);
           }}
+        />
+      ) : null}
+      {removing ? (
+        <DeleteDialog
+          description="已经加入的提测单不受影响。"
+          onClose={() => setRemoving(null)}
+          onConfirm={async () => {
+            await deleteMyTestAccount(removing.environment, removing.userId);
+            await queryClient.invalidateQueries({ queryKey: testAccountsQueryKey });
+            setRemoving(null);
+            showToast(`已删除 ${removing.userId}`);
+          }}
+          title={`删除测试账号 ${removing.userId}？`}
         />
       ) : null}
     </SectionCard>

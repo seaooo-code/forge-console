@@ -201,19 +201,21 @@ function ActiveRoutes({ canRelease, canStop, onNotice, state }: CurrentTabProps)
   }
 
   const mutation = confirming === "promote" ? updateGray : stopRelease;
-  const confirm = () => {
+  const confirm = async () => {
     if (!percentage) return;
     const { id } = percentage.release;
-    const done = (text: string) => ({
-      onSuccess: () => {
-        setConfirming(null);
-        onNotice(text);
-      },
-    });
-    if (confirming === "promote") {
-      updateGray.mutate({ grayPercentage: 100, releaseId: id }, done("灰度已转为全量"));
-    } else {
-      stopRelease.mutate(id, done("灰度已停止"));
+    try {
+      // 灰度停掉后这一块可能随之消失，mutate 的 onSuccess 就不会执行，所以在这里等结果。
+      if (confirming === "promote") {
+        await updateGray.mutateAsync({ grayPercentage: 100, releaseId: id });
+        onNotice("灰度已转为全量");
+      } else {
+        await stopRelease.mutateAsync(id);
+        onNotice("灰度已停止");
+      }
+      setConfirming(null);
+    } catch {
+      // 错误由确认框读取 mutation.error 显示。
     }
   };
   const close = () => {

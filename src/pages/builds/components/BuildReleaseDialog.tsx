@@ -91,7 +91,7 @@ export function BuildReleaseDialog({
           <ReleaseAudienceFields control={control} errors={errors} idPrefix="build-release" />
 
           <section className="space-y-1.5">
-            <h3 className="m-0 font-medium text-sm">要发布的代码</h3>
+            <h3 className="mb-2 font-medium text-sm">要发布的代码</h3>
             <CommitCard commit={build.commit} />
             {releaseType === "full" ? (
               <MainlineReleaseNotice branch={build.branch} defaultBranch={build.defaultBranch} />
