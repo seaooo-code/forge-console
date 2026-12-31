@@ -54,7 +54,7 @@ export function EnvironmentTonePicker({
   value: EnvironmentCardTone;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
       {toneOptions.map((option) => {
         const isSelected = option.value === value;
         return (
@@ -69,7 +69,8 @@ export function EnvironmentTonePicker({
           >
             <span
               aria-label={`${option.label}色块`}
-              className={cn("size-4 rounded-full shadow-edge", option.swatchClass)}
+              className="size-4 rounded-full bg-env-fill"
+              data-env-tone={option.value}
               role="img"
             />
             <span className="text-xs">{option.label}</span>

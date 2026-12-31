@@ -55,7 +55,7 @@ export function EnvironmentIconTile({
     <span
       data-env-tone={tone}
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-lg bg-env text-background",
+        "flex size-10 shrink-0 items-center justify-center rounded-lg bg-env-fill text-background",
         className,
       )}
     >

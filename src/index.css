@@ -41,6 +41,7 @@
   --color-route-test-plan: var(--route-test-plan);
   --color-route-test-plan-soft: var(--route-test-plan-soft);
   --color-env: var(--env);
+  --color-env-fill: var(--env-fill);
   --color-env-soft: var(--env-soft);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -195,46 +196,127 @@
   --chart-5: #c8abfb;
 }
 
-/* 环境颜色：由环境设置里选的颜色决定，全站用同一组。--env 用于图标底色和文字，--env-soft 用于整块底色。 */
-[data-env-tone="blue"] {
-  --env: #2458b8;
-  --env-soft: #e6eefb;
+/* 环境颜色：由环境设置里选的颜色决定，全站用同一组。
+   --env 用于文字和放文字的底色，--env-fill 更亮、只放图标，--env-soft 用于整块底色。 */
+[data-env-tone="rose"] {
+  --env: #cd1554;
+  --env-fill: #e03063;
+  --env-soft: #fee6e9;
 }
-[data-env-tone="sky"] {
-  --env: #0b6687;
-  --env-soft: #e0f1f7;
-}
-[data-env-tone="emerald"] {
-  --env: #1b6d45;
-  --env-soft: #e3f3ea;
+[data-env-tone="orange"] {
+  --env: #b24903;
+  --env-fill: #f16502;
+  --env-soft: #ffe7dd;
 }
 [data-env-tone="amber"] {
-  --env: #855000;
-  --env-soft: #f6efe3;
+  --env: #855904;
+  --env-fill: #c38408;
+  --env-soft: #f8dbb4;
 }
-[data-env-tone="rose"] {
-  --env: #ac2a4c;
-  --env-soft: #faebf0;
+[data-env-tone="lime"] {
+  --env: #557403;
+  --env-fill: #759e02;
+  --env-soft: #e7f2d8;
 }
-.dark [data-env-tone="blue"] {
-  --env: #9dbdff;
-  --env-soft: #232f4a;
+[data-env-tone="emerald"] {
+  --env: #067b40;
+  --env-fill: #06a558;
+  --env-soft: #dcf4e2;
 }
-.dark [data-env-tone="sky"] {
-  --env: #85cee9;
-  --env-soft: #1d3641;
+[data-env-tone="teal"] {
+  --env: #04786e;
+  --env-fill: #08a296;
+  --env-soft: #d4f5f0;
 }
-.dark [data-env-tone="emerald"] {
-  --env: #8bdaad;
-  --env-soft: #1f392c;
+[data-env-tone="sky"] {
+  --env: #067396;
+  --env-fill: #009cca;
+  --env-soft: #d7f2ff;
 }
-.dark [data-env-tone="amber"] {
-  --env: #efc078;
-  --env-soft: #38301f;
+[data-env-tone="blue"] {
+  --env: #0366d3;
+  --env-fill: #187cf4;
+  --env-soft: #e2eefe;
+}
+[data-env-tone="indigo"] {
+  --env: #4d43ca;
+  --env-fill: #5c57de;
+  --env-soft: #e9ecfe;
+}
+[data-env-tone="violet"] {
+  --env: #8a42d1;
+  --env-fill: #9b55e5;
+  --env-soft: #f1e8ff;
+}
+[data-env-tone="fuchsia"] {
+  --env: #b724a2;
+  --env-fill: #c939b3;
+  --env-soft: #fde5f6;
+}
+[data-env-tone="slate"] {
+  --env: #636a79;
+  --env-fill: #6d7584;
+  --env-soft: #ebedf1;
 }
 .dark [data-env-tone="rose"] {
-  --env: #ffaabd;
-  --env-soft: #41262f;
+  --env: #fe9ead;
+  --env-fill: #fe9ead;
+  --env-soft: #402026;
+}
+.dark [data-env-tone="orange"] {
+  --env: #ffa47a;
+  --env-fill: #ffa47a;
+  --env-soft: #402315;
+}
+.dark [data-env-tone="amber"] {
+  --env: #eeb154;
+  --env-fill: #eeb154;
+  --env-soft: #3a270b;
+}
+.dark [data-env-tone="lime"] {
+  --env: #a9cd6d;
+  --env-fill: #a9cd6d;
+  --env-soft: #303b1e;
+}
+.dark [data-env-tone="emerald"] {
+  --env: #76d695;
+  --env-fill: #76d695;
+  --env-soft: #213e2a;
+}
+.dark [data-env-tone="teal"] {
+  --env: #37d8c9;
+  --env-fill: #37d8c9;
+  --env-soft: #113f3a;
+}
+.dark [data-env-tone="sky"] {
+  --env: #52cdfe;
+  --env-fill: #52cdfe;
+  --env-soft: #163c4b;
+}
+.dark [data-env-tone="blue"] {
+  --env: #94c0fe;
+  --env-fill: #94c0fe;
+  --env-soft: #263750;
+}
+.dark [data-env-tone="indigo"] {
+  --env: #afb7ff;
+  --env-fill: #afb7ff;
+  --env-soft: #313450;
+}
+.dark [data-env-tone="violet"] {
+  --env: #cdaafe;
+  --env-fill: #cdaafe;
+  --env-soft: #3c304c;
+}
+.dark [data-env-tone="fuchsia"] {
+  --env: #f19ddf;
+  --env-fill: #f19ddf;
+  --env-soft: #472d41;
+}
+.dark [data-env-tone="slate"] {
+  --env: #b5bed0;
+  --env-fill: #b5bed0;
+  --env-soft: #35373b;
 }
 
 @layer base {
