@@ -94,6 +94,14 @@ jobs:
           FORGE_SECRET_KEY: ci
         run: docker compose -f deploy/compose.production.yaml config --quiet
 
+      - name: Validate OpenObserve Compose file
+        env:
+          FORGE_NETWORK: forge_default
+          ZO_ROOT_USER_EMAIL: ci@example.com
+          ZO_ROOT_USER_PASSWORD: ci
+          ZO_WEB_URL: https://observe.example.com
+        run: docker compose -f deploy/compose.openobserve.yaml config --quiet
+
   compose-smoke:
     name: Compose smoke
     runs-on: ubuntu-latest

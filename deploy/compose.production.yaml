@@ -33,6 +33,10 @@ services:
     restart: unless-stopped
     environment:
       <<: *forge-environment
+      # 接口耗时导出，默认关闭。只在 API 进程打开，worker 始终关闭。
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_TRACES_HEADERS: ${OTEL_EXPORTER_OTLP_TRACES_HEADERS:-}
       FORGE_CONSOLE_URL: ${FORGE_PUBLIC_URL:?请设置 FORGE_PUBLIC_URL}
       HTTP_CORS_ALLOW_ORIGINS: ${FORGE_PUBLIC_URL}
       GITHUB_APP_NAME: ${GITHUB_APP_NAME:-Forge Console}

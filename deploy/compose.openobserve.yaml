@@ -1,0 +1,34 @@
+# 接口耗时观测：单容器的 OpenObserve，接收 forge-server 导出的请求耗时。与 Forge 分开部署，停掉它不影响 Forge。
+# 步骤见 docs/deployment.md 5.4 节。
+name: forge-openobserve
+
+services:
+  openobserve:
+    # 固定版本：新版本会改动自己的数据库结构，升级后不能直接退回，升级前先备份数据卷。
+    image: openobserve/openobserve:${OPENOBSERVE_TAG:-v1.3.0}
+    restart: unless-stopped
+    environment:
+      # 管理员账号只在首次启动时创建，之后在页面里修改密码。
+      ZO_ROOT_USER_EMAIL: ${ZO_ROOT_USER_EMAIL:?请设置 ZO_ROOT_USER_EMAIL}
+      ZO_ROOT_USER_PASSWORD: ${ZO_ROOT_USER_PASSWORD:?请设置 ZO_ROOT_USER_PASSWORD}
+      ZO_WEB_URL: ${ZO_WEB_URL:?请设置 ZO_WEB_URL}
+      ZO_DATA_DIR: /data
+      ZO_COMPACT_DATA_RETENTION_DAYS: ${OPENOBSERVE_RETENTION_DAYS:-90}
+      ZO_TELEMETRY: "false"
+    volumes:
+      - openobserve-data:/data
+    mem_limit: 2g
+    expose:
+      - "5080"
+    networks:
+      - default
+      - forge
+
+networks:
+  # forge-server 所在的网络。Dokploy 里是 <Forge 服务的应用名>_default。
+  forge:
+    external: true
+    name: ${FORGE_NETWORK:?请设置 FORGE_NETWORK}
+
+volumes:
+  openobserve-data:

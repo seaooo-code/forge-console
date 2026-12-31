@@ -1,0 +1,399 @@
+{
+  "version": 8,
+  "title": "Forge 接口耗时",
+  "description": "",
+  "role": "",
+  "owner": "",
+  "tabs": [
+    {
+      "tabId": "default",
+      "name": "Default",
+      "panels": [
+        {
+          "id": "p1",
+          "type": "table",
+          "title": "各接口耗时（毫秒，按 P95 排序）",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "unit": "default",
+            "decimals": 0,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "no_value_replacement": "",
+            "wrap_table_cells": false,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "base_map": {
+              "type": "osm"
+            },
+            "map_view": {
+              "zoom": 1,
+              "lat": 0,
+              "lng": 0
+            }
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "select http_request_method || ' ' || http_route as route, count(*) as n, avg(duration)/1000.0 as avg_ms, approx_percentile_cont(duration,0.95)/1000.0 as p95_ms, max(duration)/1000.0 as max_ms from \"default\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics') group by route order by p95_ms desc",
+              "vrlFunctionQuery": "",
+              "customQuery": true,
+              "fields": {
+                "stream": "default",
+                "stream_type": "traces",
+                "x": [
+                  {
+                    "label": "接口",
+                    "alias": "route",
+                    "column": "route",
+                    "color": "#5960b2",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  }
+                ],
+                "y": [
+                  {
+                    "label": "次数",
+                    "alias": "n",
+                    "column": "n",
+                    "color": "#1",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  },
+                  {
+                    "label": "平均",
+                    "alias": "avg_ms",
+                    "column": "avg_ms",
+                    "color": "#2",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  },
+                  {
+                    "label": "P95",
+                    "alias": "p95_ms",
+                    "column": "p95_ms",
+                    "color": "#3",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  },
+                  {
+                    "label": "最慢",
+                    "alias": "max_ms",
+                    "column": "max_ms",
+                    "color": "#4",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  }
+                ],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "type": "group",
+                  "logicalOperator": "AND",
+                  "filterType": "group",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 192,
+            "h": 18,
+            "i": 1
+          },
+          "htmlContent": "",
+          "markdownContent": "",
+          "customChartContent": ""
+        },
+        {
+          "id": "p2",
+          "type": "line",
+          "title": "整体耗时趋势（毫秒）",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "unit": "default",
+            "decimals": 1,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "no_value_replacement": "",
+            "wrap_table_cells": false,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "base_map": {
+              "type": "osm"
+            },
+            "map_view": {
+              "zoom": 1,
+              "lat": 0,
+              "lng": 0
+            }
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "select histogram(_timestamp) as t, avg(duration)/1000.0 as avg_ms, approx_percentile_cont(duration,0.95)/1000.0 as p95_ms from \"default\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics') group by t order by t",
+              "vrlFunctionQuery": "",
+              "customQuery": true,
+              "fields": {
+                "stream": "default",
+                "stream_type": "traces",
+                "x": [
+                  {
+                    "label": "",
+                    "alias": "t",
+                    "column": "t",
+                    "color": "#5960b2",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  }
+                ],
+                "y": [
+                  {
+                    "label": "平均",
+                    "alias": "avg_ms",
+                    "column": "avg_ms",
+                    "color": "#7a80c2",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  },
+                  {
+                    "label": "P95",
+                    "alias": "p95_ms",
+                    "column": "p95_ms",
+                    "color": "#d08a3c",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  }
+                ],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "type": "group",
+                  "logicalOperator": "AND",
+                  "filterType": "group",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 18,
+            "w": 96,
+            "h": 14,
+            "i": 2
+          },
+          "htmlContent": "",
+          "markdownContent": "",
+          "customChartContent": ""
+        },
+        {
+          "id": "p3",
+          "type": "table",
+          "title": "最慢的请求",
+          "description": "",
+          "config": {
+            "show_legends": true,
+            "legends_position": null,
+            "unit": "default",
+            "decimals": 0,
+            "axis_border_show": false,
+            "connect_nulls": false,
+            "no_value_replacement": "",
+            "wrap_table_cells": false,
+            "table_transpose": false,
+            "table_dynamic_columns": false,
+            "base_map": {
+              "type": "osm"
+            },
+            "map_view": {
+              "zoom": 1,
+              "lat": 0,
+              "lng": 0
+            }
+          },
+          "queryType": "sql",
+          "queries": [
+            {
+              "query": "select _timestamp, http_request_method || ' ' || url_path as req, http_response_status_code as status, duration/1000.0 as ms, trace_id from \"default\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics') order by duration desc limit 50",
+              "vrlFunctionQuery": "",
+              "customQuery": true,
+              "fields": {
+                "stream": "default",
+                "stream_type": "traces",
+                "x": [
+                  {
+                    "label": "时间",
+                    "alias": "_timestamp",
+                    "column": "_timestamp",
+                    "color": "#5",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": false,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  },
+                  {
+                    "label": "请求",
+                    "alias": "req",
+                    "column": "req",
+                    "color": "#5",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  },
+                  {
+                    "label": "状态",
+                    "alias": "status",
+                    "column": "status",
+                    "color": "#6",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  }
+                ],
+                "y": [
+                  {
+                    "label": "毫秒",
+                    "alias": "ms",
+                    "column": "ms",
+                    "color": "#7",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  },
+                  {
+                    "label": "trace",
+                    "alias": "trace_id",
+                    "column": "trace_id",
+                    "color": "#8",
+                    "type": "custom",
+                    "isDerived": false,
+                    "havingConditions": [],
+                    "treatAsNonTimestamp": true,
+                    "showFieldAsJson": false,
+                    "args": [],
+                    "functionName": null
+                  }
+                ],
+                "z": [],
+                "breakdown": [],
+                "filter": {
+                  "type": "group",
+                  "logicalOperator": "AND",
+                  "filterType": "group",
+                  "conditions": []
+                }
+              },
+              "config": {
+                "promql_legend": "",
+                "layer_type": "scatter",
+                "weight_fixed": 1,
+                "limit": 0,
+                "min": 0,
+                "max": 100,
+                "time_shift": []
+              }
+            }
+          ],
+          "layout": {
+            "x": 96,
+            "y": 18,
+            "w": 96,
+            "h": 14,
+            "i": 3
+          },
+          "htmlContent": "",
+          "markdownContent": "",
+          "customChartContent": ""
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "list": [],
+    "showDynamicFilters": true
+  },
+  "defaultDatetimeDuration": {
+    "type": "relative",
+    "relativeTimePeriod": "24h"
+  }
+}
