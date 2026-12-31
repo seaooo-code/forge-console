@@ -3335,7 +3335,7 @@ export interface components {
              * @description UI tone.
              * @enum {string}
              */
-            tone: "amber" | "blue" | "emerald" | "rose" | "sky";
+            tone: "rose" | "orange" | "amber" | "lime" | "emerald" | "teal" | "sky" | "blue" | "indigo" | "violet" | "fuchsia" | "slate";
             /**
              * Format: date-time
              * @description Last update time.
@@ -3374,7 +3374,7 @@ export interface components {
              * @description UI tone.
              * @enum {string}
              */
-            tone: "amber" | "blue" | "emerald" | "rose" | "sky";
+            tone: "rose" | "orange" | "amber" | "lime" | "emerald" | "teal" | "sky" | "blue" | "indigo" | "violet" | "fuchsia" | "slate";
         };
         EnvironmentDetailResponse: {
             environment: components["schemas"]["Environment"];
@@ -3411,7 +3411,7 @@ export interface components {
              * @description UI tone.
              * @enum {string}
              */
-            tone: "amber" | "blue" | "emerald" | "rose" | "sky";
+            tone: "rose" | "orange" | "amber" | "lime" | "emerald" | "teal" | "sky" | "blue" | "indigo" | "violet" | "fuchsia" | "slate";
         };
         EnvironmentsResponse: {
             environments: components["schemas"]["Environment"][];

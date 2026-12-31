@@ -24,14 +24,18 @@ export const environmentIconOptions: Array<{ label: string; value: EnvironmentIc
   { label: "沙箱", value: "sandbox" },
 ];
 
-export const toneOptions: Array<{
-  label: string;
-  swatchClass: string;
-  value: EnvironmentCardTone;
-}> = [
-  { label: "蓝色", swatchClass: "bg-blue-500 dark:bg-blue-400", value: "blue" },
-  { label: "天蓝", swatchClass: "bg-sky-500 dark:bg-sky-400", value: "sky" },
-  { label: "绿色", swatchClass: "bg-emerald-500 dark:bg-emerald-400", value: "emerald" },
-  { label: "琥珀", swatchClass: "bg-amber-500 dark:bg-amber-400", value: "amber" },
-  { label: "玫红", swatchClass: "bg-rose-500 dark:bg-rose-400", value: "rose" },
+/** 按色相排列；颜色值在 index.css 的 data-env-tone 里。 */
+export const toneOptions: Array<{ label: string; value: EnvironmentCardTone }> = [
+  { label: "玫红", value: "rose" },
+  { label: "橙色", value: "orange" },
+  { label: "琥珀", value: "amber" },
+  { label: "草绿", value: "lime" },
+  { label: "绿色", value: "emerald" },
+  { label: "青色", value: "teal" },
+  { label: "天蓝", value: "sky" },
+  { label: "蓝色", value: "blue" },
+  { label: "靛蓝", value: "indigo" },
+  { label: "紫色", value: "violet" },
+  { label: "粉紫", value: "fuchsia" },
+  { label: "灰色", value: "slate" },
 ];
