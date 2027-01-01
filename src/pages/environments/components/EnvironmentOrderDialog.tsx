@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
-import { type PointerEvent, useRef, useState } from "react";
+import { moveItem, Reorder, useDragControls } from "motion/react";
+import { type RefObject, useRef, useState } from "react";
 
 import { EnvironmentIconTile } from "@/components/common/EnvironmentIcon";
 import {
@@ -12,7 +13,6 @@ import {
 } from "@/components/common/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 import {
   EnvironmentAPIError,
@@ -34,10 +34,9 @@ export function EnvironmentOrderDialog({
   onSaved,
 }: EnvironmentOrderDialogProps) {
   const queryClient = useQueryClient();
-  const listRef = useRef<HTMLUListElement>(null);
   const [order, setOrder] = useState(() => environments.map((item) => item.id));
-  const [draggingId, setDraggingId] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  const listRef = useRef<HTMLUListElement>(null);
   // 调整期间别人新建的环境不在 order 里，排到最后，和后端新建环境的位置一致。
   const ordered = [
     ...order.flatMap((id) => environments.find((item) => item.id === id) ?? []),
@@ -57,20 +56,10 @@ export function EnvironmentOrderDialog({
     },
   });
 
-  const moveTo = (id: string, target: number) => {
-    const ids = ordered.map((item) => item.id);
-    const from = ids.indexOf(id);
-    if (save.isPending || target < 0 || target >= ids.length || target === from) return;
-    ids.splice(target, 0, ...ids.splice(from, 1));
-    setOrder(ids);
-    setAnnouncement(`${ordered[from].name}移到第 ${target + 1} 个`);
-  };
-
-  const dragTo = (event: PointerEvent) => {
-    if (!draggingId || !listRef.current) return;
-    const rows = [...listRef.current.children];
-    const target = rows.findIndex((row) => event.clientY < row.getBoundingClientRect().bottom);
-    moveTo(draggingId, target === -1 ? rows.length - 1 : target);
+  const ids = ordered.map((item) => item.id);
+  const step = (index: number, offset: number) => {
+    setOrder(moveItem(ids, index, index + offset));
+    setAnnouncement(`${ordered[index].name}移到第 ${index + offset + 1} 个`);
   };
 
   return (
@@ -87,72 +76,25 @@ export function EnvironmentOrderDialog({
         titleId="environment-order-title"
       />
       <FormDialogBody>
-        <ul
+        <Reorder.Group
           ref={listRef}
-          className="m-0 flex list-none flex-col gap-2 p-0"
-          onLostPointerCapture={() => setDraggingId("")}
-          onPointerMove={dragTo}
+          axis="y"
+          className="relative m-0 flex list-none flex-col gap-2 p-0"
+          onReorder={setOrder}
+          values={ids}
         >
           {ordered.map((environment, index) => (
-            <li
+            <EnvironmentOrderRow
               key={environment.id}
-              className={cn(
-                "flex select-none items-center gap-3 rounded-xl bg-secondary py-2 pr-2 pl-1",
-                draggingId === environment.id && "bg-primary-soft shadow-lg",
-              )}
-            >
-              {/* 只给鼠标和触屏用，键盘和读屏用右边的上移、下移。指针捕获放在列表上：行换位置时节点会移动，捕获在行上会丢。 */}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "-mr-2 flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground",
-                  draggingId && "cursor-grabbing",
-                )}
-                data-drag-handle={environment.id}
-                onPointerDown={(event) => {
-                  if (event.button !== 0 || save.isPending) return;
-                  event.preventDefault();
-                  listRef.current?.setPointerCapture(event.pointerId);
-                  setDraggingId(environment.id);
-                }}
-              >
-                <GripVertical className="size-4" />
-              </span>
-              <EnvironmentIconTile icon={environment.icon} tone={environment.tone} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-sm">{environment.name}</span>
-                <span className="block truncate text-muted-foreground text-xs">
-                  {environment.description || environment.id}
-                </span>
-              </span>
-              <span className="flex shrink-0">
-                {/* 到头时不用 disabled：按钮会失去焦点，键盘用户要重新找位置。 */}
-                <Button
-                  aria-disabled={index === 0}
-                  aria-label={`上移 ${environment.name}`}
-                  className="aria-disabled:opacity-30"
-                  onClick={() => moveTo(environment.id, index - 1)}
-                  size="icon"
-                  type="button"
-                  variant="ghost"
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  aria-disabled={index === ordered.length - 1}
-                  aria-label={`下移 ${environment.name}`}
-                  className="aria-disabled:opacity-30"
-                  onClick={() => moveTo(environment.id, index + 1)}
-                  size="icon"
-                  type="button"
-                  variant="ghost"
-                >
-                  <ArrowDown />
-                </Button>
-              </span>
-            </li>
+              environment={environment}
+              isDisabled={save.isPending}
+              isFirst={index === 0}
+              isLast={index === ordered.length - 1}
+              listRef={listRef}
+              onStep={(offset) => step(index, offset)}
+            />
           ))}
-        </ul>
+        </Reorder.Group>
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
@@ -164,12 +106,99 @@ export function EnvironmentOrderDialog({
         <Button
           disabled={ordered.every((item, index) => item.id === environments[index].id)}
           loading={save.isPending}
-          onClick={() => save.mutate(ordered.map((item) => item.id))}
+          onClick={() => save.mutate(ids)}
           type="button"
         >
           保存
         </Button>
       </FormDialogFooter>
     </FormDialog>
+  );
+}
+
+function EnvironmentOrderRow({
+  environment,
+  isDisabled,
+  isFirst,
+  isLast,
+  listRef,
+  onStep,
+}: {
+  environment: RuntimeEnvironment;
+  isDisabled: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+  listRef: RefObject<HTMLUListElement | null>;
+  onStep: (offset: -1 | 1) => void;
+}) {
+  const dragControls = useDragControls();
+  // 弹窗打开时列表还在移动，那时量到的拖动范围不准；按下时重新渲染，Motion 会再量一次。
+  const [, setPressCount] = useState(0);
+
+  return (
+    <Reorder.Item
+      className="flex cursor-grab select-none items-center gap-3 rounded-xl bg-secondary py-2 pr-2 pl-1 outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+      data-environment-id={environment.id}
+      dragConstraints={listRef}
+      dragControls={dragControls}
+      dragElastic={0.1}
+      dragListener={false}
+      layout="position"
+      onPointerDown={(event) => {
+        // 鼠标按住整行都能拖；触屏只能按住手柄，其余地方留给滚动。
+        const target = event.target as HTMLElement;
+        const canDrag =
+          event.pointerType === "mouse"
+            ? !target.closest("button")
+            : target.closest("[data-drag-handle]");
+        if (canDrag && !isDisabled) {
+          setPressCount((count) => count + 1);
+          dragControls.start(event);
+        }
+      }}
+      transition={{ bounce: 0.12, duration: 0.35, type: "spring" }}
+      value={environment.id}
+      whileDrag={{ boxShadow: "0 12px 28px -8px rgb(0 0 0 / 0.28)", scale: 1.02 }}
+    >
+      <span
+        aria-hidden="true"
+        className="-mr-2 flex h-11 w-9 shrink-0 touch-none items-center justify-center text-muted-foreground"
+        data-drag-handle
+      >
+        <GripVertical className="size-4" />
+      </span>
+      <EnvironmentIconTile icon={environment.icon} tone={environment.tone} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-sm">{environment.name}</span>
+        <span className="block truncate text-muted-foreground text-xs">
+          {environment.description || environment.id}
+        </span>
+      </span>
+      <span className="flex shrink-0">
+        {/* 到头时不用 disabled：按钮会失去焦点，键盘用户要重新找位置。 */}
+        <Button
+          aria-disabled={isFirst}
+          aria-label={`上移 ${environment.name}`}
+          className="transition-[opacity,background-color] aria-disabled:opacity-30"
+          onClick={() => !isFirst && !isDisabled && onStep(-1)}
+          size="icon"
+          type="button"
+          variant="ghost"
+        >
+          <ArrowUp />
+        </Button>
+        <Button
+          aria-disabled={isLast}
+          aria-label={`下移 ${environment.name}`}
+          className="transition-[opacity,background-color] aria-disabled:opacity-30"
+          onClick={() => !isLast && !isDisabled && onStep(1)}
+          size="icon"
+          type="button"
+          variant="ghost"
+        >
+          <ArrowDown />
+        </Button>
+      </span>
+    </Reorder.Item>
   );
 }

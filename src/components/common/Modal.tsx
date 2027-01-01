@@ -1,7 +1,9 @@
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 type ModalProps = {
@@ -31,7 +33,6 @@ export function useModalLayer(isOpen: boolean, onClose?: () => void) {
       return;
     }
     const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
     openLayers.push(layer);
     document.body.style.overflow = "hidden";
     if (!layer.contains(previousFocus)) {
@@ -66,7 +67,8 @@ export function useModalLayer(isOpen: boolean, onClose?: () => void) {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       openLayers.splice(openLayers.indexOf(layer), 1);
-      document.body.style.overflow = previousOverflow;
+      // 两层弹窗可能同时关闭，先后不固定，全部关掉后才恢复滚动。
+      if (!openLayers.length) document.body.style.overflow = "";
       if (previousFocus?.isConnected) {
         previousFocus.focus({ preventScroll: true });
       }
@@ -76,52 +78,93 @@ export function useModalLayer(isOpen: boolean, onClose?: () => void) {
   return layerRef;
 }
 
+const sheetQuery = "(max-width: 639.98px)";
+
+const surfaceMotion = {
+  dialog: {
+    hidden: { opacity: 0, scale: 0.97, y: 12 },
+    transition: { bounce: 0, duration: 0.3, type: "spring" },
+    visible: { opacity: 1, scale: 1, y: 0 },
+  },
+  sheet: {
+    hidden: { y: "100%" },
+    transition: { bounce: 0, duration: 0.4, type: "spring" },
+    visible: { y: 0 },
+  },
+} as const;
+
 /**
  * Shared modal shell. 电脑上居中，手机上从底部弹出。All dialogs (confirm, detail,
  * create/edit forms) build on this to keep overlay, surface and a11y semantics
  * consistent across the console.
+ *
+ * isOpen 变成 false 时播放退场动画。页面直接不再渲染弹窗时，要在外面包一层 AnimatePresence 才有退场。
  */
-export function Modal({
-  isOpen,
+export function Modal({ isOpen, ...props }: ModalProps) {
+  // 挂在 body 上：弹窗里再打开确认框时，不受外层弹窗的滚动和动画影响。
+  return createPortal(
+    <AnimatePresence propagate>
+      {isOpen ? <ModalSurface key="modal" {...props} /> : null}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+function ModalSurface({
   onClose,
   labelledBy,
   describedBy,
   className,
   children,
-}: ModalProps) {
-  const layerRef = useModalLayer(isOpen, onClose);
+}: Omit<ModalProps, "isOpen">) {
+  const isPresent = useIsPresent();
+  const layerRef = useModalLayer(isPresent, onClose);
+  const { hidden, transition, visible } =
+    surfaceMotion[useMediaQuery(sheetQuery) ? "sheet" : "dialog"];
 
-  if (!isOpen) {
-    return null;
-  }
-
-  // 挂在 body 上：弹窗里再打开确认框时，不受外层弹窗的滚动和动画影响。
-  return createPortal(
+  return (
     // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close; Escape is handled in useModalLayer
     <div
-      className="fade-in-0 fixed inset-0 z-50 flex animate-in items-end justify-center bg-black/40 duration-200 sm:items-center sm:p-6"
+      className={cn(
+        "fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6",
+        // 退场时页面已经可以操作，不能再挡点击。
+        !isPresent && "pointer-events-none",
+      )}
+      inert={!isPresent}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose?.();
         }
       }}
     >
-      <section
+      {/* 遮罩单独淡入淡出，手机上弹窗滑动时保持不透明。 */}
+      <motion.div
+        animate={{ opacity: 1 }}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-black/40"
+        exit={{ opacity: 0 }}
+        initial={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+      />
+      <motion.section
         ref={layerRef}
+        animate={visible}
+        exit={hidden}
+        initial={hidden}
+        transition={transition}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         tabIndex={-1}
         className={cn(
-          "slide-in-from-bottom-4 max-h-[92dvh] w-full max-w-md animate-in overflow-y-auto overscroll-contain rounded-panel bg-background p-5 text-foreground outline-none duration-200 max-sm:max-w-none max-sm:rounded-b-none sm:max-h-full sm:p-6",
+          "relative max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-panel bg-background p-5 text-foreground outline-none max-sm:max-w-none max-sm:rounded-b-none sm:max-h-full sm:p-6",
           className,
         )}
       >
         {children}
-      </section>
-    </div>,
-    document.body,
+      </motion.section>
+    </div>
   );
 }
 

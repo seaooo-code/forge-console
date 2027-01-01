@@ -7,6 +7,7 @@
 - 后续 AI 开发必须先阅读并遵守 `docs/frontend-directory-standard.md`。
 - 新增文件前先判断目录归属；若需要新增顶层目录，先更新目录规范文档。
 - 表单类功能统一使用 React Hook Form，不再手写分散的表单状态。
+- 拖动、排序、进出场等交互动画统一使用 Motion（`motion/react`），不手写动画和手势逻辑。
 - Biome 是本项目唯一格式化与基础 lint 工具，不新增 ESLint/Prettier，除非用户明确要求。
 - 不为一两行表达式单独抽三行小函数；能内联的派生逻辑直接内联，复杂或复用逻辑放到所属业务目录的 `utils/index.ts`。
 - 后端接口类型统一来自 `src/api/openapi.ts`（`bun run gen:api` 生成，禁止手改），通过 `APISchemas` 引用，不再手写请求/响应类型；后端接口变更后先在 forge-server 更新 `docs/openapi.json`，再在本仓库运行 `bun run gen:api`。

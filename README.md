@@ -29,7 +29,7 @@ Forge Console 是 RN Bundle 交付平台的 Web 管理端，与 `forge-server` �
 ## 技术栈
 
 - React 19、TypeScript 6、Vite 8
-- React Router、TanStack Query、Zustand、React Hook Form
+- React Router、TanStack Query、Zustand、React Hook Form、Motion
 - Tailwind CSS 4、shadcn/ui、Lucide React
 - AG Grid、ECharts
 - Bun、Biome

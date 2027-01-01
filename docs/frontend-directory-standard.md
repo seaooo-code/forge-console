@@ -1,6 +1,6 @@
 # 前端目录规范
 
-本项目使用 React、TypeScript、Vite、Tailwind CSS、shadcn/ui、AG Grid、ECharts、TanStack Query 和 Zustand。当前产品是一个 RN Bundle 管理后台，业务模块以页面为主要组织单位，因此采用 `src/pages/<page>` 作为业务代码默认归属。
+本项目使用 React、TypeScript、Vite、Tailwind CSS、shadcn/ui、AG Grid、ECharts、TanStack Query、Zustand 和 Motion。当前产品是一个 RN Bundle 管理后台，业务模块以页面为主要组织单位，因此采用 `src/pages/<page>` 作为业务代码默认归属。
 
 ## 目录结构
 
