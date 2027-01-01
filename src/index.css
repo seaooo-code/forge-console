@@ -74,7 +74,8 @@
  */
 :root {
   --app-font-sans:
-    "MiSans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    "Inter Variable", "Noto Sans SC Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    system-ui, sans-serif;
   --app-font-mono: "Roboto Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --radius: 0.75rem;
 
