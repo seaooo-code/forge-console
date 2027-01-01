@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ChevronRight, Plus } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useMemo, useState } from "react";
 import { buildsRootQueryKey, createBuild } from "@/api/builds";
 import { EnvironmentIconGlyph } from "@/components/common/EnvironmentIcon";
@@ -306,16 +307,18 @@ export function OverviewPage({
         />
       ) : null}
 
-      {isOrdering ? (
-        <EnvironmentOrderDialog
-          environments={environments}
-          onClose={() => setIsOrdering(false)}
-          onSaved={() => {
-            setIsOrdering(false);
-            showToast("环境顺序已保存");
-          }}
-        />
-      ) : null}
+      <AnimatePresence>
+        {isOrdering ? (
+          <EnvironmentOrderDialog
+            environments={environments}
+            onClose={() => setIsOrdering(false)}
+            onSaved={() => {
+              setIsOrdering(false);
+              showToast("环境顺序已保存");
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
 
       <BuildCreateDialog
         defaults={buildDefaults ?? undefined}
