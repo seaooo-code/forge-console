@@ -1,5 +1,6 @@
 {
   "version": 8,
+  "dashboardId": "forge-api-latency",
   "title": "Forge 接口耗时",
   "description": "",
   "role": "",
@@ -166,6 +167,23 @@
               "zoom": 1,
               "lat": 0,
               "lng": 0
+            },
+            "color": {
+              "mode": "palette-classic-by-series",
+              "fixedColor": [],
+              "seriesBy": "last",
+              "colorBySeries": [
+                {
+                  "type": "value",
+                  "value": "平均",
+                  "color": "#5b63d3"
+                },
+                {
+                  "type": "value",
+                  "value": "P95",
+                  "color": "#e0803a"
+                }
+              ]
             }
           },
           "queryType": "sql",
