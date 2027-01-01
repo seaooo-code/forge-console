@@ -102,6 +102,16 @@ jobs:
           ZO_WEB_URL: https://observe.example.com
         run: docker compose -f deploy/compose.openobserve.yaml config --quiet
 
+      - name: Validate Grafana Compose file
+        env:
+          GRAFANA_URL: https://grafana.example.com
+          CF_ACCESS_TEAM_DOMAIN: example.cloudflareaccess.com
+          CF_ACCESS_AUD: ci
+          OPENOBSERVE_NETWORK: openobserve_default
+          OPENOBSERVE_USER: ci@example.com
+          OPENOBSERVE_PASSWORD: ci
+        run: docker compose -f deploy/compose.grafana.yaml config --quiet
+
   compose-smoke:
     name: Compose smoke
     runs-on: ubuntu-latest
