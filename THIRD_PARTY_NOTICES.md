@@ -2,19 +2,27 @@
 
 Forge Console bundles the following font software in its production assets. These components remain under their original licenses; the Apache License 2.0 for Forge Console does not replace those terms. JavaScript dependencies and development tools are listed in `package.json` and `bun.lock` and remain subject to their respective licenses.
 
-## MiSans
+The fonts below are all licensed under the SIL Open Font License 1.1, reproduced at the end of this file.
 
-- Package: `misans` 5.0.0
-- Source: <https://github.com/dsrkafuu/misans>
-- Copyright: 2021-present DSRKafuU (Linus Zhang)
-- License: Apache License 2.0, reproduced in [LICENSE](LICENSE)
+## Inter
+
+- Package: `@fontsource-variable/inter` 6.0.2
+- Source: <https://github.com/rsms/inter>
+- Copyright: 2020 The Inter Project Authors
+
+## Noto Sans SC
+
+- Package: `@fontsource-variable/noto-sans-sc` 6.0.2
+- Source: <https://github.com/notofonts/noto-cjk>
+- Copyright: 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source'
 
 ## Roboto Mono
 
 - Package: `@fontsource/roboto-mono` 5.2.9
 - Source: <https://github.com/googlefonts/robotomono>
 - Copyright: 2015 The Roboto Mono Project Authors
-- License: SIL Open Font License 1.1
+
+## SIL Open Font License 1.1
 
 ```text
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
