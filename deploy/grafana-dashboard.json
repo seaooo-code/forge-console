@@ -42,14 +42,13 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\": {\"sql\": \"select approx_percentile_cont(duration,0.95)/1000.0 as p95, avg(duration)/1000.0 as av, count(*) as n, sum(case when duration>=500000 then 1 else 0 end) as slow, sum(case when cast(http_response_status_code as int)>=500 then 1 else 0 end) as err from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics')\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
+            "data": "{\"query\": {\"sql\": \"select round(approx_percentile_cont(duration,0.95)/1000.0) as p95, round(avg(duration)/1000.0) as av, count(*) as n, sum(case when duration>=500000 then 1 else 0 end) as slow, sum(case when cast(http_response_status_code as int)>=500 then 1 else 0 end) as err from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics')\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
           }
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "ms",
-          "decimals": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "#1f1d2b"
@@ -83,7 +82,7 @@
         "x": 0,
         "y": 4,
         "w": 6,
-        "h": 7
+        "h": 9
       },
       "transparent": true,
       "datasource": {
@@ -129,7 +128,7 @@
             "method": "POST",
             "body_type": "raw",
             "body_content_type": "application/json",
-            "data": "{\"query\": {\"sql\": \"select approx_percentile_cont(duration,0.95)/1000.0 as p95, avg(duration)/1000.0 as av, count(*) as n, sum(case when duration>=500000 then 1 else 0 end) as slow, sum(case when cast(http_response_status_code as int)>=500 then 1 else 0 end) as err from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics')\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
+            "data": "{\"query\": {\"sql\": \"select round(approx_percentile_cont(duration,0.95)/1000.0) as p95, round(avg(duration)/1000.0) as av, count(*) as n, sum(case when duration>=500000 then 1 else 0 end) as slow, sum(case when cast(http_response_status_code as int)>=500 then 1 else 0 end) as err from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics')\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
           }
         }
       ],
@@ -150,10 +149,6 @@
               {
                 "id": "unit",
                 "value": "ms"
-              },
-              {
-                "id": "decimals",
-                "value": 0
               }
             ]
           },
@@ -229,7 +224,7 @@
         "x": 6,
         "y": 0,
         "w": 18,
-        "h": 11
+        "h": 13
       },
       "transparent": true,
       "datasource": {
@@ -297,10 +292,10 @@
         "orientation": "horizontal",
         "showUnfilled": true,
         "valueMode": "text",
-        "namePlacement": "left",
-        "sizing": "manual",
-        "minVizHeight": 12,
-        "maxVizHeight": 18,
+        "namePlacement": "top",
+        "sizing": "auto",
+        "minVizHeight": 10,
+        "maxVizHeight": 300,
         "reduceOptions": {
           "values": true,
           "calcs": [],
@@ -320,7 +315,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 11,
+        "y": 13,
         "w": 12,
         "h": 9
       },
@@ -434,7 +429,7 @@
       "type": "table",
       "gridPos": {
         "x": 12,
-        "y": 11,
+        "y": 13,
         "w": 12,
         "h": 9
       },
