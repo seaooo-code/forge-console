@@ -581,7 +581,7 @@
   },
   "refresh": "",
   "schemaVersion": 41,
-  "timezone": "browser",
+  "timezone": "Asia/Shanghai",
   "editable": true,
   "templating": {
     "list": [
