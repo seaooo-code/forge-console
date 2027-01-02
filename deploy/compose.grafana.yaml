@@ -1,0 +1,93 @@
+# 接口耗时看板：单容器的 Grafana，只读查询 OpenObserve 里的数据。先部署 compose.openobserve.yaml。
+# 步骤见 docs/deployment.md 5.5 节。
+name: forge-grafana
+
+services:
+  grafana:
+    image: grafana/grafana:${GRAFANA_TAG:-13.4.1}
+    restart: unless-stopped
+    labels:
+      # Compose 不会因为 configs 内容变化而重建容器。改了下面的 configs 或看板文件就把这个数加一。
+      forge.config-version: "1"
+    environment:
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:?请设置 GRAFANA_URL}
+      # 登录只认 Cloudflare Access 签发的令牌：验证签名、签发方和应用标识，没有账号密码。
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_JWT_ENABLED: "true"
+      GF_AUTH_JWT_HEADER_NAME: Cf-Access-Jwt-Assertion
+      GF_AUTH_JWT_JWK_SET_URL: https://${CF_ACCESS_TEAM_DOMAIN:?请设置 CF_ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs
+      GF_AUTH_JWT_EXPECT_CLAIMS: '{"iss": "https://${CF_ACCESS_TEAM_DOMAIN}", "aud": ["${CF_ACCESS_AUD:?请设置 CF_ACCESS_AUD}"]}'
+      GF_AUTH_JWT_EMAIL_CLAIM: email
+      GF_AUTH_JWT_USERNAME_CLAIM: email
+      GF_AUTH_JWT_AUTO_SIGN_UP: "true"
+      GF_AUTH_JWT_ROLE_ATTRIBUTE_PATH: "'Editor'"
+      GF_USERS_HOME_PAGE: /d/forge-api-latency
+      GF_USERS_DEFAULT_THEME: light
+      GF_USERS_DEFAULT_LANGUAGE: zh-Hans
+      # OpenObserve 的官方 Grafana 插件只能查日志，查追踪要用 Grafana 官方的 Infinity 插件。首次启动时下载。
+      GF_PLUGINS_PREINSTALL_SYNC: yesoreyeram-infinity-datasource@${GRAFANA_INFINITY_VERSION:-4.1.9}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      OPENOBSERVE_USER: ${OPENOBSERVE_USER:?请设置 OPENOBSERVE_USER}
+      OPENOBSERVE_PASSWORD: ${OPENOBSERVE_PASSWORD:?请设置 OPENOBSERVE_PASSWORD}
+    configs:
+      - source: datasource
+        target: /etc/grafana/provisioning/datasources/openobserve.yaml
+      - source: dashboards
+        target: /etc/grafana/provisioning/dashboards/forge.yaml
+      - source: api-latency
+        target: /etc/grafana/dashboards/forge-api-latency.json
+    volumes:
+      - grafana-data:/var/lib/grafana
+    mem_limit: 1g
+    expose:
+      - "3000"
+    networks:
+      - default
+      - openobserve
+
+configs:
+  # $$ 是 Compose 的转义，Grafana 读到的是 $OPENOBSERVE_USER，再从环境变量取值。
+  datasource:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: OpenObserve
+          uid: openobserve
+          type: yesoreyeram-infinity-datasource
+          access: proxy
+          isDefault: true
+          editable: false
+          basicAuth: true
+          basicAuthUser: $$OPENOBSERVE_USER
+          secureJsonData:
+            basicAuthPassword: $$OPENOBSERVE_PASSWORD
+          jsonData:
+            auth_method: basicAuth
+            # 只放行查询接口。开源版 OpenObserve 没有只读账号，靠这里挡住其他操作。
+            allowedHosts:
+              - http://openobserve:5080/api/default/_search
+  dashboards:
+    content: |
+      apiVersion: 1
+      providers:
+        - name: forge
+          type: file
+          options:
+            path: /etc/grafana/dashboards
+  api-latency:
+    file: ./grafana-dashboard.json
+
+networks:
+  # OpenObserve 所在的网络。Dokploy 里是 <OpenObserve 服务的应用名>_default。
+  openobserve:
+    external: true
+    name: ${OPENOBSERVE_NETWORK:?请设置 OPENOBSERVE_NETWORK}
+
+volumes:
+  grafana-data:

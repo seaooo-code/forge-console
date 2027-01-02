@@ -1,0 +1,602 @@
+{
+  "uid": "forge-api-latency",
+  "title": "Forge 接口耗时",
+  "panels": [
+    {
+      "id": 1,
+      "title": "",
+      "description": "",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "transparent": true,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve"
+          },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "http://openobserve:5080/api/default/_search?type=traces",
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "p95",
+              "text": "95% 的请求快于",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"select approx_percentile_cont(duration,0.95)/1000.0 as p95, avg(duration)/1000.0 as av, count(*) as n, sum(case when duration>=500000 then 1 else 0 end) as slow, sum(case when cast(http_response_status_code as int)>=500 then 1 else 0 end) as err from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics')\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#1f1d2b"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 52
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "",
+      "description": "",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 7
+      },
+      "transparent": true,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve"
+          },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "http://openobserve:5080/api/default/_search?type=traces",
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "av",
+              "text": "平均",
+              "type": "number"
+            },
+            {
+              "selector": "n",
+              "text": "请求次数",
+              "type": "number"
+            },
+            {
+              "selector": "slow",
+              "text": "超过 500 毫秒",
+              "type": "number"
+            },
+            {
+              "selector": "err",
+              "text": "出错",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"select approx_percentile_cont(duration,0.95)/1000.0 as p95, avg(duration)/1000.0 as av, count(*) as n, sum(case when duration>=500000 then 1 else 0 end) as slow, sum(case when cast(http_response_status_code as int)>=500 then 1 else 0 end) as err from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics')\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#1f1d2b"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "平均"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "请求次数"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "超过 500 毫秒"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e0803a"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 20
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "平均": 0,
+              "请求次数": 1,
+              "超过 500 毫秒": 2,
+              "出错": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "最慢的 10 个接口（P95）",
+      "description": "P95：95% 的请求比这个时间快。橙色表示超过 500 毫秒。接口路径省略了 /api/v1。",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 18,
+        "h": 11
+      },
+      "transparent": true,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve"
+          },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "http://openobserve:5080/api/default/_search?type=traces",
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "route",
+              "text": "接口",
+              "type": "string"
+            },
+            {
+              "selector": "p95",
+              "text": "P95",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"select http_request_method || ' ' || replace(http_route,'/api/v1','') as route, round(approx_percentile_cont(duration,0.95)/1000.0) as p95 from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics') group by route order by p95 desc limit 10\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5b63d3",
+                "value": null
+              },
+              {
+                "color": "#e0803a",
+                "value": 500
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 12,
+        "maxVizHeight": 18,
+        "reduceOptions": {
+          "values": true,
+          "calcs": [],
+          "fields": "/^P95$/",
+          "limit": 10
+        },
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "耗时变化",
+      "description": "",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 9
+      },
+      "transparent": true,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve"
+          },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "http://openobserve:5080/api/default/_search?type=traces",
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "t",
+              "text": "时间",
+              "type": "timestamp"
+            },
+            {
+              "selector": "p95",
+              "text": "P95",
+              "type": "number"
+            },
+            {
+              "selector": "av",
+              "text": "平均",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"select histogram(_timestamp) as t, approx_percentile_cont(duration,0.95)/1000.0 as p95, avg(duration)/1000.0 as av from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics') group by t order by t\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "fillOpacity": 14,
+            "gradientMode": "opacity"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5b63d3"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "平均"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#a9a5bd"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "最慢的请求",
+      "description": "点接口名可以打开这次请求的追踪。",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 9
+      },
+      "transparent": true,
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "openobserve"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "openobserve"
+          },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "http://openobserve:5080/api/default/_search?type=traces",
+          "root_selector": "hits",
+          "columns": [
+            {
+              "selector": "route",
+              "text": "接口",
+              "type": "string"
+            },
+            {
+              "selector": "t",
+              "text": "时间",
+              "type": "timestamp_epoch"
+            },
+            {
+              "selector": "status",
+              "text": "状态",
+              "type": "string"
+            },
+            {
+              "selector": "ms",
+              "text": "耗时",
+              "type": "number"
+            },
+            {
+              "selector": "trace_id",
+              "text": "trace_id",
+              "type": "string"
+            }
+          ],
+          "url_options": {
+            "method": "POST",
+            "body_type": "raw",
+            "body_content_type": "application/json",
+            "data": "{\"query\": {\"sql\": \"select _timestamp/1000 as t, http_request_method || ' ' || replace(http_route,'/api/v1','') as route, http_response_status_code as status, duration/1000.0 as ms, trace_id from \\\"default\\\" where span_kind='2' and http_route not in ('/readyz','/healthz','/metrics') order by duration desc limit 50\", \"start_time\": ${__from}000, \"end_time\": ${__to}000, \"size\": 100}}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "耗时"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "状态"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 64
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "时间"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "trace_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": false,
+                  "tooltip": false
+                }
+              },
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "接口"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "在 OpenObserve 里看这次请求",
+                    "url": "${openobserve_url}/web/traces/trace-details?stream=default&trace_id=${__data.fields.trace_id}&org_identifier=default",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ],
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "",
+  "schemaVersion": 41,
+  "timezone": "browser",
+  "editable": true,
+  "templating": {
+    "list": [
+      {
+        "name": "openobserve_url",
+        "type": "constant",
+        "hide": 2,
+        "query": "https://observe.seaooo.com",
+        "skipUrlSync": true
+      }
+    ]
+  }
+}

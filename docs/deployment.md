@@ -205,6 +205,27 @@ OTEL_EXPORTER_OTLP_TRACES_HEADERS=authorization=Basic <上一步的编码结果>
 
 不再需要时把 `OTEL_ENABLED` 改回 `false`，重新部署 Forge，再停掉 OpenObserve。
 
+### 5.5 用 Grafana 看接口耗时（可选）
+
+[`deploy/compose.grafana.yaml`](../deploy/compose.grafana.yaml) 部署一个 Grafana，查询 5.4 的 OpenObserve，并自动带上“Forge 接口耗时”看板。数据仍存在 OpenObserve，停掉 Grafana 不影响采集。登录只接受 Cloudflare Access 签发的令牌，所以必须先有 Access。
+
+1. 在 Cloudflare Access 里为 Grafana 的域名新建应用，记下团队域名（`<团队名>.cloudflareaccess.com`）和应用的 AUD 标识。
+2. 在 OpenObserve 里新建一个专用账号。开源版只有管理员角色，数据源配置只放行查询接口 `_search`。
+3. 新建 Compose 服务，Compose 路径填 `./deploy/compose.grafana.yaml`，设置下面的变量。给 `grafana` 添加域名，容器端口 `3000`。不要打开 Autodeploy。
+
+```dotenv
+GRAFANA_URL=https://<Grafana 的域名>
+CF_ACCESS_TEAM_DOMAIN=<团队名>.cloudflareaccess.com
+CF_ACCESS_AUD=<应用的 AUD 标识>
+OPENOBSERVE_NETWORK=<OpenObserve 服务的应用名>_default
+OPENOBSERVE_USER=<第 2 步的账号>
+OPENOBSERVE_PASSWORD=<第 2 步的密码>
+```
+
+首次启动要从 `grafana.com` 下载 Infinity 插件。
+
+看板由 [`deploy/grafana-dashboard.json`](../deploy/grafana-dashboard.json) 提供，页面上的修改不会保存到它里面。改文件后把 `compose.grafana.yaml` 里的 `forge.config-version` 加一再部署，否则 Compose 不会重建容器，看板也不会更新。“最慢的请求”里的链接指向看板变量 `openobserve_url`，换域名时要一起改。
+
 ## 6. 验证
 
 部署后依次检查：
